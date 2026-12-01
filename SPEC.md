@@ -1,0 +1,866 @@
+# nodio — Specification
+
+> Your knowledge. Your files. Your rules.
+> A minimalistic, Markdown-first note-taking app for macOS — a simpler alternative to Notion,
+> built with Rust and Tauri.
+
+## 1. Vision
+
+nodio is a quiet place for notes. Every note is a plain `.md` file in a folder you choose;
+folders are the only structure. There is no database, no proprietary format, no lock-in: the
+notes stay readable in any editor, diffable in git and renderable on GitHub.
+
+On top of plain Markdown, nodio adds a small set of things that make notes useful day to day:
+a live preview, clickable task lists, and **tables that compute** — column sums, averages and
+formulas like in a spreadsheet, plus charts drawn from those tables. It is a very simple
+Excel/Notion alternative where the Markdown file is always the source of truth.
+
+Design language: the same as its siblings **kayet**, **nox** and **zora** — macOS-native +
+Linear: generous whitespace, soft neutral palette, thin 1px hairline borders, subtle
+translucency, crisp system typography, restrained motion, monochrome line icons, no unnecessary
+labels or decorations. Where details differ, zora's `docs/design.md` "App Direction" wins.
+
+## 2. Goals & Non-Goals
+
+### Goals
+- Notes are plain Markdown files in a user-chosen working directory, organized in folders.
+- Images live next to the notes that use them, in a `.img/` folder.
+- Split editor / live preview, the preview shown or hidden with one keystroke.
+- Clickable checkboxes in the preview that update the Markdown file.
+- Tables with formulas and aggregates (sum / avg / min / max / count…), and charts generated
+  from tables — all stored as plain, GitHub-friendly Markdown.
+- Command palette, quick open, full-text search.
+- Hideable sidebar, configurable home screen (summary / last note / library / a chosen note).
+- Light and dark mode (follows the system by default), bundled themes shared with kayet / nox.
+- Git awareness: when the working directory is a git repository (and especially a GitHub one),
+  it is shown in the app.
+- Instant startup, small footprint, no account, no network required.
+
+### Non-Goals (v1)
+- Cloud sync, collaboration, sharing, accounts (git or any folder-sync tool covers this).
+- Databases / relational properties / board / calendar views à la Notion.
+- WYSIWYG / block editing — the source is always Markdown text, rendered side by side.
+- A full spreadsheet: no cell styling, no merged cells, no pivot tables, no macros.
+- Committing, pulling or pushing from the app (read-only git awareness in v1).
+- Plugins, scripting, JavaScript in notes.
+- Multiple windows.
+- Intel Macs, Linux, Windows, iOS.
+
+## 3. Tech Stack
+
+| Layer              | Choice                                                                       |
+|--------------------|------------------------------------------------------------------------------|
+| Language (core)    | Rust (edition 2024), pinned via `rust-toolchain.toml`                        |
+| App shell          | Tauri 2.x                                                                    |
+| Frontend           | TypeScript + Svelte 5 (as in zora), Vite                                     |
+| Editor component   | CodeMirror 6 (Markdown mode, as in kayet)                                    |
+| Markdown parsing   | `pulldown-cmark` (CommonMark + GFM tables, task lists, strikethrough, footnotes) with source offsets |
+| HTML sanitizing    | `ammonia` — everything rendered from a note is sanitized before it reaches the web view |
+| Formula engine     | Own small crate (`nodio-sheet`): parser (hand-written / `chumsky`), evaluator |
+| Charts             | Own SVG renderer in Rust (`nodio-chart`), colored via CSS variables          |
+| Front matter       | `serde_yaml` (only to read `title` / `tags`; never required)                 |
+| File watching      | `notify` (+ `notify-debouncer-full`)                                         |
+| Git                | `gix` (read-only: repo detection, branch, remotes, status)                   |
+| Trash              | `trash` crate (macOS Trash)                                                  |
+| Config             | `serde` + TOML in `~/.nodio/config.toml`                                     |
+| Build / CI         | `cargo`, `tauri-cli`, GitHub Actions; `cargo test`, `vitest`, `playwright`   |
+
+**Platform: macOS on Apple Silicon only** (`aarch64-apple-darwin`), macOS 14 Sonoma or newer.
+One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cask
+(`brew install --cask pwittchen/tap/nodio`). No universal binary, no Intel build.
+
+## 4. Core Concepts
+
+### 4.1 Working directory (workspace)
+- The working directory is the root folder of the user's notes. Everything nodio shows lives
+  under it.
+- **First launch:** a small welcome sheet offers **Choose Folder…** (native folder picker) or
+  **Create `~/Documents/nodio`** (created with a `Welcome.md` note that demonstrates
+  checkboxes, a computed table and a chart). The choice is persisted.
+- The working directory can be changed at any time: Settings → Workspace, `File → Open
+  Workspace…` (`⌘⇧O`), the command palette (`Open Workspace…`) or the workspace name in the
+  sidebar footer (which also lists the last 5 workspaces).
+- If the persisted directory no longer exists, the welcome sheet is shown again with a muted
+  note saying which folder went missing.
+- **nodio writes nothing into the workspace except the notes, their folders and `.img/`
+  folders.** App state (expanded folders, pinned notes, last note, caches) lives in
+  `~/.nodio/`, keyed by the workspace path (see 11), so a workspace that is a git repository
+  never gets app noise committed.
+
+### 4.2 Notes
+- A note is a `.md` file (also `.markdown` on read). Encoding UTF-8, line endings preserved.
+- **Title** — first match of: front matter `title:`, the first `# ` heading, the file name
+  without extension. The title is what the sidebar, palette, library and home screen show.
+- **New note** (`⌘N`, sidebar `+`, palette): creates `Untitled.md` (`Untitled 2.md`, … if
+  taken) in the folder selected in the sidebar (or the folder of the open note, or the root)
+  and opens it with the cursor after a prefilled `# `.
+  While a note still has its default `Untitled…` name, the file is renamed to its first `#`
+  heading once typing pauses (slug rules: keep letters/digits/spaces/`-`/`_`, max 80 chars,
+  unique within the folder). Off with `[notes] rename_from_title = false`. A note that was ever
+  renamed by the user is never renamed automatically again.
+- **Autosave**: on by default — 600ms after typing pauses, on switching notes, on losing focus
+  and on quit. Writes are atomic (temp file + rename). `[notes] autosave = false` brings back
+  `⌘S` with an unsaved-changes dialog.
+- **External changes** (another editor, `git pull`): a clean buffer reloads silently; a buffer
+  with unsaved edits shows a slim banner "Changed on disk — Reload / Keep mine".
+- **Rename** inline in the sidebar (double click or `Enter` on a selected item) or via the
+  palette; **move** by drag and drop in the sidebar; **delete** moves to the macOS Trash
+  (asking first, see 5.9).
+- Links: relative links to other `.md` files open them in nodio; `http(s)` links open in the
+  default browser.
+- Front matter (`---` YAML block at the top) is optional, preserved untouched, hidden from the
+  preview, and only `title` and `tags` are read (tags show in the library and are searchable).
+
+### 4.3 Folders
+- Folders are plain directories. Create (sidebar `+` menu, context menu, palette), rename, move
+  (drag and drop), delete (to Trash, with the number of notes inside in the confirmation).
+- The sidebar lists folders and `.md` files only. Always hidden: dot-folders and dot-files
+  (`.git`, `.img`, `.obsidian`, …), `node_modules`. Other files (PDFs, CSVs…) are hidden by
+  default; `[sidebar] show_other_files = true` shows them muted (they open in their default
+  macOS app).
+
+### 4.4 Images
+- Images belonging to a note are stored in a `.img/` folder **in the same directory as the
+  note** (`notes/trips/.img/` for `notes/trips/Lisbon.md`). The folder is created on demand.
+- Adding an image — paste (`⌘V`), drag and drop from Finder or a browser, or
+  `Insert → Image…` (native file picker):
+  - the image is copied to `.img/<note-slug>-<yyyymmdd-hhmmss>[-n].<ext>` (never
+    overwriting); pasted bitmaps are saved as PNG,
+  - `![](.img/<file>)` is inserted at the cursor (alt text left empty, cursor placed in it).
+- Supported: PNG, JPEG, GIF, WebP, SVG (SVG is sanitized before display), HEIC (converted to
+  JPEG on import via the system's `sips`).
+- **Moving a note** to another folder moves the images it references from its `.img/` to the
+  `.img/` of the destination (images also referenced by other notes in the old folder are
+  copied instead of moved) and rewrites the image paths in the note. Renaming a note renames
+  nothing else.
+- **Deleting a note** asks whether to also trash the images only it references (default: yes).
+- `Clean Up Unused Images…` (palette) lists images in all `.img/` folders that no note
+  references, with a preview thumbnail each, and moves the selected ones to Trash.
+- Images are served to the web view through a custom `nodio-img://` protocol restricted to the
+  workspace; remote `http(s)` images are shown as-is (they are never downloaded into `.img/`
+  unless the user runs `Download Remote Images` from the palette).
+
+### 4.5 Git awareness
+- On opening a workspace (and when `.git` changes), nodio checks whether the working directory
+  is inside a git repository (`gix::discover`).
+- If it is, the **sidebar footer** shows, next to the workspace name:
+  - a branch icon and the current branch name (or short commit hash when detached),
+  - the **GitHub mark** instead of the branch icon when the `origin` remote points to
+    `github.com` (other hosts: plain git branch icon),
+  - a small dot when there are uncommitted changes, with the count in the tooltip,
+  - `↑n ↓m` when the branch is ahead / behind its upstream (from local refs only — nodio
+    never fetches).
+- Clicking the indicator opens a small popover: repository root, remote URL, branch, changed
+  files count, last commit (subject, relative time) and **Open on GitHub** (opens the repo /
+  branch page in the browser; only for GitHub remotes) and **Reveal in Finder**.
+- Status is refreshed on file changes (debounced 2s) and on window focus. Repos are read
+  only; nodio never runs git commands that modify anything.
+- A non-repository workspace shows nothing extra.
+
+## 5. Window & Layout
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ● ● ●  [▤]   trips / Lisbon                          [⌘] [◐] [👁]             │ ← title bar
+├───────────────┬──────────────────────────────┬───────────────────────────────┤
+│ ⌂ Home        │ # Lisbon                     │  Lisbon                       │
+│ ⌕ Search      │                              │                               │
+│               │ - [x] book flights           │  ☑ book flights               │
+│ PINNED        │ - [ ] hotel                  │  ☐ hotel                      │
+│  Budget       │                              │                               │
+│               │ | Day | Cost |               │  Day   Cost                   │
+│ NOTES         │ |-----|------|               │  Mon   120                    │
+│ ▾ trips       │ | Mon | 120  |               │  Tue    80                    │
+│    Lisbon     │ | Tue | 80   |               │  Total 200                    │
+│    Oslo       │ | Total | =SUM(B) |          │                               │
+│ ▸ work        │                              │  ▇▇▇▇▇▇ ▇▇▇▇                   │
+│   Ideas       │ ```chart ...                 │                               │
+├───────────────┤                              │                               │
+│ notes  ⎇ main●│                              │                               │
+└───────────────┴──────────────────────────────┴───────────────────────────────┘
+   sidebar           editor                          preview (toggle)
+```
+
+Three regions, left to right:
+1. **Sidebar** — shown by default, hideable (`⌘\`).
+2. **Main area** — the home screen (see 7) or the open note's editor.
+3. **Preview** — for the open note, shown by default, hideable (`⌘⇧P`).
+
+### 5.1 Look
+- Native Apple feel: system font (SF Pro) for chrome, standard traffic lights with an overlay
+  title bar (`titleBarStyle: "Overlay"`, `hiddenTitle: true`), sidebar with vibrancy
+  (sidebar material), native context menus, standard macOS shortcuts and menu bar.
+- Respect Reduce Motion, Reduce Transparency and Increase Contrast.
+- Regions separated by whitespace and 1px hairlines (`border`), not boxes or shadows.
+- Icons: 1.5px-stroke monochrome line icons, 16px, `text-muted`, `text` on hover with a subtle
+  neutral fill. The accent color only marks small signals: focus ring, selection, links,
+  checked boxes, the active sidebar item's text.
+- Corners: 6px on interactive elements, 12px on floating panels and dialogs.
+- Motion: 120–150ms ease-out fades; panels slide down 8px while fading in; closing is instant;
+  hover states instant. No bounce. Off under Reduce Motion.
+- No hardcoded colors in components — CSS custom properties from the active theme (see 10).
+
+### 5.2 Title bar
+- 40px tall, always visible, draggable (`data-tauri-drag-region`).
+- **Left:** traffic lights, then the sidebar toggle icon (`⌘\`), then back / forward arrows
+  (note history, `⌘[` / `⌘]`).
+- **Center-left:** breadcrumb of the open note — folder segments (muted, clickable: reveal in
+  sidebar) and the note title. On the home screen: "Home". A muted `· edited` suffix
+  appears only when autosave is off and there are unsaved changes.
+- **Right:** icon-only controls:
+
+  | Icon | Action | Shortcut |
+  |------|--------|----------|
+  | ⌘ (command) | Command palette (see 5.5) | `⌘K` |
+  | Pin | Pin / unpin the open note (only with a note open) | `⌘⇧D` |
+  | Theme | Appearance: System / Light / Dark list | `⌘⇧L` |
+  | Eye | Show / hide the preview (only with a note open) | `⌘⇧P` |
+
+- **Focus mode** (`⌘⇧J`, palette): hides the sidebar and the title bar (title bar reveals on
+  hover of the top 40px, as in kayet); `Esc` or `⌘⇧J` leaves it.
+
+### 5.3 Sidebar
+- Default width 248px, resizable by dragging its 1px edge (min 200, max 420), persisted.
+  Hidden / shown with `⌘\`, the title bar icon, `View → Sidebar` or the palette; state persisted.
+- Top items (icon + label): **Home** (`⌘⇧H`), **Search** (`⌘⇧F`), **New Note** (`⌘N`).
+- **Pinned** section (only when something is pinned): pinned notes in the user's order
+  (drag to reorder), stored per workspace in `~/.nodio/`.
+- **Notes** section: the folder tree.
+  - Folders first, then notes, alphabetical (case-insensitive, natural number order); folders
+    can be sorted by name or by last modified (`[sidebar] sort = "name" | "modified"`).
+  - Notes are shown by **title** (falls back to file name), folders by name. A note whose
+    title differs from its file name shows the file name in the tooltip.
+  - Expand / collapse with click, `→` / `←`; open with click or `Enter`; full keyboard
+    navigation with `↑` / `↓` when the sidebar has focus (`⌘1` focuses it, `⌘2` the editor).
+  - Active note highlighted with a subtle background pill.
+  - Hover on a folder shows a `+` (new note in this folder).
+  - Context menu (native): New Note, New Folder, Rename, Duplicate, Pin / Unpin, Reveal in
+    Finder, Copy Path, Move to Trash.
+  - Drag and drop moves notes and folders (images follow, see 4.4); dropping files from Finder
+    copies `.md` files in and imports images into the target folder's `.img/` (with a new note
+    linking them when no note is open).
+  - Expanded folders persisted per workspace; live updates from the file watcher.
+- **Footer** (32px, hairline above): workspace folder name (click: recent workspaces menu +
+  `Open Workspace…`), the git indicator (see 4.5), and a settings icon (`⌘,`).
+
+### 5.4 Editor & preview split
+- With a note open, the main area shows the editor; the preview takes the right part when
+  shown. Split 50/50 by default, resizable via the 1px divider (min 30% each), persisted.
+- **Preview is shown by default** for new users; its visibility is a global, persisted toggle
+  (`⌘⇧P`, eye icon, `View → Preview`, palette). When the window is narrower than 900px the
+  preview overlays instead of splitting.
+- `⌘E` toggles **Read mode**: the preview takes the full width (editor hidden) — handy for
+  dashboards; `⌘E` again returns to the previous layout. Read mode is per note for the session.
+- Scroll sync between editor and preview (by source line mapping); clicking a block in the
+  preview with `⌥` held moves the editor cursor to its source line.
+
+### 5.5 Command palette
+- Spotlight-like floating panel near the top of the window, `⌘K` (or the title bar icon), in
+  the same style as kayet / nox: search field, list of commands with their shortcuts
+  right-aligned, fuzzy filtering (substring + in-order), `↑` / `↓`, `↵` runs, `Esc` / `⌘K` /
+  click outside closes, a muted footer with key hints (`↑↓ navigate · ↵ select · esc close`).
+- Lists every command (see 13), context-only ones only when they apply (e.g. table commands
+  when the cursor is in a table). Recently used commands come first when the query is empty.
+- Below the matching commands, an "Open note" section lists notes whose titles match the
+  query, so the palette doubles as quick open.
+- Same panel component, different sources:
+  - **Quick open** (`⌘P`): all notes by title, folder muted beside it; matches in titles rank
+    above matches in paths. `↵` opens, `⌘↵` opens and closes the sidebar. When nothing
+    matches, the last entry offers **Create note "…"**.
+  - **Search** (`⌘⇧F`): full-text search over all notes (see 5.6).
+  - **Go to heading** (`⌘⇧R`): headings of the open note, indented by level.
+  - **Switch Theme…** / **Switch Appearance…**: live preview while moving, `Esc` restores.
+  - **Move Note To…**: folder list, `↵` moves the open note (with its images).
+
+### 5.6 Search
+- Full-text, case-insensitive (smart case: an uppercase letter makes it case-sensitive),
+  literal by default, run 150ms after typing pauses, over the notes as saved plus the open
+  note's buffer. Titles, tags (`#tag` or `tag:name` filters) and body are searched.
+- Results grouped by note (title + folder), each with up to 3 matching lines with the match
+  highlighted; `↵` opens the note and selects the match, centered.
+- Backed by an in-memory index (see 11.2), so a search over ~10,000 notes stays under 50ms.
+
+### 5.7 Tabs
+- No tabs in v1. One note at a time, with back / forward history (`⌘[` / `⌘]`, last 50
+  notes) and quick open (`⌘P`) as the way to jump around. (Tabs are a post-v1 idea.)
+
+### 5.8 Toasts & notices
+- Non-blocking toasts bottom-right, 4s: "Moved to Trash — Undo", config errors, a missing
+  theme, a failed image import, git errors.
+
+### 5.9 Dialogs
+- In-app sheets as in kayet (bold title, muted message, right-aligned buttons, default button
+  filled and focused, destructive button on the left, `Esc` cancels, `Tab` cycles): delete
+  note / folder, unsaved changes (only with autosave off), workspace missing, image cleanup.
+- File / folder pickers stay native.
+
+### 5.10 Settings
+- `⌘,`, the sidebar footer icon or `Settings…` in the palette open the **Settings panel**: a
+  centered floating panel over the dimmed window (like kayet), with tabs in a toolbar
+  (icon above name, `←` / `→` switch):
+  - **General** — workspace (`Change…`), home screen (see 7) and its widgets, new-note naming,
+    autosave.
+  - **Appearance** — theme, appearance mode, UI font size, editor font (mono / system / custom)
+    and size, line height, readable line width.
+  - **Editor** — spell check, smart Markdown, table auto-format, vim keys (off).
+  - **Sheets** — number locale (decimal / thousands separators), default currency, date
+    format, inline formulas on/off (see 8.6).
+  - **About** — version, links, `Check for Updates…`.
+- Every change applies and is saved immediately. `Edit as Text File` opens
+  `~/.nodio/config.toml` in nodio's editor (as a note outside the workspace); saving applies it.
+
+## 6. Editor
+
+- CodeMirror 6, Markdown mode, no gutter / line numbers by default (`[editor] line_numbers`).
+- Soft wrap, readable max line width (~72ch, configurable) centered in the editor pane.
+- Font: monospace (SF Mono) by default, optional system font; 15px, line height 1.6.
+- Subtle Markdown highlighting (weights and opacity; accent only for links, inline code muted).
+- **Smart Markdown** (as in kayet): `Enter` continues lists, numbered lists (renumbered),
+  task lists (`- [ ] `) and quotes; empty item ends the list; `⌘B` / `⌘I` / `⌘⇧X` (strike) /
+  `⌘⇧C` (inline code) toggle; pasting a URL over a selection makes a link; `⌘L` toggles a
+  task checkbox on the current line(s) (`- ` → `- [ ] ` → `- [x] `).
+- **Slash menu**: typing `/` at the start of an empty line opens a small inline menu (same
+  look as the palette) to insert blocks: Heading 1–3, Bullet list, Numbered list, Task list,
+  Quote, Code block, Divider, **Table**, **Chart**, Image…, Callout (`> [!NOTE]`). `Esc` or a
+  space dismisses it and leaves the `/`.
+- **Table editing** (cursor inside a GFM table):
+  - `Tab` / `⇧Tab` move to the next / previous cell (`Tab` in the last cell adds a row),
+    `Enter` moves down a row (adds one at the end), `⌥↑` / `⌥↓` move the row, `⌥⇧←` / `⌥⇧→`
+    move the column.
+  - The table is re-aligned (pipes padded so columns line up; wide CJK/emoji aware) when the
+    cursor leaves it or on save. Off with `[editor] table_autoformat = false`. Alignment colons
+    in the delimiter row are preserved.
+  - Palette commands: Insert Row Above / Below, Insert Column Left / Right, Delete Row /
+    Column, Sort Table by Column (rewrites the rows — undoable), Format Table.
+  - **Formula assistance**: in a cell starting with `=`, an autocomplete list offers function
+    names (with signature and one-line help), column headers (`[Name]`), and table ids
+    (`expenses!`). A muted ghost value at the end of the line shows the formula's current result.
+- Find / replace in the note: `⌘F` / `⌘⌥F` (bottom bar, as in kayet: case, regex, whole word).
+- Spell check (macOS, via the web view) on by default for prose, off inside code and tables.
+- Undo history per note for the session (kept when switching between notes).
+- Standard shortcuts: `⌘Z` / `⌘⇧Z`, `⌘A`, `⌘+` / `⌘-` / `⌘0` zoom.
+- Large notes (over ~5MB) open without preview, sheets and smart editing, with a toast saying so.
+
+## 7. Home Screen
+
+The home screen fills the main area when no note is open: at launch, after closing the open
+note (`⌘W`), via **Home** in the sidebar, `⌘⇧H` or the palette. Its content is configurable
+(`[home] screen`, Settings → General):
+
+| `screen`      | Shows                                                                     |
+|---------------|---------------------------------------------------------------------------|
+| `"summary"`   | **Default.** The summary dashboard (7.1).                                 |
+| `"last_note"` | Reopens the last open note at launch (falls back to summary). `⌘⇧H` / Home still shows the summary. |
+| `"library"`   | The library of all notes (7.2).                                           |
+| `"note"`      | A chosen note (`[home] note = "Dashboard.md"`, relative to the workspace) in read mode — build your own dashboard out of tables, formulas and charts. Falls back to summary if missing. |
+
+The summary and library can always be reached from the palette (`Show Summary`,
+`Show Library`, `⌘⇧Y`) whatever the setting.
+
+### 7.1 Summary
+A single scrollable column (max 880px wide, centered), a greeting-free header with the
+workspace name and a muted one-line description ("214 notes · 38 folders · 52,310 words"),
+then **widgets**, each a borderless section with a small uppercase muted heading. Widgets and
+their order are configurable (`[home] widgets`, reorder by drag in Settings):
+
+- **Recent** — the 8 most recently modified notes: title, folder, relative time, first line
+  excerpt. Click opens.
+- **Pinned** — pinned notes as compact cards.
+- **Tasks** — open checkboxes across the workspace: total open / done with a thin progress
+  bar, then up to 10 open tasks (newest notes first) with their note's title; each checkbox is
+  clickable and updates its file (as in the preview, see 8.2). `Show all` opens a full task
+  list (grouped by note, filter open / done / all).
+- **Stats** — tiles: notes, folders, words, images, tables, charts; reading time total.
+- **Activity** — a 16-week grid (GitHub-style squares, one per day) of notes modified per day,
+  from file modification times (and, in git repos, commit dates of `.md` files from the last
+  16 weeks of local history). Hover shows the day and count; click lists those notes.
+- **Folders** — horizontal bar chart of note count per top-level folder.
+- **Git** (only in repositories) — branch, remote, uncommitted changes, last commit.
+
+Default widgets: `["recent", "tasks", "stats", "activity"]`.
+
+### 7.2 Library
+- All notes of the workspace as a list (default) or grid of cards (toggle top-right,
+  persisted). Each item: title, folder path (muted), excerpt (first ~140 chars of body text),
+  tags, modified date, word count; grid cards also show the first image as a thumbnail.
+- Toolbar: filter field (title, tags, folder), folder filter (dropdown with the tree), tag
+  filter, sort by Modified / Created / Title / Words (asc / desc). Settings persisted.
+- Keyboard: `↑` / `↓` / arrows in grid, `↵` opens, `Space` quick-looks the rendered note in a
+  floating panel, `⌘⌫` moves to Trash (with dialog).
+
+## 8. Preview
+
+### 8.1 Rendering
+- Live, debounced ~120ms after typing. Pipeline: frontend sends the note text →
+  Rust `render_note(text, path)` → `pulldown-cmark` events → tables evaluated by the sheet
+  engine (8.3–8.6), chart blocks rendered to SVG (8.7) → HTML → `ammonia` sanitize → injected
+  into the preview container. Every block carries `data-line` (source line) for checkbox
+  toggling, scroll sync and `⌥`-click.
+- Supported: CommonMark, GFM tables, task lists, strikethrough, autolinks, footnotes, fenced
+  code (lightweight highlighting), GitHub-style callouts (`> [!NOTE]`, `TIP`, `WARNING`…),
+  relative images (via `nodio-img://`), front matter hidden, `$…$` math is shown as written
+  (rendering math is post-v1).
+- Typography mirrors the theme, GitHub-like but more restrained; readable max width ~72ch.
+- No scripts from notes ever run. Interactivity (checkboxes, table menus, chart tooltips) is
+  the app's own code attached to sanitized output by `data-*` attributes.
+
+### 8.2 Clickable checkboxes
+- Task list items (`- [ ]`, `* [x]`, `1. [ ]`, `[X]` too) render as real, enabled checkboxes.
+- Clicking one toggles `[ ]` ↔ `[x]` at its source line: applied to the editor buffer as a
+  normal edit (one undo step, `⌘Z` in the editor reverts it) and saved immediately (also with
+  autosave off — a checkbox click is a deliberate save), so the file on disk is updated.
+- Checked items render with muted, struck-through text (`[ui] strike_done_tasks = true`).
+- Before writing, the source line is verified to still be the same task item (text matches);
+  if the buffer changed in between the toggle is re-resolved by text, or ignored with a toast.
+- Checkboxes inside table cells (`[ ]` / `[x]` as a cell's whole content) are clickable too and
+  count as booleans for formulas (8.4).
+- The same toggle mechanism serves the Tasks widget on the home screen for notes that aren't
+  open (read–modify–write with a check that the line is unchanged since indexing).
+
+### 8.3 Computed tables — principles
+Tables are ordinary GFM tables. nodio adds spreadsheet behaviour **without leaving Markdown**:
+- A cell whose content starts with `=` is a **formula**. The source keeps the formula; the
+  preview shows its **value** (hover shows the formula in a tooltip). On GitHub or in any other
+  viewer the table is still a valid table, just with the formula text visible.
+- Optional per-table **metadata** lives in an HTML comment directly above the table (blank
+  lines allowed between). HTML comments are invisible on GitHub and in other renderers:
+
+  ```markdown
+  <!-- nodio:table id=expenses format="Amount: 0.00 €; Share: 0%" -->
+  | Month | Category | Amount | Share              |
+  |-------|----------|-------:|-------------------:|
+  | Jan   | Rent     | 1200   | =[@Amount]/SUM([Amount]) |
+  | Jan   | Food     | 430.5  | =[@Amount]/SUM([Amount]) |
+  | Total |          | =SUM([Amount]) |            |
+  ```
+
+- The app **generates metadata only when needed** and only in this form: e.g. naming a table
+  when a chart or a formula in another table needs to refer to it, or storing a column format
+  picked from the UI. nodio never creates sidecar files for sheet features.
+- Directive attributes (`key=value`, value quoted when it has spaces):
+  - `id` — table name: letters, digits, `_`, `-`; unique within the note. Without an `id`,
+    tables can be referenced as `table1`, `table2`, … by their order in the note.
+  - `format` — per-column display formats, `Column: pattern` pairs separated by `;`
+    (see 8.5). Formats affect display only; the stored values are untouched.
+  - `chart` — reserved for a future inline chart shortcut.
+  - Unknown attributes are preserved and ignored.
+
+### 8.4 Formula language
+Deliberately small and Excel-like. Function names are case-insensitive.
+
+**Values**: number, text, boolean, date, blank, error. Cell values are parsed from Markdown:
+- inline formatting stripped (`**12**` → 12, `` `x` `` → "x", links → their text);
+- numbers: optional sign, digits with thousands separators and decimal mark per the locale
+  setting (default: `,` thousands / `.` decimal; space and `'` thousands always accepted),
+  currency symbols / codes before or after (`€`, `$`, `zł`, `PLN`…) and a trailing `%`
+  (÷100) are accepted;
+- booleans: `[x]` / `[X]` / `true` / `yes` / `✓` → TRUE, `[ ]` / `false` / `no` → FALSE;
+- dates: ISO `YYYY-MM-DD` (and `YYYY-MM-DD HH:MM`); anything else is text; empty is blank.
+
+**Operators**: `+ - * / ^`, unary `-`, `%` postfix, `&` (text concat), comparisons
+`= <> < <= > >=`, parentheses. Date − date = days; date ± number = date.
+
+**References** (data rows are numbered from 1, the header row is not a data row; columns are
+lettered A, B, C… from the left):
+
+| Form                  | Meaning                                                      |
+|-----------------------|--------------------------------------------------------------|
+| `B2`                  | Column B, data row 2                                          |
+| `B2:D5`               | A rectangular range                                           |
+| `B` or `B:B`          | Whole column B (see summary rows below)                       |
+| `[Amount]`            | Whole column by header name (case-insensitive, trimmed)       |
+| `[@Amount]`, `@B`     | The cell of that column in the formula's own row              |
+| `expenses!B2`, `expenses![Amount]`, `table2!B:B` | The same, in another table of the note (by `id` or `tableN`) |
+
+**Summary rows.** Whole-column references (`B`, `[Amount]`) cover every data row of the table
+**except summary rows**: the trailing rows of the table in which every non-empty cell other
+than the first is a formula, and at least one formula aggregates a whole column. This lets you
+write several footer rows (`Total`, `Average`, `Max`…) that don't count each other. Explicit
+ranges (`B1:B10`) always mean exactly what they say.
+
+**Functions (v1)**:
+- Aggregates: `SUM`, `AVG` (alias `AVERAGE`), `MIN`, `MAX`, `COUNT` (numbers), `COUNTA`
+  (non-blank), `COUNTBLANK`, `MEDIAN`, `PRODUCT`, `STDEV`, `COUNTIF(range, criterion)`,
+  `SUMIF(range, criterion[, sum_range])`, `AVGIF(range, criterion[, avg_range])`.
+  Criteria as in Excel: `">100"`, `"Food"`, `TRUE`.
+- Tasks: `CHECKED(range)` (count of TRUE), `PROGRESS(range)` (checked ÷ non-blank, a percent).
+- Math: `ROUND(x[, digits])`, `FLOOR`, `CEIL`, `ABS`, `SQRT`, `POW`, `MOD`.
+- Logic: `IF(cond, a[, b])`, `AND`, `OR`, `NOT`, `ISBLANK`, `IFERROR(x, fallback)`.
+- Text: `CONCAT`, `LEN`, `UPPER`, `LOWER`, `TRIM`, `LEFT`, `RIGHT`.
+- Date: `TODAY()`, `NOW()`, `DATE(y, m, d)`, `DAYS(end, start)`, `YEAR`, `MONTH`, `DAY`,
+  `WEEKDAY`.
+- Lookup: `LOOKUP(value, search_range, result_range)` (first exact match).
+
+Aggregates skip blanks and text; arithmetic treats blank as 0.
+
+**Errors** render as a muted red badge with a tooltip explaining them: `#REF!` (unknown cell,
+column, header or table), `#NAME?` (unknown function), `#VALUE!` (wrong type), `#DIV/0!`,
+`#CYCLE!` (circular reference), `#PARSE!` (syntax error, with position).
+
+**Evaluation**: in Rust, per note, on every render; a dependency graph across all tables of the
+note with cycle detection; deterministic (`TODAY()` uses the local date at render time).
+Limits: 10,000 cells per table, 50,000 per note; evaluation time is capped at 50ms per render
+(cells not reached yet show a muted `…` and evaluation finishes in the background, then the
+preview refreshes). Cross-note references are post-v1.
+
+### 8.5 Display formats
+Set in the directive's `format` (or from the preview column menu, 8.6):
+- `0`, `0.0`, `0.00`, … — fixed decimals (with the locale's separators and thousands
+  grouping); `#` alone = automatic.
+- `0%`, `0.0%` — percent.
+- Prefix / suffix text around the pattern for currencies and units: `0.00 €`, `$0`, `0 km`.
+- `date:YYYY-MM-DD`, `date:D MMM YYYY`.
+- `bar` — a number between 0 and 1 (or a percent) shown as a thin progress bar + percent.
+Formula results without a format: integers as-is, other numbers up to 4 significant decimals
+trimmed; percent if the formula is `PROGRESS(…)`.
+
+### 8.6 Table interactions in the preview
+Hovering a table shows a small, muted toolbar at its top-right corner:
+- **Σ Summary row** — adds a `Total` row at the bottom of the source with an aggregate in each
+  numeric column (default `SUM`), or removes it when present.
+- **Chart** — inserts a ` ```chart ` block below the table with defaults (x = first text
+  column, y = numeric columns, type = bar) and gives the table an `id` if it has none.
+- **Copy as CSV** (computed values) and **Copy as Markdown** (computed values baked in).
+
+Clicking a column header opens a small menu:
+- **Calculate** → None / Sum / Average / Min / Max / Count / Count non-empty / Median /
+  Checked / Progress — writes or replaces that column's cell in the summary row (creating the
+  row when needed). This is the Notion-style footer calculation, stored as a plain formula.
+- **Format** → Automatic / Number (0, 0.00) / Percent / Currency… / Date / Progress bar —
+  stored in the table directive.
+- **Sort ascending / descending** — view-only sort of the preview (not written to the file;
+  cleared when the note is reopened). `Sort Table by Column` in the palette rewrites the file.
+- **Filter…** — view-only filter by a value / condition, shown as a small chip above the table.
+
+All edits made from the preview go through the editor buffer (undoable) and are saved
+immediately, like checkboxes.
+
+**Inline formulas** in prose: inline code starting with `=` — `` `=SUM(expenses![Amount])` `` —
+is evaluated and shown as its value (formatted like a number in the table's column format when
+it refers to a single column). Tables of the same note are in scope. Can be turned off
+(`[sheets] inline_formulas = false`), then such code renders as code.
+
+### 8.7 Charts
+A fenced code block with the info string `chart` renders as a chart. The body is a tiny
+`key: value` format (a YAML subset), readable as plain text on GitHub:
+
+````markdown
+```chart
+type: bar            # bar | hbar | line | area | pie | donut | scatter
+data: expenses       # table id / tableN in this note; default: the nearest table above
+x: Month             # column for categories / x axis
+y: Amount, Budget    # one or more numeric columns (series)
+group: sum           # how rows with the same x are combined: sum | avg | min | max | count | none
+title: Monthly spending
+stacked: false
+height: 240          # px, 120–600
+legend: auto         # auto | top | bottom | none
+```
+````
+
+- **Types**: `bar` (vertical, grouped or `stacked`), `hbar`, `line`, `area` (stackable),
+  `pie` / `donut` (one series; `x` = labels), `scatter` (`x` numeric).
+- Data comes from **computed** values, so formula columns can be charted; summary rows are
+  excluded. `x` may be a date column (sorted chronologically, time axis).
+- Optional `filter: Category = Food` (same criteria as `COUNTIF`), `sort: x | y | none`,
+  `limit: N`, `colors: 1, 3` (palette indices).
+- Inline data without a table is allowed for quick charts: `values: 3, 5, 2` with
+  `labels: A, B, C`.
+- Rendered in Rust to SVG: clean axes with hairline gridlines, `text-muted` labels, no 3D, no
+  gradients, no chart junk; series colors from the theme's `chart-1…chart-8` tokens so charts
+  follow light / dark instantly. Hover tooltips show exact values (app code over `data-*`
+  attributes). Values are labelled with the column format.
+- Invalid specs render as a small muted error box naming the problem (unknown column, no
+  numeric data…), never break the rest of the preview.
+- Each chart has a hover menu: **Copy as PNG**, **Save as PNG…** (rasterised in the web view),
+  **Copy SVG**.
+- Sparklines inline in tables: the formula `=SPARK(B2:B13)` (or `SPARK([@Jan]:[@Dec])` across
+  a row) renders a tiny line chart in the cell.
+
+### 8.8 Export
+- `File → Export as HTML…` / `Export as PDF…` (palette too): the rendered note with computed
+  values and charts (SVG embedded, images as `data:` URIs), no app chrome; PDF through the web
+  view's print operation (light theme, 0.75in margins), as in kayet.
+- `Export Table as CSV…` for the table under the cursor (computed values).
+
+## 9. Data & Metadata Policy (summary)
+1. The `.md` files are the single source of truth. Everything nodio shows can be recomputed
+   from them alone.
+2. Sheet features use only standard Markdown plus invisible HTML comments
+   (`<!-- nodio:… -->`) and ` ```chart ` fences — files stay valid, readable Markdown that
+   renders sensibly on GitHub.
+3. Images: `<note dir>/.img/`. Nothing else is written into the workspace.
+4. App state (config, per-workspace UI state, pinned notes, caches, search index) lives in
+   `~/.nodio/` and can be deleted at any time without losing data.
+5. nodio preserves everything it doesn't understand (unknown directive attributes, front
+   matter keys, HTML) byte for byte; edits from the preview change only the affected lines.
+
+## 10. Theming
+
+Identical model and file format to kayet and nox, so themes are shared across the family:
+- `theme = "nodio"` (default, built-in palette) or the name of a theme file —
+  `~/.nodio/themes/<name>.toml` or one bundled from kayet's `themes/` set (`catppuccin`,
+  `everforest`, `flexoki`, `github`, `gruvbox`, `kanagawa`, `modus`, `nord`, `rose-pine`,
+  `solarized`, `tokyo-night`, `zenwritten`, `1984`, `ayu`, `bluloco`, `vitesse`, `white`).
+- `mode = "system"` (default, follows macOS live) | `"light"` | `"dark"`. Single-variant themes
+  disable the mode toggle.
+- Keys: `bg`, `bg-sidebar`, `bg-elevated`, `text`, `text-muted`, `border`, `accent`,
+  `selection`, `caret`, `hl-keyword`, `hl-string`, `hl-number`, `hl-title`, `hl-comment`, plus
+  nodio's optional `chart-1` … `chart-8`, `positive`, `negative`, `warning`. Missing chart
+  colors are derived from the theme's highlight colors and accent.
+- `Switch Theme…` / `Switch Appearance…` (`⌘⇧L`) live-preview in the palette.
+- Implemented with CSS custom properties; no hardcoded colors in components.
+
+### Built-in palette `nodio` (indicative)
+
+| Token          | Light       | Dark        |
+|----------------|-------------|-------------|
+| `bg`           | `#FFFFFF`   | `#161618`   |
+| `bg-sidebar`   | `#F7F7F8`   | `#1C1C1F`   |
+| `bg-elevated`  | `#FFFFFF`   | `#232326`   |
+| `text`         | `#1D1D1F`   | `#EDEDEF`   |
+| `text-muted`   | `#8A8A8E`   | `#8A8A8F`   |
+| `border`       | `#E6E6E8`   | `#2A2A2E`   |
+| `accent`       | `#0891B2`   | `#22D3EE`   |
+| `selection`    | `#0891B233` | `#22D3EE33` |
+| `positive`     | `#15803D`   | `#4ADE80`   |
+| `negative`     | `#DC2626`   | `#F87171`   |
+| `chart-1…8`    | muted cyan, indigo, amber, rose, emerald, violet, orange, slate — final values chosen for WCAG AA (3:1 for graphics) against `bg` in both variants |
+
+## 11. Architecture
+
+```
+nodio/
+├── Cargo.toml                 # workspace
+├── crates/
+│   ├── nodio-core/            # pure, no Tauri: note model, render pipeline, index
+│   │   └── src/
+│   │       ├── markdown.rs    # pulldown-cmark → HTML with data-line, callouts, front matter
+│   │       ├── tasks.rs       # task list extraction + safe toggle (line + text check)
+│   │       ├── tables.rs      # GFM table model, directive parsing, formatting / alignment
+│   │       ├── images.rs      # .img paths, references, move / orphan detection
+│   │       ├── index.rs       # workspace index: titles, tags, tasks, stats, full-text
+│   │       └── sanitize.rs    # ammonia policy (+ SVG allow-list for charts)
+│   ├── nodio-sheet/           # formula lexer/parser, values, functions, dependency graph, formats
+│   └── nodio-chart/           # chart spec parser + SVG renderer
+├── app/                       # Tauri app (bin)
+│   ├── src/
+│   │   ├── main.rs            # bootstrap, window, menu bar, nodio-img:// protocol
+│   │   ├── commands.rs        # #[tauri::command] handlers
+│   │   ├── workspace.rs       # open/switch workspace, tree listing, watcher
+│   │   ├── fs_ops.rs          # atomic write, create, rename, move (with images), trash
+│   │   ├── git.rs             # gix: discover, branch, remote, status, ahead/behind, activity
+│   │   ├── config.rs          # ~/.nodio/config.toml + per-workspace state
+│   │   ├── themes.rs          # bundled + user themes
+│   │   ├── export.rs          # HTML / PDF export
+│   │   └── update.rs          # update check & install (as kayet)
+│   ├── capabilities/
+│   └── tauri.conf.json
+├── ui/                        # Svelte 5 + TS
+│   ├── App.svelte
+│   ├── components/            # Sidebar, TitleBar, Editor, Preview, Palette, Home/*, Library,
+│   │                          # Settings, Dialog, Toast, GitIndicator, TableMenu, ChartMenu
+│   ├── lib/
+│   │   ├── api.ts             # typed invoke / listen wrappers
+│   │   ├── editor/            # CodeMirror setup, smart markdown, tables, slash menu, formula completion
+│   │   ├── preview.ts         # inject HTML, checkbox / table / chart interactions, scroll sync
+│   │   ├── stores.ts          # app state
+│   │   └── theme.ts
+│   └── styles/                # theme.css, markdown-body.css
+├── themes/                    # bundled themes (shared format with kayet / nox)
+└── SPEC.md
+```
+
+### 11.1 Responsibilities
+- **Rust** owns everything touching the disk, git, parsing, formulas and charts. The web view
+  has no file-system access; it renders what Rust returns and sends edits back.
+- **UI** owns editing (CodeMirror buffer is the live source while a note is open), layout and
+  interaction. Edits that originate in the preview (checkboxes, Σ row, formats, chart insert)
+  are computed in Rust as text patches (`range → replacement`) for the current buffer text,
+  applied by the UI as CodeMirror transactions (undoable), then saved.
+
+### 11.2 Workspace index
+- Built at workspace open on a background thread (parallel walk, `ignore` crate rules for
+  hidden dirs), then kept current from watcher events. Per note: path, title, tags, headings,
+  mtime / ctime, word count, task counts and task lines, table / chart / image counts, image
+  references, and a compact full-text representation (lowercased, for substring search).
+- Persisted to `~/.nodio/cache/<workspace-hash>/index.bin` (versioned, `bincode`) for instant
+  start; validated against mtimes on load.
+- Feeds the sidebar titles, quick open, search, library and every home widget.
+
+### 11.3 Tauri commands (indicative)
+
+| Command | Description |
+|---------|-------------|
+| `get_config / set_config` | Configuration |
+| `open_workspace(path) -> WorkspaceInfo` | Switch workspace, start watcher + index |
+| `list_tree() -> Tree` | Folders and notes with titles |
+| `read_note(path) -> String` / `write_note(path, text)` | Atomic read / write |
+| `create_note(dir) -> path` / `create_folder(dir, name)` | Create |
+| `rename(path, name)` / `move_entry(path, dest_dir)` | Rename / move (images follow) |
+| `trash(path, with_images)` | Move to macOS Trash |
+| `import_image(note, bytes \| path) -> rel_path` | Save into `<note dir>/.img/` |
+| `unused_images() -> Vec<Image>` | For Clean Up Unused Images |
+| `render_note(text, path) -> Rendered` | HTML + table / chart / task maps |
+| `toggle_task(text, line) -> Patch` | Checkbox toggle patch for the buffer |
+| `toggle_task_on_disk(path, line, expected)` | Home Tasks widget (file not open) |
+| `table_action(text, table, action) -> Patch` | Σ row, calculate, format, insert chart, sort, format table |
+| `eval_formula(text, table, cell, src) -> Value` | Ghost value / autocomplete preview in the editor |
+| `search(query) -> Vec<Hit>` | Full-text search |
+| `home_data(widgets) -> HomeData` | Summary widgets data |
+| `library(query, sort) -> Vec<NoteCard>` | Library listing |
+| `git_status() -> Option<GitInfo>` | Repo, branch, remote kind, dirty count, ahead / behind, last commit |
+| `export_html / export_pdf / export_csv` | Exports |
+| `list_themes / get_theme` | Themes |
+| `check_for_updates / answer_update` | Updates (as kayet) |
+
+### 11.4 Events (Rust → UI)
+`fs://changed` (tree / note changed on disk), `index://updated`, `git://changed`,
+`theme://changed`, `notice` (toast), `update://…`.
+
+### 11.5 Security
+- Tauri capabilities: no FS / shell access from the web view; all access through commands that
+  validate paths are inside the workspace (or `~/.nodio/` for the settings file).
+- Strict CSP; no remote scripts; preview HTML always sanitized (`ammonia` with an explicit SVG
+  allow-list for chart output); `nodio-img://` serves only image files inside the workspace.
+- No network access except the update check and remote images referenced by notes.
+
+## 12. Configuration
+
+Location: `~/.nodio/config.toml` (missing keys → defaults, written back).
+
+```toml
+[workspace]
+path = "~/Documents/nodio"
+recent = []                      # last 5 workspaces
+
+[home]
+screen = "summary"               # "summary" | "last_note" | "library" | "note"
+note = ""                        # for screen = "note", relative to the workspace
+widgets = ["recent", "tasks", "stats", "activity"]   # + "pinned", "folders", "git"
+
+[ui]
+theme = "nodio"
+mode = "system"                  # "system" | "light" | "dark"
+sidebar_visible = true
+sidebar_width = 248
+preview_visible = true
+preview_split = 0.5
+library_view = "list"            # "list" | "grid"
+strike_done_tasks = true
+
+[sidebar]
+sort = "name"                    # "name" | "modified"
+show_other_files = false
+
+[notes]
+autosave = true
+rename_from_title = true
+
+[editor]
+font_family = "mono"             # "mono" | "system" | font names
+font_size = 15
+line_height = 1.6
+max_line_width = 72
+line_numbers = false
+spell_check = true
+table_autoformat = true
+vim = false
+
+[sheets]
+decimal_separator = "."
+thousands_separator = ","
+currency = ""                    # default currency suffix for the Currency format, e.g. "€"
+date_format = "YYYY-MM-DD"
+inline_formulas = true
+
+[updates]
+check_automatically = true
+```
+
+Per-workspace state — `~/.nodio/workspaces/<hash>.toml`: pinned notes, expanded folders, last
+open note, note history, library sort / filters, recent palette commands.
+
+## 13. Keyboard Shortcuts (summary)
+
+| Action                         | Shortcut        |
+|--------------------------------|-----------------|
+| Command palette                | `⌘K`            |
+| Quick open note                | `⌘P`            |
+| Search all notes               | `⌘⇧F`           |
+| Go to heading                  | `⌘⇧R`           |
+| New note / new folder          | `⌘N` / `⌘⇧N`    |
+| Close note (→ home)            | `⌘W`            |
+| Home                           | `⌘⇧H`           |
+| Library                        | `⌘⇧Y`           |
+| Toggle sidebar                 | `⌘\`            |
+| Toggle preview                 | `⌘⇧P`           |
+| Read mode                      | `⌘E`            |
+| Focus mode                     | `⌘⇧J`           |
+| Back / forward                 | `⌘[` / `⌘]`     |
+| Focus sidebar / editor         | `⌘1` / `⌘2`     |
+| Pin note                       | `⌘⇧D`           |
+| Open workspace                 | `⌘⇧O`           |
+| Switch appearance              | `⌘⇧L`           |
+| Settings                       | `⌘,`            |
+| Save (autosave off)            | `⌘S`            |
+| Find / replace                 | `⌘F` / `⌘⌥F`    |
+| Bold / italic / strike / code  | `⌘B` / `⌘I` / `⌘⇧X` / `⌘⇧C` |
+| Toggle task checkbox           | `⌘L`            |
+| Insert table                   | `⌘⌥T`           |
+| Next / previous table cell     | `Tab` / `⇧Tab`  |
+| Zoom in / out / reset          | `⌘+` / `⌘-` / `⌘0` |
+
+## 14. Performance Targets
+- Cold start to interactive home screen < 400ms on Apple Silicon with a cached index;
+  first index of 10,000 notes < 3s (background, UI usable meanwhile).
+- Idle memory < 120MB.
+- Preview render (incl. tables and charts) for a typical note (< 50KB) < 16ms; formula
+  evaluation for a 1,000-row table < 10ms.
+- Search over 10,000 notes < 50ms; quick open filter < 10ms.
+- Checkbox click → file on disk < 50ms.
+
+## 15. Testing
+- `nodio-sheet`: unit tests per function, parser property tests, golden tests for summary-row
+  detection, number parsing per locale, error kinds and cycles.
+- `nodio-chart`: snapshot tests of SVG output per chart type.
+- `nodio-core`: round-trip tests guaranteeing that preview-originated patches change only the
+  intended lines (byte-for-byte elsewhere); image move / orphan detection on temp workspaces.
+- UI: `vitest` for editor extensions (tables, slash menu, completion); `playwright` end-to-end
+  flows (create note, paste image, toggle checkbox, Σ row, insert chart, switch workspace).
+
+## 16. Acceptance Criteria (v1)
+1. First launch asks for a working directory (or creates `~/Documents/nodio` with a welcome
+   note); the choice is remembered; it can be changed later from settings, menu and palette.
+2. Notes are `.md` files; folders can be created, renamed, moved and deleted from the sidebar;
+   changes made outside nodio appear live.
+3. Pasting or dropping an image saves it into `.img/` next to the note and inserts a relative
+   link that renders in the preview and on GitHub; moving the note keeps its images working.
+4. The preview can be shown / hidden; it updates live while typing.
+5. Clicking a checkbox in the preview updates the `.md` file on disk, and `⌘Z` in the editor
+   reverts it.
+6. A table with `=SUM([Amount])`, `=AVG(B)`, `=MIN(…)`, `=MAX(…)` and row formulas
+   (`=[@Price]*[@Qty]`) shows computed values in the preview; the Σ / Calculate menus write
+   those formulas into the file; the file still renders as a valid table on GitHub.
+7. A ` ```chart ` block renders bar, line, area, pie / donut and scatter charts from a table,
+   following the light / dark theme.
+8. The sidebar can be hidden and shown; the command palette (`⌘K`) and quick open (`⌘P`) work.
+9. The home screen defaults to the summary; it can be switched to last note, library or a
+   chosen note in settings.
+10. When the workspace is a git repository the sidebar footer shows the branch, and the GitHub
+    mark when the remote is on GitHub.
+11. Light / dark mode follow the system by default and can be pinned; bundled themes work.
+12. The app runs on Apple Silicon Macs (macOS 14+) as a signed, notarized `.dmg`.
+
+## 17. Future Ideas (post-v1)
+- Tabs / multiple windows; split view of two notes.
+- Git actions: commit, pull, push, per-file status in the sidebar, note history from git.
+- Cross-note references in formulas (`budget.md#expenses![Amount]`) and workspace-wide
+  queries (e.g. a table of all notes with tag `#book`).
+- Backlinks and `[[wiki links]]`; renaming a note updates links to it.
+- Math (KaTeX) and Mermaid rendering in the preview.
+- CSV import as a Markdown table; "bake values" (replace formulas with their results).
+- Daily notes / templates.
+- Global capture hotkey and menu bar quick note.
+- Note encryption for selected folders.
+- An MCP server exposing notes and tables to AI agents (as in zora / nox).
