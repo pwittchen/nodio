@@ -52,6 +52,16 @@ y: Amount
 - Built-in MCP server (off by default) so AI agents like Claude Code can read your notes,
   tasks and computed tables — and, if you allow it, write notes.
 
+## Install
+
+Requires macOS 14 Sonoma or newer on Apple Silicon.
+
+```sh
+brew install --cask pwittchen/tap/nodio
+```
+
+Or download `nodio-macos-aarch64.dmg` from the [latest release](https://github.com/pwittchen/nodio/releases/latest).
+
 ## Development
 
 Requirements: Rust (pinned in `rust-toolchain.toml`), Node.js 22, macOS on Apple Silicon.
@@ -88,4 +98,5 @@ Claude Code:
 claude mcp add --transport http nodio http://127.0.0.1:7339/mcp --header "Authorization: Bearer <token>"
 ```
 
-Clients that only speak stdio can run `/Applications/nodio.app/Contents/MacOS/nodio mcp`.
+Clients that only speak stdio can run `nodio mcp` (the Homebrew cask links the `nodio` command)
+or `/Applications/nodio.app/Contents/MacOS/nodio mcp`.
