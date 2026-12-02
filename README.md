@@ -18,6 +18,10 @@ adds a live preview, clickable task lists and **tables that compute** — sums, 
 formulas like in a spreadsheet, plus charts drawn from those tables — while the Markdown file
 stays the source of truth and renders fine on GitHub. See [SPEC.md](SPEC.md) for the full product specification.
 
+nodio is meant for working with Markdown notes and building simple knowledge databases, with
+optional spreadsheet-like features and charts when you need them. If you're looking for just a
+simple text editor, have a look at [kayet](https://getkayet.app).
+
 ````markdown
 <!-- nodio:table id=budget format="Amount: 0.00 €" -->
 | Month | Amount         |
