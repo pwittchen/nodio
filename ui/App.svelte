@@ -7,6 +7,7 @@
   import Library from "./components/Library.svelte";
   import Palette from "./components/Palette.svelte";
   import Settings from "./components/Settings.svelte";
+  import About from "./components/About.svelte";
   import Dialog from "./components/Dialog.svelte";
   import Toasts from "./components/Toasts.svelte";
   import Menu from "./components/Menu.svelte";
@@ -75,6 +76,7 @@
     {/key}
   {/if}
   {#if app.settingsOpen}<Settings />{/if}
+  {#if app.aboutOpen}<About />{/if}
   {#if app.taskListOpen}<TaskList />{/if}
   {#if app.imageCleanupOpen}<ImageCleanup />{/if}
   {#if app.quickLook}<QuickLook path={app.quickLook} />{/if}

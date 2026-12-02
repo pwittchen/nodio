@@ -213,6 +213,7 @@ export class App {
   menu = $state.raw<MenuRequest | null>(null);
   quickLook = $state<string | null>(null);
   taskListOpen = $state(false);
+  aboutOpen = $state(false);
   imageCleanupOpen = $state(false);
   gitPopoverOpen = $state(false);
   renaming = $state<string | null>(null);
@@ -1628,6 +1629,11 @@ export class App {
 
   // ───────────────────────────── panels ─────────────────────────────
 
+  openAbout(): void {
+    this.palette = null;
+    this.aboutOpen = true;
+  }
+
   openSettings(tab?: SettingsTab): void {
     this.palette = null;
     if (tab) this.settingsTab = tab;
@@ -1739,7 +1745,7 @@ export class App {
       e.preventDefault();
       return;
     }
-    if (e.key === "Escape" && !this.palette && !this.settingsOpen && !this.menu && this.focusMode) {
+    if (e.key === "Escape" && !this.palette && !this.settingsOpen && !this.aboutOpen && !this.menu && this.focusMode) {
       this.focusMode = false;
       e.preventDefault();
       return;

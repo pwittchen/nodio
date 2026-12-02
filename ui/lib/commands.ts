@@ -70,6 +70,7 @@ export const commands: Command[] = [
   { id: "switch_appearance", title: "Switch Appearance…", shortcut: "⌘⇧L", menu: true, when: (c) => !c.singleVariant, run: (c) => c.togglePalette("appearance") },
   { id: "settings", title: "Settings…", shortcut: "⌘,", menu: true, run: (c) => c.openSettings() },
   { id: "edit_config", title: "Edit Config as Text File", run: (c) => c.openConfigFile() },
+  { id: "about", title: "About nodio", menu: true, run: (c) => c.openAbout() },
   { id: "check_for_updates", title: "Check for Updates…", menu: true, run: (c) => c.checkForUpdates() },
   { id: "toggle_mcp", title: "Toggle MCP Server", run: (c) => c.toggleMcp() },
 
@@ -146,7 +147,7 @@ export function pushRecent(recent: string[], id: string): string[] {
 
 /** Ids the native menu sends (events.menu); each must be a registry id. */
 export const MENU_IDS = [
-  "settings", "check_for_updates", "new_note", "new_folder", "open_workspace", "quick_open", "close_note", "save",
+  "about", "settings", "check_for_updates", "new_note", "new_folder", "open_workspace", "quick_open", "close_note", "save",
   "export_html", "export_pdf", "export_csv", "find", "replace", "toggle_sidebar", "toggle_preview", "read_mode",
   "focus_mode", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
   "switch_appearance", "insert_image", "insert_table", "insert_chart", "back", "forward", "go_to_heading",

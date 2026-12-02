@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openApp } from "./helpers";
+import { mockCalls, openApp } from "./helpers";
 
 test("settings switch the MCP server on and off", async ({ page }) => {
   await openApp(page);
@@ -62,4 +62,21 @@ test("recent workspaces can be removed, except the open one", async ({ page }) =
   await expect(page.getByRole("status").filter({ hasText: "Removed “work-notes”" })).toBeVisible();
   // Only the open workspace is left, so the list hides.
   await expect(list).toBeHidden();
+});
+
+test("about panel shows the version and links, and closes with Esc", async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press("Meta+KeyK");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox").fill("about nodio");
+  await expect(palette.getByRole("option").first()).toContainText("About nodio");
+  await page.keyboard.press("Enter");
+  const about = page.getByRole("dialog", { name: "About" });
+  await expect(about).toBeVisible();
+  await expect(about.getByText(/^version \d/)).toBeVisible();
+  await about.getByRole("link", { name: "Source code" }).click();
+  await expect.poll(() => mockCalls(page, "open_url")).toEqual([{ url: "https://github.com/pwittchen/nodio" }]);
+  await expect(about).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(about).toBeHidden();
 });

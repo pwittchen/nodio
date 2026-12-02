@@ -416,6 +416,16 @@ Three regions, left to right:
 - Every change applies and is saved immediately. `Edit as Text File` opens
   `~/.nodio/config.toml` in nodio's editor (as a note outside the workspace); saving applies it.
 
+### 5.11 About
+- `nodio → About nodio` (or `About nodio` in the palette) shows a floating panel centred over the
+  dimmed window, like kayet's (not the native About box): a title bar ("About", centred, close
+  button × on the right), the app icon, name, version, **Release Notes** (the GitHub releases page)
+  and **Check for Updates…** actions, a one-line description, a link to the source code on GitHub
+  (`pwittchen/nodio`) and the author, Piotr Wittchen
+  ([wittchen.io](https://wittchen.io)).
+- It closes with `Esc`, its close button or a click outside and never touches the open note;
+  links open in the default browser. Update check results appear over the panel.
+
 ## 6. Editor
 
 - CodeMirror 6, Markdown mode, no gutter / line numbers by default (`[editor] line_numbers`).

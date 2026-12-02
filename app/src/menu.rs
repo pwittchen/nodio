@@ -2,7 +2,7 @@
 //! (see `ui/lib/commands.ts`); the UI runs the command. Standard Edit items are native so
 //! copy / paste / undo work in the web view.
 
-use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Runtime};
 
 fn item<R: Runtime>(
@@ -16,17 +16,13 @@ fn item<R: Runtime>(
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let sep = || PredefinedMenuItem::separator(app);
-    let about = AboutMetadata {
-        name: Some("nodio".into()),
-        version: Some(env!("CARGO_PKG_VERSION").into()),
-        ..Default::default()
-    };
     let app_menu = Submenu::with_items(
         app,
         "nodio",
         true,
         &[
-            &PredefinedMenuItem::about(app, Some("About nodio"), Some(about))?,
+            // Not `PredefinedMenuItem::about`: the UI shows its own About panel, like kayet.
+            &item(app, "about", "About nodio", None)?,
             &item(app, "check_for_updates", "Check for Updates…", None)?,
             &sep()?,
             &item(app, "settings", "Settings…", Some("CmdOrCtrl+,"))?,
