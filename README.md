@@ -73,6 +73,7 @@ npm run dev                # the UI alone in a browser, with an in-memory mock b
 scripts/test.sh            # everything CI checks: build, vitest, rustfmt, clippy, cargo test
 npm run test:e2e           # Playwright end-to-end tests against the mock backend
 npx tauri build --bundles app --target aarch64-apple-darwin
+scripts/release.sh 0.2.0   # bump the version, commit and tag v0.2.0 (push to release)
 ```
 
 Layout (SPEC §11):
