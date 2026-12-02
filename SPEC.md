@@ -78,11 +78,15 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
 - The working directory is the root folder of the user's notes. Everything nodio shows lives
   under it.
 - **First launch:** a small welcome sheet offers **Choose Folder…** (native folder picker) or
-  **Create `~/Documents/nodio`** (created with a `Welcome.md` note that demonstrates
-  checkboxes, a computed table and a chart). The choice is persisted.
+  **Create `~/.nodio/workspace`** (created with a `Welcome.md` note that demonstrates
+  checkboxes, computed tables with summary rows, sparklines and cross-table formulas, inline
+  formulas and every chart type). The choice is persisted.
 - The working directory can be changed at any time: Settings → Workspace, `File → Open
   Workspace…` (`⌘⇧O`), the command palette (`Open Workspace…`) or the workspace name in the
-  sidebar footer (which also lists the last 5 workspaces).
+  sidebar footer (which also lists the last 5 workspaces and **Manage Workspaces…**).
+- Settings → General lists the recent workspaces; any but the open one can be **removed**
+  (× on hover): nodio forgets it — out of the list, its state and cache in `~/.nodio/`
+  deleted — while the folder and its notes stay on disk.
 - If the persisted directory no longer exists, the welcome sheet is shown again with a muted
   note saying which folder went missing.
 - **nodio writes nothing into the workspace except the notes, their folders and `.img/`
@@ -126,7 +130,7 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
 - Images belonging to a note are stored in a `.img/` folder **in the same directory as the
   note** (`notes/trips/.img/` for `notes/trips/Lisbon.md`). The folder is created on demand.
 - Adding an image — paste (`⌘V`), drag and drop from Finder or a browser, or
-  `Insert → Image…` (native file picker):
+  `Insert → Image…` / the image icon in the title bar (native file picker; leaves read mode):
   - the image is copied to `.img/<note-slug>-<yyyymmdd-hhmmss>[-n].<ext>` (never
     overwriting); pasted bitmaps are saved as PNG,
   - `![](.img/<file>)` is inserted at the cursor (alt text left empty, cursor placed in it).
@@ -156,6 +160,16 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
 - Clicking the indicator opens a small popover: repository root, remote URL, branch, changed
   files count, last commit (subject, relative time) and **Open on GitHub** (opens the repo /
   branch page in the browser; only for GitHub remotes) and **Reveal in Finder**.
+- **Tree colors** (as in kayet, in the manner of Zed): file and folder names in the sidebar
+  tree are colored by their `git status` — added or untracked green (`git-added`), modified
+  blue (`git-modified`: staged or unstaged, renamed and deleted included), conflicted red
+  (`git-conflict`); ignored entries muted (`text-muted`). A folder takes the most significant
+  status below it (conflict, then modified — a deleted file counts as modified — then added;
+  ignored files don't color it); an untracked or ignored folder colors its whole contents.
+  Read with `git --no-optional-locks status --porcelain -z --ignored` limited to the workspace
+  (never writing the index), after the tree is shown and with every git refresh. Without a
+  usable `git` (`/usr/bin/git` is used only when the Command Line Tools are installed, so it
+  never asks to install them) the tree has no colors.
 - Status is refreshed on file changes (debounced 2s) and on window focus. Repos are read
   only; nodio never runs git commands that modify anything.
 - A non-repository workspace shows nothing extra.
@@ -184,6 +198,8 @@ agents can read and work with the notes of the open workspace.
 
   | Tool | Access | Description |
   |------|--------|-------------|
+  | `syntax_guide()` | read | nodio's syntax for computed tables, formulas, formats, inline formulas and charts, with examples (works without an open workspace) |
+  | `check_note(path \| content)` | read | Checks a saved note or a draft as the preview evaluates it: tables, charts and every problem with its line — formula errors with their cell, inline formula errors, unknown columns in a `format`, duplicate table ids, charts that don't render |
   | `list_notes(folder?, tag?)` | read | Notes with path, title, tags, modified date, word count |
   | `read_note(path)` | read | Raw Markdown of a note |
   | `read_note_rendered(path)` | read | The note with formulas replaced by computed values (Markdown) |
@@ -199,7 +215,14 @@ agents can read and work with the notes of the open workspace.
   | `move_note(path, dest_folder)` | write | Move with images (4.4) |
 
   Notes are also exposed as **resources** (`nodio://note/<relative path>`), with
-  subscriptions driven by the file watcher.
+  subscriptions driven by the file watcher, and the syntax guide as `nodio://guide/syntax`.
+- **Teaching agents the notation:** the server's `initialize` instructions carry a short cheat
+  sheet (formula cells and references, the table directive, inline formulas, chart blocks) and
+  point to `syntax_guide`. The guide is generated from the formula engine's own function list
+  and its examples are tested to evaluate without errors. Write tools (`create_note`,
+  `update_note`, `append_to_note`, `toggle_task`) check the note they wrote and report what
+  to fix — e.g. `line 6: budget!B4 (column "Amount", summary row 4) — #REF! unknown column
+  "Amout"` — so an agent can correct its own tables and charts.
 - **Safety:** every path is validated to be inside the workspace; deleting is not offered over
   MCP (no `trash` tool); writes are atomic and go through the same code as the UI — a note open
   in the editor with unsaved edits gets the "Changed on disk" banner (4.2) rather than being
@@ -213,7 +236,7 @@ agents can read and work with the notes of the open workspace.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ ● ● ●  [▤]   trips / Lisbon                          [⌘] [◐] [👁]             │ ← title bar
+│ ● ● ●  [▤]   trips / Lisbon                          [⌘] [◐] [👁] [⚙]        │ ← title bar
 ├───────────────┬──────────────────────────────┬───────────────────────────────┤
 │ ⌂ Home        │ # Lisbon                     │  Lisbon                       │
 │ ⌕ Search      │                              │                               │
@@ -243,17 +266,22 @@ Three regions, left to right:
   title bar (`titleBarStyle: "Overlay"`, `hiddenTitle: true`), sidebar with vibrancy
   (sidebar material), native context menus, standard macOS shortcuts and menu bar.
 - Respect Reduce Motion, Reduce Transparency and Increase Contrast.
-- Regions separated by whitespace and 1px hairlines (`border`), not boxes or shadows.
+- Regions separated by whitespace and 1px hairlines (`border`), not boxes or shadows. Like
+  zora, the sidebar and the title bar share one material and the main area is a pane set into
+  the window below the title bar: hairline top and left edges, a 12px top-left corner (square
+  when the sidebar is hidden; edge to edge in focus mode).
 - Icons: 1.5px-stroke monochrome line icons, 16px, `text-muted`, `text` on hover with a subtle
   neutral fill. The accent color only marks small signals: focus ring, selection, links,
   checked boxes, the active sidebar item's text.
-- Corners: 6px on interactive elements, 12px on floating panels and dialogs.
+- Corners: 6px on interactive elements, 12px on floating panels, dialogs and the main pane.
 - Motion: 120–150ms ease-out fades; panels slide down 8px while fading in; closing is instant;
-  hover states instant. No bounce. Off under Reduce Motion.
+  hover states fade in 140ms. No bounce. Off under Reduce Motion.
 - No hardcoded colors in components — CSS custom properties from the active theme (see 10).
 
 ### 5.2 Title bar
-- 40px tall, always visible, draggable (`data-tauri-drag-region`).
+- 52px tall, always visible, draggable (`data-tauri-drag-region`). The traffic lights sit at
+  (19, 29) (`trafficLightPosition`, as in zora) and every control of the bar is centred on
+  their line.
 - **Left:** traffic lights, then the sidebar toggle icon (`⌘\`), then back / forward arrows
   (note history, `⌘[` / `⌘]`).
 - **Center-left:** breadcrumb of the open note — folder segments (muted, clickable: reveal in
@@ -266,18 +294,29 @@ Three regions, left to right:
   | ⌘ (command) | Command palette (see 5.5) | `⌘K` |
   | Pin | Pin / unpin the open note (only with a note open) | `⌘⇧D` |
   | Theme | Appearance: System / Light / Dark list | `⌘⇧L` |
-  | Eye | Show / hide the preview (only with a note open) | `⌘⇧P` |
+  | Image | Insert an image at the cursor (native file picker; see 7) | — |
+  | Arrows (before the pencil) | Expand the editor to the full width / narrow it back to the readable column — the same editor, nothing else changes (only while the editor shows; `[ui] editor_full_width`) | — |
+  | Pencil | Show / hide the editor (only with a note open; grayed out while the preview is hidden) | `⌘E` |
+  | Arrows (before the eye) | Expand the preview to the full width / narrow it back to the readable column (only while the preview shows; `[ui] preview_full_width`); on the home summary the same icon widens / narrows the summary (`[ui] home_full_width`) | — |
+  | Eye | Show / hide the preview (only with a note open; grayed out in read mode) | `⌘⇧P` |
+  | Sliders | Settings (see 5.10), always last — the same icon as kayet's | `⌘,` |
 
 - **Focus mode** (`⌘⇧J`, palette): hides the sidebar and the title bar (title bar reveals on
-  hover of the top 40px, as in kayet); `Esc` or `⌘⇧J` leaves it.
+  hover of the top 52px, as in kayet); `Esc` or `⌘⇧J` leaves it.
 
 ### 5.3 Sidebar
 - Default width 248px, resizable by dragging its 1px edge (min 200, max 420), persisted.
   Hidden / shown with `⌘\`, the title bar icon, `View → Sidebar` or the palette; state persisted.
-- Top items (icon + label): **Home** (`⌘⇧H`), **Search** (`⌘⇧F`), **New Note** (`⌘N`).
+- Top items (icon + label): **Home** (`⌘⇧H`), **Search** (`⌘⇧F`), **New Note** (`⌘N`),
+  **New Folder** (`⌘⇧N`).
+- **Where new notes and folders go** (top items, the Notes header's icons, `⌘N` / `⌘⇧N`,
+  `File` menu, palette): inside the selected folder; next to the selected note (a top-level
+  note: the top level); with nothing selected, the top level. Opening a note selects it; a click
+  on the tree's empty space clears the selection. A new folder is selected and renamed inline.
 - **Pinned** section (only when something is pinned): pinned notes in the user's order
   (drag to reorder), stored per workspace in `~/.nodio/`.
-- **Notes** section: the folder tree.
+- **Notes** section: the folder tree. Its header shows **New Note** and **New Folder** icons
+  on hover (same rule as above).
   - Folders first, then notes, alphabetical (case-insensitive, natural number order); folders
     can be sorted by name or by last modified (`[sidebar] sort = "name" | "modified"`).
   - Notes are shown by **title** (falls back to file name), folders by name. A note whose
@@ -285,16 +324,19 @@ Three regions, left to right:
   - Expand / collapse with click, `→` / `←`; open with click or `Enter`; full keyboard
     navigation with `↑` / `↓` when the sidebar has focus (`⌘1` focuses it, `⌘2` the editor).
   - Active note highlighted with a subtle background pill.
-  - Hover on a folder shows a `+` (new note in this folder).
+  - Hover on a folder shows a `+` (new note in this folder); hover on a note (also in Pinned)
+    shows **Pin / Unpin** and **Move to Trash** icons at the row's right end (trash asks first
+    and can be undone, like the context menu's).
   - Context menu (native): New Note, New Folder, Rename, Duplicate, Pin / Unpin, Reveal in
     Finder, Copy Path, Move to Trash.
   - Drag and drop moves notes and folders (images follow, see 4.4); dropping files from Finder
     copies `.md` files in and imports images into the target folder's `.img/` (with a new note
     linking them when no note is open).
   - Expanded folders persisted per workspace; live updates from the file watcher.
-- **Footer** (32px, hairline above): workspace folder name (click: recent workspaces menu +
-  `Open Workspace…`), the git indicator (see 4.5), the MCP indicator when the server is on
-  (see 4.6), and a settings icon (`⌘,`).
+- **Footer** (32px, hairline above): the workspace with an up chevron: its whole path
+  (`~/…`) when it fits beside the other indicators, otherwise its folder name; the tooltip has
+  the full path (click: recent workspaces menu + `Open Workspace…`), the git indicator (see 4.5), the MCP indicator when the server is on
+  (see 4.6).
 
 ### 5.4 Editor & preview split
 - With a note open, the main area shows the editor; the preview takes the right part when
@@ -302,8 +344,12 @@ Three regions, left to right:
 - **Preview is shown by default** for new users; its visibility is a global, persisted toggle
   (`⌘⇧P`, eye icon, `View → Preview`, palette). When the window is narrower than 900px the
   preview overlays instead of splitting.
-- `⌘E` toggles **Read mode**: the preview takes the full width (editor hidden) — handy for
-  dashboards; `⌘E` again returns to the previous layout. Read mode is per note for the session.
+- `⌘E` (or the pencil icon in the title bar, `View → Toggle Editor`) toggles **Read mode**: the
+  editor is hidden and the preview takes the full width — handy for dashboards; `⌘E` again
+  returns to the previous layout. Read mode is per note for the session.
+- One of the two always shows: the editor can be hidden only while the preview is shown, and
+  the preview only while the editor is (not in read mode). The toggle that can't act is
+  grayed out and its shortcut does nothing.
 - Scroll sync between editor and preview (by source line mapping); clicking a block in the
   preview with `⌥` held moves the editor cursor to its source line.
 
@@ -348,10 +394,13 @@ Three regions, left to right:
 - File / folder pickers stay native.
 
 ### 5.10 Settings
-- `⌘,`, the sidebar footer icon or `Settings…` in the palette open the **Settings panel**: a
+- `⌘,`, the title bar's settings icon or `Settings…` in the palette open the **Settings panel**: a
   centered floating panel over the dimmed window (like kayet), with tabs in a toolbar
-  (icon above name, `←` / `→` switch):
-  - **General** — workspace (`Change…`), home screen (see 7) and its widgets, new-note naming,
+  (icon above name, `←` / `→` switch) under a title bar ("Settings", centred, with a close
+  button × on the right — like kayet and zora); `Esc`, `⌘,` or a click outside close it too.
+  Above the settings of each tab: "Saved to ~/.nodio/config.toml" with **Edit as Text File**:
+  - **General** — workspace (`Change…`; `Reset to Default` — shown only when another folder is
+    open — switches back to `~/.nodio/workspace`, creating it if needed), home screen (see 7) and its widgets, new-note naming,
     autosave.
   - **Appearance** — theme, appearance mode, UI font size, editor font (mono / system / custom)
     and size, line height, readable line width.
@@ -373,6 +422,9 @@ Three regions, left to right:
 - Soft wrap, readable max line width (~72ch, configurable) centered in the editor pane.
 - Font: monospace (SF Mono) by default, optional system font; 15px, line height 1.6.
 - Subtle Markdown highlighting (weights and opacity; accent only for links, inline code muted).
+- **Editor width** (the arrows icon before the pencil, `View → Editor Full Width`, palette,
+  Settings → Appearance; `[ui] editor_full_width`, persisted): the readable column, or the text
+  spanning the whole editor pane. Nothing else changes — same font, highlighting and gutter.
 - **Smart Markdown** (as in kayet): `Enter` continues lists, numbered lists (renumbered),
   task lists (`- [ ] `) and quotes; empty item ends the list; `⌘B` / `⌘I` / `⌘⇧X` (strike) /
   `⌘⇧C` (inline code) toggle; pasting a URL over a selection makes a link; `⌘L` toggles a
@@ -426,8 +478,13 @@ their order are configurable (`[home] widgets`, reorder by drag in Settings):
 - **Pinned** — pinned notes as compact cards.
 - **Tasks** — open checkboxes across the workspace: total open / done with a thin progress
   bar, then up to 10 open tasks (newest notes first) with their note's title; each checkbox is
-  clickable and updates its file (as in the preview, see 8.2). `Show all` opens a full task
-  list (grouped by note, filter open / done / all).
+  clickable and updates its file (as in the preview, see 8.2). **Filter by note** opens a menu
+  of the notes with tasks (most open first, with their open count; `All Notes` on top): the
+  widget then shows only that note's tasks — open first, then done — with its own open / done
+  counts and each task's line, and the filter shows as a chip (the note's title; click to pick
+  another note, `×` to clear). The filter follows the note when it is renamed or moved and is
+  reset when the workspace switches; it isn't persisted. `Show all` opens a full task list
+  (grouped by note, filter open / done / all).
 - **Stats** — tiles: notes, folders, words, images, tables, charts; reading time total.
 - **Activity** — a 16-week grid (GitHub-style squares, one per day) of notes modified per day,
   from file modification times (and, in git repos, commit dates of `.md` files from the last
@@ -589,13 +646,27 @@ Clicking a column header opens a small menu:
 - **Sort ascending / descending** — view-only sort of the preview (not written to the file;
   cleared when the note is reopened). `Sort Table by Column` in the palette rewrites the file.
 - **Filter…** — view-only filter by a value / condition, shown as a small chip above the table.
+- **Group by <column>** / **Ungroup** — like Notion's grouping: the table shows as one table
+  per distinct value of the column (e.g. one per year), each under a small heading with the
+  value and its row count. Groups are ordered by value (numbers and dates ascending, text in
+  natural order, blank cells last as "No value"; checkboxes as Checked / Unchecked). Data rows
+  keep their computed values; each group gets its **own summary rows**, re-evaluated over that
+  group's rows (a `Total` row shows the year's total). A "Grouped by <column>" chip above the
+  groups ungroups with its `×`. Sort and filter apply inside every group (a group left with no
+  rows is hidden). Charts and formulas elsewhere still see the whole table.
+  Grouping is **preview-only and never changes the Markdown**; it is remembered per note and
+  table (`table_groups` in the workspace state, see 12), follows the note when it is renamed or
+  moved, and is ignored when the table or column no longer exists or a column has more than
+  100 distinct values. Export renders tables ungrouped. The welcome note ships with one grouped
+  table (by Year) next to ungrouped ones.
 
 All edits made from the preview go through the editor buffer (undoable) and are saved
 immediately, like checkboxes.
 
 **Inline formulas** in prose: inline code starting with `=` — `` `=SUM(expenses![Amount])` `` —
 is evaluated and shown as its value (formatted like a number in the table's column format when
-it refers to a single column). Tables of the same note are in scope. Can be turned off
+it refers to a single column — for `SUMIF` / `AVGIF` the summed column, for `LOOKUP` the result
+column; counts such as `COUNT`, `COUNTIF` and `CHECKED` stay plain numbers). Tables of the same note are in scope. Can be turned off
 (`[sheets] inline_formulas = false`), then such code renders as code.
 
 ### 8.7 Charts
@@ -664,8 +735,9 @@ Identical model and file format to kayet and nox, so themes are shared across th
   disable the mode toggle.
 - Keys: `bg`, `bg-sidebar`, `bg-elevated`, `text`, `text-muted`, `border`, `accent`,
   `selection`, `caret`, `hl-keyword`, `hl-string`, `hl-number`, `hl-title`, `hl-comment`, plus
-  nodio's optional `chart-1` … `chart-8`, `positive`, `negative`, `warning`. Missing chart
-  colors are derived from the theme's highlight colors and accent.
+  `git-added`, `git-modified`, `git-conflict` (tree git status, see 4.5; built-in values when
+  missing), plus nodio's optional `chart-1` … `chart-8`, `positive`, `negative`, `warning`.
+  Missing chart colors are derived from the theme's highlight colors and accent.
 - `Switch Theme…` / `Switch Appearance…` (`⌘⇧L`) live-preview in the palette.
 - Implemented with CSS custom properties; no hardcoded colors in components.
 
@@ -683,6 +755,9 @@ Identical model and file format to kayet and nox, so themes are shared across th
 | `selection`    | `#0891B233` | `#22D3EE33` |
 | `positive`     | `#15803D`   | `#4ADE80`   |
 | `negative`     | `#DC2626`   | `#F87171`   |
+| `git-added`    | `#1A8A3A`   | `#5FD97A`   |
+| `git-modified` | `#1F6FD1`   | `#5EA8FF`   |
+| `git-conflict` | `#D1242F`   | `#FF5A5F`   |
 | `chart-1…8`    | muted cyan, indigo, amber, rose, emerald, violet, orange, slate — final values chosen for WCAG AA (3:1 for graphics) against `bg` in both variants |
 
 ## 11. Architecture
@@ -694,6 +769,7 @@ nodio/
 │   ├── nodio-core/            # pure, no Tauri: note model, render pipeline, index
 │   │   └── src/
 │   │       ├── markdown.rs    # pulldown-cmark → HTML with data-line, callouts, front matter
+│   │       ├── check.rs       # tables / formulas / charts problems for agents (MCP)
 │   │       ├── tasks.rs       # task list extraction + safe toggle (line + text check)
 │   │       ├── tables.rs      # GFM table model, directive parsing, formatting / alignment
 │   │       ├── images.rs      # .img paths, references, move / orphan detection
@@ -708,6 +784,7 @@ nodio/
 │   │   ├── workspace.rs       # open/switch workspace, tree listing, watcher
 │   │   ├── fs_ops.rs          # atomic write, create, rename, move (with images), trash
 │   │   ├── git.rs             # gix: discover, branch, remote, status, ahead/behind, activity
+│   │   ├── git_files.rs       # tree colors: git status --porcelain (as in kayet)
 │   │   ├── config.rs          # ~/.nodio/config.toml + per-workspace state
 │   │   ├── themes.rs          # bundled + user themes
 │   │   ├── export.rs          # HTML / PDF export
@@ -796,7 +873,7 @@ Location: `~/.nodio/config.toml` (missing keys → defaults, written back).
 
 ```toml
 [workspace]
-path = "~/Documents/nodio"
+path = "~/.nodio/workspace"
 recent = []                      # last 5 workspaces
 
 [home]
@@ -848,7 +925,8 @@ port = 7339                      # 127.0.0.1 only; token is kept in the macOS Ke
 check_automatically = true
 ```
 
-Per-workspace state — `~/.nodio/workspaces/<hash>.toml`: pinned notes, expanded folders, last
+Per-workspace state — `~/.nodio/workspaces/<hash>.toml`: table groupings of the preview
+(`[table_groups."<note path>"]` with `<table id> = "<column>"`, see 8.6), pinned notes, expanded folders, last
 open note, note history, library sort / filters, recent palette commands.
 
 ## 13. Keyboard Shortcuts (summary)
@@ -900,7 +978,7 @@ open note, note history, library sort / filters, recent palette commands.
   flows (create note, paste image, toggle checkbox, Σ row, insert chart, switch workspace).
 
 ## 16. Acceptance Criteria (v1)
-1. First launch asks for a working directory (or creates `~/Documents/nodio` with a welcome
+1. First launch asks for a working directory (or creates `~/.nodio/workspace` with a welcome
    note); the choice is remembered; it can be changed later from settings, menu and palette.
 2. Notes are `.md` files; folders can be created, renamed, moved and deleted from the sidebar;
    changes made outside nodio appear live.
