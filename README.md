@@ -12,11 +12,11 @@ Your knowledge. Your files. Your rules.
 
 </div>
 
-nodio is a quiet place for notes. Every note is a plain `.md` file in a folder you choose;
-folders are the only structure. On top of Markdown it adds a live preview, clickable task
-lists and **tables that compute** — sums, averages and formulas like in a spreadsheet, plus
-charts drawn from those tables — while the Markdown file stays the source of truth and renders
-fine on GitHub. See [SPEC.md](SPEC.md) for the full product specification.
+nodio is a quiet place for notes — a simpler alternative to Notion and Obsidian. Every note is
+a plain `.md` file in a folder you choose; folders are the only structure. On top of Markdown it
+adds a live preview, clickable task lists and **tables that compute** — sums, averages and
+formulas like in a spreadsheet, plus charts drawn from those tables — while the Markdown file
+stays the source of truth and renders fine on GitHub. See [SPEC.md](SPEC.md) for the full product specification.
 
 ````markdown
 <!-- nodio:table id=budget format="Amount: 0.00 €" -->
