@@ -1,0 +1,252 @@
+<script lang="ts">
+  import { app, CONFIG_PATH } from "../lib/stores.svelte";
+  import type { Mode } from "../lib/api";
+  import Icon from "./Icon.svelte";
+
+  let { sidebarShown }: { sidebarShown: boolean } = $props();
+
+  const crumbs = $derived.by(() => {
+    const p = app.currentPath;
+    if (!p || app.view !== "note") return [] as { label: string; path: string }[];
+    if (p === CONFIG_PATH) return [];
+    const parts = p.split("/").slice(0, -1);
+    return parts.map((label, i) => ({ label, path: parts.slice(0, i + 1).join("/") }));
+  });
+
+  const title = $derived(
+    app.view === "note" && app.currentPath ? app.currentTitle : app.homeKind === "library" ? "Library" : "Home",
+  );
+  const pinned = $derived(!!app.currentPath && app.state.pinned.includes(app.currentPath));
+  const modeIcon = $derived(app.config.ui.mode === "light" ? "sun" : app.config.ui.mode === "dark" ? "moon" : "contrast");
+
+  function revealFolder(path: string) {
+    app.expandTo(path + "/x");
+    app.selected = path;
+    app.focusSidebar();
+  }
+
+  function appearanceMenu(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const modes: [Mode, string][] = [
+      ["system", "System"],
+      ["light", "Light"],
+      ["dark", "Dark"],
+    ];
+    app.openMenu({
+      x: r.right,
+      y: r.bottom + 4,
+      alignRight: true,
+      items: [
+        ...modes.map(([m, label]) => ({ label, checked: app.config.ui.mode === m, run: () => app.setMode(m) })),
+        { separator: true },
+        { label: "Switch Theme…", run: () => app.togglePalette("theme") },
+      ],
+    });
+  }
+
+  function onDouble(e: MouseEvent) {
+    // Double click on empty title bar zooms the window, like native title bars.
+    if ((e.target as HTMLElement).closest("button")) return;
+    import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().toggleMaximize().catch(() => {}));
+  }
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<header class="titlebar" class:hide={app.focusMode} data-tauri-drag-region ondblclick={onDouble}>
+  <div class="left" class:aligned={sidebarShown} data-tauri-drag-region>
+    <button class="icon-btn" title="Toggle Sidebar (⌘\)" aria-label="Toggle Sidebar" aria-pressed={sidebarShown} onclick={() => app.toggleSidebar()}>
+      <Icon name="sidebar" />
+    </button>
+    <button class="icon-btn" title="Back (⌘[)" aria-label="Back" disabled={!app.canGoBack} onclick={() => app.goBack()}>
+      <Icon name="arrowLeft" />
+    </button>
+    <button class="icon-btn" title="Forward (⌘])" aria-label="Forward" disabled={!app.canGoForward} onclick={() => app.goForward()}>
+      <Icon name="arrowRight" />
+    </button>
+  </div>
+
+  <nav class="crumbs" class:aligned={sidebarShown} data-tauri-drag-region aria-label="Breadcrumb">
+    {#each crumbs as c (c.path)}
+      <button class="crumb" onclick={() => revealFolder(c.path)}>{c.label}</button>
+      <span class="sep" aria-hidden="true">/</span>
+    {/each}
+    <span class="current" data-tauri-drag-region data-testid="breadcrumb-title">{title}</span>
+    {#if app.dirty && !app.autosave && app.view === "note"}
+      <span class="edited" data-tauri-drag-region>· edited</span>
+    {/if}
+  </nav>
+
+  <div class="right" data-tauri-drag-region>
+    <button class="icon-btn" title="Command Palette (⌘K)" aria-label="Command Palette" onclick={() => app.togglePalette("commands")}>
+      <Icon name="command" />
+    </button>
+    {#if app.hasNote && !app.isConfigNote}
+      <button
+        class="icon-btn"
+        class:on={pinned}
+        title={pinned ? "Unpin (⌘⇧D)" : "Pin (⌘⇧D)"}
+        aria-label={pinned ? "Unpin note" : "Pin note"}
+        aria-pressed={pinned}
+        onclick={() => app.togglePin(app.currentPath!)}
+      >
+        <Icon name="pin" />
+      </button>
+    {/if}
+    <button
+      class="icon-btn"
+      title={app.singleVariant ? "This theme has a single appearance" : "Appearance (⌘⇧L)"}
+      aria-label="Appearance"
+      disabled={app.singleVariant}
+      onclick={appearanceMenu}
+    >
+      <Icon name={modeIcon} />
+    </button>
+    {#if app.onHomeSummary}
+      <button
+        class="icon-btn"
+        title={app.config.ui.home_full_width ? "Narrow Home" : "Expand Home to Full Width"}
+        aria-label={app.config.ui.home_full_width ? "Narrow Home" : "Expand Home"}
+        onclick={() => app.toggleHomeWidth()}
+      >
+        <Icon name={app.config.ui.home_full_width ? "narrow" : "widen"} />
+      </button>
+    {/if}
+    {#if app.hasNote && !app.isConfigNote}
+      <button class="icon-btn" title="Insert Image…" aria-label="Insert Image" onclick={() => app.insertImage()}>
+        <Icon name="image" />
+      </button>
+      {#if !app.readMode}
+        <button
+          class="icon-btn"
+          title={app.config.ui.editor_full_width ? "Narrow Editor" : "Expand Editor to Full Width"}
+          aria-label={app.config.ui.editor_full_width ? "Narrow Editor" : "Expand Editor"}
+          onclick={() => app.toggleEditorWidth()}
+        >
+          <Icon name={app.config.ui.editor_full_width ? "narrow" : "widen"} />
+        </button>
+      {/if}
+      <button
+        class="icon-btn"
+        class:on={!app.readMode}
+        title={app.readMode ? "Show Editor (⌘E)" : app.canToggleEditor ? "Hide Editor (⌘E)" : "Show the preview to hide the editor"}
+        aria-label="Toggle Editor"
+        aria-pressed={!app.readMode}
+        disabled={!app.canToggleEditor}
+        onclick={() => app.toggleReadMode()}
+      >
+        <Icon name={app.readMode ? "pencilOff" : "pencil"} />
+      </button>
+      {#if app.previewShown}
+        <button
+          class="icon-btn"
+          title={app.config.ui.preview_full_width ? "Narrow Preview" : "Expand Preview to Full Width"}
+          aria-label={app.config.ui.preview_full_width ? "Narrow Preview" : "Expand Preview"}
+          onclick={() => app.togglePreviewWidth()}
+        >
+          <Icon name={app.config.ui.preview_full_width ? "narrow" : "widen"} />
+        </button>
+      {/if}
+      <button
+        class="icon-btn"
+        class:on={app.previewShown}
+        title={app.canTogglePreview ? "Toggle Preview (⌘⇧P)" : "Show the editor to hide the preview"}
+        aria-label="Toggle Preview"
+        aria-pressed={app.previewShown}
+        disabled={!app.canTogglePreview}
+        onclick={() => app.togglePreview()}
+      >
+        <Icon name={app.previewShown ? "eye" : "eyeOff"} />
+      </button>
+    {/if}
+    <button class="icon-btn" title="Settings (⌘,)" aria-label="Settings" onclick={() => app.openSettings()}>
+      <Icon name="settings" />
+    </button>
+  </div>
+</header>
+
+<style>
+  .titlebar {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 20;
+    height: var(--titlebar-height);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    /* The 1px top padding lines the controls up with the traffic lights, which sit a little
+       below the bar's middle (as in zora). */
+    padding: 1px 12px 0 var(--traffic-lights);
+  }
+
+  .titlebar.hide {
+    opacity: 0;
+    transition: opacity var(--fade);
+  }
+
+  .titlebar.hide:hover,
+  .titlebar.hide:focus-within {
+    opacity: 1;
+    background: var(--bar-bg);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  .left,
+  .right {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+  }
+
+  .crumbs {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  /* With the sidebar shown, the controls fill the bar above it, so the breadcrumb starts at the
+     main area's left edge. */
+  .left.aligned {
+    width: calc(var(--sidebar-width) + 1px + 24px - var(--traffic-lights) - 8px);
+  }
+
+  .crumb {
+    color: var(--text-muted);
+    padding: 2px 4px;
+    border-radius: var(--radius);
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .crumb {
+    transition: color var(--fade), background-color var(--fade);
+  }
+
+  .crumb:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+
+  .sep {
+    color: var(--text-muted);
+    opacity: 0.6;
+  }
+
+  .current {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 2px 0;
+  }
+
+  .edited {
+    color: var(--text-muted);
+  }
+</style>

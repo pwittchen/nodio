@@ -1,0 +1,10 @@
+[package]
+name = "nodio-chart"
+description = "Chart spec parser and SVG renderer for nodio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+nodio-sheet.workspace = true
+serde.workspace = true

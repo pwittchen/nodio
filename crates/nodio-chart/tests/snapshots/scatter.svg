@@ -1,0 +1,27 @@
+<svg class="nodio-chart" viewBox="0 0 640 240" width="100%" height="240" role="img" aria-label="Scatter chart: Weight by Height" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" font-size="11">
+<line class="grid" x1="28.6" y1="216" x2="628" y2="216" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="22.6" y="219.5" text-anchor="end">50</text>
+<line class="grid" x1="28.6" y1="174.8" x2="628" y2="174.8" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="22.6" y="178.3" text-anchor="end">60</text>
+<line class="grid" x1="28.6" y1="133.6" x2="628" y2="133.6" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="22.6" y="137.1" text-anchor="end">70</text>
+<line class="grid" x1="28.6" y1="92.4" x2="628" y2="92.4" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="22.6" y="95.9" text-anchor="end">80</text>
+<line class="grid" x1="28.6" y1="51.2" x2="628" y2="51.2" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="22.6" y="54.7" text-anchor="end">90</text>
+<line class="grid" x1="28.6" y1="10" x2="628" y2="10" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="22.6" y="13.5" text-anchor="end">100</text>
+<line class="axis" x1="28.6" y1="216" x2="628" y2="216" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="32.6" y="231" text-anchor="middle">160</text>
+<text class="label" x="131.17" y="231" text-anchor="middle">165</text>
+<text class="label" x="229.73" y="231" text-anchor="middle">170</text>
+<text class="label" x="328.3" y="231" text-anchor="middle">175</text>
+<text class="label" x="426.87" y="231" text-anchor="middle">180</text>
+<text class="label" x="525.43" y="231" text-anchor="middle">185</text>
+<text class="label" x="624" y="231" text-anchor="middle">190</text>
+<circle class="c1 fill" cx="32.6" cy="195.4" r="3.5" data-tip="160 · Weight: 55"/>
+<circle class="c1 fill" cx="269.16" cy="131.54" r="3.5" data-tip="172 · Weight: 70.5"/>
+<circle class="c1 fill" cx="446.58" cy="92.4" r="3.5" data-tip="181 · Weight: 80"/>
+<circle class="c1 fill" cx="190.31" cy="166.56" r="3.5" data-tip="168 · Weight: 62"/>
+<circle class="c1 fill" cx="624" cy="30.6" r="3.5" data-tip="190 · Weight: 95"/>
+</svg>

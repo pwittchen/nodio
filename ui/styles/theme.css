@@ -1,0 +1,466 @@
+/* nodio — app chrome. macOS-native + Linear (SPEC §5.1). Every color comes from the theme
+   tokens below (set on :root by lib/theme.ts); these are the built-in "nodio" fallbacks. */
+
+:root {
+  --bg: #ffffff;
+  --bg-sidebar: #f7f7f8;
+  --bg-elevated: #ffffff;
+  --text: #1d1d1f;
+  --text-muted: #8a8a8e;
+  --border: #e6e6e8;
+  --accent: #0891b2;
+  --selection: #0891b233;
+  --caret: #0891b2;
+  --hl-keyword: #a0469e;
+  --hl-string: #3e7d4f;
+  --hl-number: #b0602a;
+  --hl-title: #3b5bb5;
+  --hl-comment: #8a8a8e;
+  --positive: #15803d;
+  --negative: #dc2626;
+  --warning: #b45309;
+  --chart-1: #0e7490;
+  --chart-2: #4f46e5;
+  --chart-3: #b45309;
+  --chart-4: #e11d48;
+  --chart-5: #047857;
+  --chart-6: #7c3aed;
+  --chart-7: #c2410c;
+  --chart-8: #475569;
+  --git-added: #1a8a3a;
+  --git-modified: #1f6fd1;
+  --git-conflict: #d1242f;
+
+  /* Derived. */
+  --hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --pill: color-mix(in srgb, var(--text) 8%, transparent);
+  --pill-strong: color-mix(in srgb, var(--text) 12%, transparent);
+  --sidebar-bg: color-mix(in srgb, var(--bg-sidebar) 82%, transparent);
+  --bar-bg: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  --on-accent: var(--bg);
+  --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 16px rgb(0 0 0 / 8%);
+  --shadow-float: var(--shadow), 0 16px 48px rgb(0 0 0 / 12%);
+  --scrim: rgb(0 0 0 / 18%);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fade: 140ms ease-out;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, monospace;
+  --ui-font-size: 13px;
+  --radius: 6px;
+  --radius-panel: 12px;
+  /* Like zora: a 52px bar with the traffic lights at (19, 29) (tauri.conf.json), which end at
+     79px; the bar's own controls start after them, on the same line. */
+  --titlebar-height: 52px;
+  --traffic-lights: 88px;
+  --radius-pane: 12px;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #161618;
+  --bg-sidebar: #1c1c1f;
+  --bg-elevated: #232326;
+  --text: #ededef;
+  --text-muted: #8a8a8f;
+  --border: #2a2a2e;
+  --accent: #22d3ee;
+  --selection: #22d3ee33;
+  --caret: #22d3ee;
+  --git-added: #5fd97a;
+  --git-modified: #5ea8ff;
+  --git-conflict: #ff5a5f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 16px rgb(0 0 0 / 35%);
+  --scrim: rgb(0 0 0 / 40%);
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --sidebar-bg: var(--bg-sidebar);
+    --bar-bg: var(--bg-elevated);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: color-mix(in srgb, var(--text) 35%, var(--bg));
+    --text-muted: color-mix(in srgb, var(--text) 75%, var(--bg));
+    --hover: color-mix(in srgb, var(--text) 10%, transparent);
+    --pill: color-mix(in srgb, var(--text) 16%, transparent);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  /* Transparent so the native sidebar material shows through (window vibrancy). */
+  background: transparent;
+  color: var(--text);
+  font: var(--ui-font-size) / 1.4 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+/* In a plain browser (mock mode) there is no window material behind the page. */
+html.no-vibrancy,
+html.no-vibrancy body {
+  background: var(--bg-sidebar);
+}
+
+#app {
+  height: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: default;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--selection);
+}
+
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 1px;
+}
+
+/* Thin, quiet scrollbars. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+kbd {
+  font: inherit;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* ---- icon buttons ---- */
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: var(--text-muted);
+  border-radius: var(--radius);
+}
+
+.icon-btn:hover:not(:disabled),
+.icon-btn[aria-expanded="true"],
+.icon-btn.on {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-btn:disabled {
+  opacity: 0.35;
+}
+
+/* An unavailable toggle is just grayed out, whatever its state. */
+.icon-btn.on:disabled {
+  background: none;
+}
+
+.icon-btn.small {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---- text buttons (sheets, settings) ---- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  font: 500 13px var(--font-ui);
+  color: var(--text);
+  white-space: nowrap;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bg-elevated) 100%, var(--text) 5%);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+}
+
+.btn.primary {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.btn.destructive {
+  color: var(--negative);
+}
+
+.btn.small {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.link-btn {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+/* ---- form controls ---- */
+
+.field {
+  height: 26px;
+  padding: 0 8px;
+  font: 13px var(--font-ui);
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.field:focus {
+  border-color: var(--accent);
+}
+
+select.field {
+  padding-right: 22px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: calc(100% - 12px) 11px, calc(100% - 8px) 11px;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+}
+
+.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  margin: 0;
+  background: var(--pill-strong);
+  border-radius: 8px;
+  transition: background-color var(--fade);
+}
+
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform var(--fade);
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::before {
+  transform: translateX(12px);
+}
+
+input[type="checkbox"]:not(.switch),
+input[type="radio"] {
+  accent-color: var(--accent);
+}
+
+/* ---- floating panels, sheets, scrim ---- */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0 16px;
+  background: var(--scrim);
+}
+
+.scrim.centered {
+  align-items: center;
+}
+
+.scrim.clear {
+  background: transparent;
+}
+
+.panel {
+  font: 13px var(--font-ui);
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-float);
+  outline: none;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.section-label {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ---- menus (context menu, dropdowns) ---- */
+
+.menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 180px;
+  max-width: 320px;
+  padding: 5px;
+  font: 13px var(--font-ui);
+  color: var(--text);
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-float);
+  outline: none;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 4px 8px;
+  text-align: left;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.menu-item .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-item .hint {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.menu-item.active:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.menu-item.active .hint {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.menu-item.destructive:not(.active) {
+  color: var(--negative);
+}
+
+.menu-item:disabled {
+  opacity: 0.4;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--border);
+}
+
+/* ---- motion ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

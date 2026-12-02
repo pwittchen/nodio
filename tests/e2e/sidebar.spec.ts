@@ -1,0 +1,153 @@
+import { expect, test } from "@playwright/test";
+import { mockCalls, mockFile, openApp } from "./helpers";
+
+test("rename from the context menu, then trash with undo", async ({ page }) => {
+  await openApp(page);
+  const sidebar = page.locator(".sidebar");
+  await sidebar.getByRole("treeitem", { name: "trips" }).click();
+  const lisbon = sidebar.getByRole("treeitem", { name: "Lisbon" });
+  await expect(lisbon).toBeVisible();
+
+  await lisbon.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  const input = sidebar.getByRole("textbox", { name: "New name" });
+  await expect(input).toBeFocused();
+  await input.fill("Lisbon 2027");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => mockFile(page, "trips/Lisbon 2027.md")).toContain("# Lisbon");
+  expect(await mockFile(page, "trips/Lisbon.md")).toBeUndefined();
+
+  // Title stays "Lisbon" (from the heading).
+  const row = sidebar.getByRole("treeitem", { name: "Lisbon" });
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Move “Lisbon” to Trash?");
+  await dialog.getByRole("button", { name: "Move to Trash" }).click();
+  await expect.poll(() => mockFile(page, "trips/Lisbon 2027.md")).toBeUndefined();
+  const toast = page.getByRole("status").filter({ hasText: "Moved to Trash" });
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => mockFile(page, "trips/Lisbon 2027.md")).toContain("# Lisbon");
+});
+
+test("keyboard navigation in the tree", async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press("Meta+Digit1");
+  const tree = page.getByRole("tree", { name: "Notes" });
+  await expect(tree).toBeFocused();
+  await page.keyboard.press("ArrowDown"); // trips
+  await page.keyboard.press("ArrowRight"); // expand
+  await page.keyboard.press("ArrowDown"); // Lisbon
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("breadcrumb-title")).toHaveText("Lisbon");
+});
+
+test("dialog Esc cancels the delete", async ({ page }) => {
+  await openApp(page);
+  const row = page.locator(".sidebar").getByRole("treeitem", { name: "Welcome to nodio" });
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  expect(await mockFile(page, "Welcome.md")).toContain("# Welcome");
+});
+
+test("hover icons pin and trash a note", async ({ page }) => {
+  await openApp(page);
+  const sidebar = page.locator(".sidebar");
+  const row = sidebar.getByRole("treeitem", { name: "Welcome to nodio" });
+  const pin = row.getByRole("button", { name: "Pin Welcome to nodio" });
+  await expect(pin).toBeHidden();
+  await row.hover();
+  await pin.click();
+  const pinned = sidebar.locator(".pinned");
+  await expect(pinned.getByRole("button", { name: "Welcome to nodio", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Unpin Welcome to nodio" })).toHaveAttribute("aria-pressed", "true");
+
+  // Unpin from the Pinned section's own hover icon.
+  await pinned.locator("li").first().hover();
+  await pinned.getByRole("button", { name: "Unpin Welcome to nodio" }).click();
+  await expect(pinned).toBeHidden();
+
+  await row.hover();
+  await row.getByRole("button", { name: "Move Welcome to nodio to Trash" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Move to Trash" }).click();
+  await expect.poll(() => mockFile(page, "Welcome.md")).toBeUndefined();
+});
+
+test("the footer shows the workspace path when it fits, else its folder name", async ({ page }) => {
+  await openApp(page);
+  const label = page.getByTestId("workspace-label");
+  await expect(label).toHaveAttribute("title", "/Users/mock/Documents/nodio");
+  const edge = page.locator(".sidebar-edge");
+  const dragBy = async (dx: number) => {
+    const box = (await edge.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + 200, { steps: 5 });
+    await page.mouse.up();
+  };
+  // Narrowest sidebar: next to the git branch, only the folder name fits.
+  await dragBy(-200);
+  await expect(label).toHaveText("nodio");
+  // Widest sidebar: the whole path fits.
+  await dragBy(400);
+  await expect(label).toHaveText("~/Documents/nodio");
+  await page.keyboard.press("Meta+Shift+KeyO");
+  await expect(label).toHaveText("~/Documents/other-notes");
+  await expect(label).toHaveAttribute("title", "/Users/mock/Documents/other-notes");
+});
+
+test("tree names are colored by git status, as in kayet", async ({ page }) => {
+  await openApp(page);
+  const welcome = page.locator('.tree .row[data-path="Welcome.md"]');
+  await expect(welcome).toHaveClass(/git-modified/);
+  const work = page.locator('.tree .row[data-path="work"]');
+  await expect(work).toHaveClass(/git-added/);
+  const color = (sel: string) => page.locator(sel).locator(".name").evaluate((el) => getComputedStyle(el).color);
+  const vars = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    document.body.append(probe);
+    const read = (v: string) => ((probe.style.color = `var(${v})`), getComputedStyle(probe).color);
+    const out = { modified: read("--git-modified"), added: read("--git-added") };
+    probe.remove();
+    return out;
+  });
+  expect(await color('.tree .row[data-path="Welcome.md"]')).toBe(vars.modified);
+  expect(await color('.tree .row[data-path="work"]')).toBe(vars.added);
+  await expect(page.locator('.tree .row[data-path="trips"]')).not.toHaveClass(/git-/);
+});
+
+test("new folders and notes go inside the selected folder, else next to the selected note", async ({ page }) => {
+  await openApp(page);
+  const tree = page.getByRole("tree", { name: "Notes" });
+  const newFolder = page.getByTestId("sidebar-new-folder");
+  const lastCall = async (cmd: string) => (await mockCalls(page, cmd)).at(-1) as { dir: string };
+
+  // A folder is selected: inside it.
+  await tree.locator('.row[data-path="work"]').click();
+  await newFolder.click();
+  await expect(tree.locator('.row[data-path="work/New Folder"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A top-level note is selected: the top level.
+  await tree.locator('.row[data-path="Welcome.md"]').click();
+  await newFolder.click();
+  await expect(tree.locator('.row[data-path="New Folder"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A note inside a folder: next to it. Same rule for new notes.
+  await tree.locator('.row[data-path="work/Ideas.md"]').click();
+  await page.getByTestId("sidebar-new-note").click();
+  await expect.poll(async () => (await lastCall("create_note"))?.dir).toBe("work");
+
+  // The section header's buttons follow the same rule; a click on empty space means the top level.
+  await tree.locator('.row[data-path="trips"]').click();
+  await page.locator(".section-head").filter({ hasText: "Notes" }).hover();
+  await page.getByRole("button", { name: "New note", exact: true }).click();
+  await expect.poll(async () => (await lastCall("create_note"))?.dir).toBe("trips");
+  await page.locator(".sidebar .scroll").click({ position: { x: 100, y: 5 } });
+  await page.getByRole("button", { name: "New folder", exact: true }).click({ force: true });
+  await expect(tree.locator('.row[data-path="New Folder 2"]')).toBeVisible();
+});

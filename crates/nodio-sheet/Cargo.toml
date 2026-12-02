@@ -1,0 +1,10 @@
+[package]
+name = "nodio-sheet"
+description = "Formula engine for nodio's computed Markdown tables"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+serde.workspace = true

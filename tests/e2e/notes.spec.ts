@@ -1,0 +1,211 @@
+import { expect, test } from "@playwright/test";
+import { mockCalls, mockFile, openApp, openNote } from "./helpers";
+
+test("⌘N creates a note named from its first heading", async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press("Meta+KeyN");
+  await expect(page.getByTestId("breadcrumb-title")).toHaveText(/Untitled/);
+  await expect(page.locator(".cm-content")).toBeFocused();
+  await page.keyboard.type("Shopping list");
+  await expect.poll(() => mockFile(page, "Shopping list.md"), { timeout: 5000 }).toBe("# Shopping list");
+  await expect(page.getByTestId("breadcrumb-title")).toHaveText("Shopping list");
+  await expect(page.locator(".sidebar .row.active")).toHaveText(/Shopping list/);
+});
+
+test("New Note in the sidebar opens an editor", async ({ page }) => {
+  await openApp(page);
+  await page.getByTestId("sidebar-new-note").click();
+  await expect(page.locator(".cm-content")).toBeFocused();
+  await page.keyboard.type("Groceries\n\n- milk");
+  await expect.poll(() => mockFile(page, "Groceries.md"), { timeout: 5000 }).toBe("# Groceries\n\n- milk");
+});
+
+test("autosave writes edits after a pause", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Ideas");
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("\n- [ ] More ideas");
+  await expect.poll(() => mockFile(page, "work/Ideas.md"), { timeout: 5000 }).toContain("- [ ] More ideas");
+});
+
+test("preview toggles with ⌘⇧P and the eye button", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const preview = page.getByTestId("preview-pane");
+  await expect(preview).toBeVisible();
+  await expect(preview.getByRole("heading", { name: "Welcome to nodio" })).toBeVisible();
+  await page.keyboard.press("Meta+Shift+KeyP");
+  await expect(preview).toBeHidden();
+  await page.getByRole("button", { name: "Toggle Preview" }).click();
+  await expect(preview).toBeVisible();
+});
+
+test("read mode shows only the preview", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  await page.keyboard.press("Meta+KeyE");
+  await expect(page.locator(".editor-pane")).toBeHidden();
+  await expect(page.getByTestId("preview-pane")).toBeVisible();
+  await page.keyboard.press("Meta+KeyE");
+  await expect(page.locator(".editor-pane")).toBeVisible();
+});
+
+test("the editor hides only while the preview shows, and vice versa", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const editorBtn = page.getByRole("button", { name: "Toggle Editor" });
+  const previewBtn = page.getByRole("button", { name: "Toggle Preview" });
+  const editor = page.locator(".editor-pane");
+  const preview = page.getByTestId("preview-pane");
+
+  // Editor hidden: the preview can't be hidden too.
+  await editorBtn.click();
+  await expect(editor).toBeHidden();
+  await expect(preview).toBeVisible();
+  await expect(previewBtn).toBeDisabled();
+  await page.keyboard.press("Meta+Shift+KeyP");
+  await expect(preview).toBeVisible();
+  await editorBtn.click();
+  await expect(editor).toBeVisible();
+
+  // Preview hidden: the editor can't be hidden (button grayed out, ⌘E inert).
+  await previewBtn.click();
+  await expect(preview).toBeHidden();
+  await expect(editorBtn).toBeDisabled();
+  await page.keyboard.press("Meta+KeyE");
+  await expect(editor).toBeVisible();
+  await previewBtn.click();
+  await expect(editorBtn).toBeEnabled();
+});
+
+test("sidebar hides and shows", async ({ page }) => {
+  await openApp(page);
+  const sidebar = page.locator(".sidebar");
+  await expect(sidebar).toBeVisible();
+  await page.keyboard.press("Meta+Backslash");
+  await expect(sidebar).toBeHidden();
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await expect(sidebar).toBeVisible();
+});
+
+test("clicking a checkbox in the preview updates the file", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const box = page.getByTestId("preview-pane").locator("li.task", { hasText: "Write the first note" }).locator("input.task-box");
+  await box.click();
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain("- [x] Write the first note");
+  await expect(page.locator(".cm-content")).toContainText("- [x] Write the first note");
+});
+
+test("Σ in the table toolbar adds a summary row", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const table = page.getByTestId("preview-pane").locator(".nodio-table").first();
+  await table.hover();
+  await table.locator('[data-tool="summary"]').click();
+  await expect.poll(async () => (await mockCalls(page, "table_action")).length).toBeGreaterThan(0);
+  const [args] = (await mockCalls(page, "table_action")) as { table: number; action: { kind: string } }[];
+  expect(args.table).toBe(0);
+  expect(args.action).toEqual({ kind: "toggle_summary" });
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain("| Total |  | =SUM(C) |");
+});
+
+test("external change reloads a clean buffer and offers a banner for a dirty one", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Ideas");
+  await page.evaluate(() => (window.__nodioMock as any).externalWrite("work/Ideas.md", "# Ideas\n\nChanged elsewhere.\n"));
+  await expect(page.locator(".cm-content")).toContainText("Changed elsewhere.");
+
+  // Autosave off, so the edit stays unsaved.
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.notes.autosave = false;
+  });
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("Mine.");
+  await expect(page.getByText("· edited")).toBeVisible();
+  await page.evaluate(() => (window.__nodioMock as any).externalWrite("work/Ideas.md", "# Ideas\n\nTheirs.\n"));
+  const banner = page.getByRole("alert").filter({ hasText: "Changed on disk" });
+  await expect(banner).toBeVisible();
+  await banner.getByRole("button", { name: "Reload" }).click();
+  await expect(banner).toBeHidden();
+  await expect(page.locator(".cm-content")).toContainText("Theirs.");
+});
+
+test("preview expands to the full width and narrows back", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  await page.keyboard.press("Meta+KeyE"); // the preview alone, wider than the readable column
+  const body = page.getByTestId("preview-pane").locator(".markdown-body");
+  const narrow = await body.evaluate((el) => el.getBoundingClientRect().width);
+  await page.getByRole("button", { name: "Expand Preview" }).click();
+  await expect.poll(() => body.evaluate((el) => getComputedStyle(el).maxWidth)).toBe("none");
+  expect(await body.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(narrow);
+  await page.getByRole("button", { name: "Narrow Preview" }).click();
+  await expect.poll(() => body.evaluate((el) => getComputedStyle(el).maxWidth)).not.toBe("none");
+  // Only offered while the preview shows.
+  await page.keyboard.press("Meta+KeyE");
+  await page.keyboard.press("Meta+Shift+KeyP");
+  await expect(page.getByRole("button", { name: "Expand Preview" })).toBeHidden();
+});
+
+test("the editor widens to the pane and narrows back, staying the same editor", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  await page.keyboard.press("Meta+Shift+KeyP"); // the editor alone, wider than the readable column
+  const content = page.locator(".cm-content");
+  const narrow = await content.evaluate((el) => el.getBoundingClientRect().width);
+  await page.getByRole("button", { name: "Expand Editor" }).click();
+  await expect.poll(() => content.evaluate((el) => getComputedStyle(el).maxWidth)).toBe("none");
+  expect(await content.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(narrow);
+  // No extra features: no line numbers, folding or code-mode look.
+  await expect(page.locator(".cm-lineNumbers, .cm-foldGutter")).toHaveCount(0);
+  await page.getByRole("button", { name: "Narrow Editor" }).click();
+  await expect.poll(() => content.evaluate((el) => getComputedStyle(el).maxWidth)).not.toBe("none");
+  // Only offered while the editor shows.
+  await page.keyboard.press("Meta+Shift+KeyP");
+  await page.keyboard.press("Meta+KeyE");
+  await expect(page.getByRole("button", { name: "Expand Editor" })).toBeHidden();
+});
+
+test("the title-bar image button inserts a picked image", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Ideas");
+  await page.getByRole("button", { name: "Insert Image" }).click();
+  await expect.poll(() => mockFile(page, "work/Ideas.md"), { timeout: 5000 }).toMatch(/!\[[^\]]*\]\(\.img\/image-\d+\.png\)/);
+});
+
+test("a preview table groups by a column, is remembered, and ungroups — the Markdown never changes", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const before = await mockFile(page, "Welcome.md");
+  const preview = page.getByTestId("preview-pane");
+  await preview.locator('.nodio-table[data-table="0"] th[data-col="0"]').click();
+  await page.locator(".nodio-menu").getByText("Group by Month").click();
+
+  const groups = preview.locator('.nodio-table-groups[data-table="0"]');
+  await expect(groups.locator(".nodio-group")).toHaveCount(2);
+  await expect(groups.locator(".nodio-group-name")).toHaveText(["Feb", "Jan"]);
+  await expect(groups.locator(".nodio-group-count")).toHaveText(["1", "2"]);
+  await expect(groups.locator(".nodio-chip")).toContainText("Grouped by Month");
+  expect(await mockFile(page, "Welcome.md")).toBe(before);
+  await expect
+    .poll(async () => ((await mockCalls(page, "set_state")).at(-1) as { state: { table_groups: unknown } })?.state.table_groups)
+    .toEqual({ "Welcome.md": { expenses: "Month" } });
+
+  // Remembered: still grouped after opening another note and coming back.
+  await openNote(page, "Lisbon");
+  await openNote(page, "Welcome to nodio");
+  await expect(preview.locator(".nodio-table-groups .nodio-group")).toHaveCount(2);
+
+  // Sort applies inside every group; ungroup from the chip.
+  await preview.locator('.nodio-group th[data-col="2"]').first().click();
+  await expect(page.locator(".nodio-menu").getByText("Ungroup")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await preview.getByRole("button", { name: "Ungroup" }).click();
+  await expect(preview.locator(".nodio-table-groups")).toHaveCount(0);
+  await expect(preview.locator('.nodio-table[data-table="0"] tbody tr')).toHaveCount(3);
+  expect(await mockFile(page, "Welcome.md")).toBe(before);
+});

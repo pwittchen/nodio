@@ -1,0 +1,61 @@
+<svg class="nodio-chart" viewBox="0 0 640 240" width="100%" height="240" role="img" aria-label="Bar chart: Value by Name" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" font-size="11">
+<line class="grid" x1="34.8" y1="216" x2="632" y2="216" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="219.5" text-anchor="end">0</text>
+<line class="grid" x1="34.8" y1="164.5" x2="632" y2="164.5" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="168" text-anchor="end">500</text>
+<line class="grid" x1="34.8" y1="113" x2="632" y2="113" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="116.5" text-anchor="end">1k</text>
+<line class="grid" x1="34.8" y1="61.5" x2="632" y2="61.5" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="65" text-anchor="end">1.5k</text>
+<line class="grid" x1="34.8" y1="10" x2="632" y2="10" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="13.5" text-anchor="end">2k</text>
+<rect class="c1 fill" x="36.89" y="216" width="10.75" height="0" rx="2" data-tip="Category number 0 · Value: 0"/>
+<rect class="c1 fill" x="51.82" y="215.9" width="10.75" height="0.1" rx="2" data-tip="Category number 1 · Value: 1"/>
+<rect class="c1 fill" x="66.75" y="215.59" width="10.75" height="0.41" rx="2" data-tip="Category number 2 · Value: 4"/>
+<rect class="c1 fill" x="81.68" y="215.07" width="10.75" height="0.93" rx="2" data-tip="Category number 3 · Value: 9"/>
+<rect class="c1 fill" x="96.61" y="214.35" width="10.75" height="1.65" rx="2" data-tip="Category number 4 · Value: 16"/>
+<rect class="c1 fill" x="111.54" y="213.43" width="10.75" height="2.57" rx="2" data-tip="Category number 5 · Value: 25"/>
+<rect class="c1 fill" x="126.47" y="212.29" width="10.75" height="3.71" rx="2" data-tip="Category number 6 · Value: 36"/>
+<rect class="c1 fill" x="141.4" y="210.95" width="10.75" height="5.05" rx="2" data-tip="Category number 7 · Value: 49"/>
+<rect class="c1 fill" x="156.33" y="209.41" width="10.75" height="6.59" rx="2" data-tip="Category number 8 · Value: 64"/>
+<rect class="c1 fill" x="171.26" y="207.66" width="10.75" height="8.34" rx="2" data-tip="Category number 9 · Value: 81"/>
+<rect class="c1 fill" x="186.19" y="205.7" width="10.75" height="10.3" rx="2" data-tip="Category number 10 · Value: 100"/>
+<rect class="c1 fill" x="201.12" y="203.54" width="10.75" height="12.46" rx="2" data-tip="Category number 11 · Value: 121"/>
+<rect class="c1 fill" x="216.05" y="201.17" width="10.75" height="14.83" rx="2" data-tip="Category number 12 · Value: 144"/>
+<rect class="c1 fill" x="230.98" y="198.59" width="10.75" height="17.41" rx="2" data-tip="Category number 13 · Value: 169"/>
+<rect class="c1 fill" x="245.91" y="195.81" width="10.75" height="20.19" rx="2" data-tip="Category number 14 · Value: 196"/>
+<rect class="c1 fill" x="260.84" y="192.83" width="10.75" height="23.18" rx="2" data-tip="Category number 15 · Value: 225"/>
+<rect class="c1 fill" x="275.77" y="189.63" width="10.75" height="26.37" rx="2" data-tip="Category number 16 · Value: 256"/>
+<rect class="c1 fill" x="290.7" y="186.23" width="10.75" height="29.77" rx="2" data-tip="Category number 17 · Value: 289"/>
+<rect class="c1 fill" x="305.63" y="182.63" width="10.75" height="33.37" rx="2" data-tip="Category number 18 · Value: 324"/>
+<rect class="c1 fill" x="320.56" y="178.82" width="10.75" height="37.18" rx="2" data-tip="Category number 19 · Value: 361"/>
+<rect class="c1 fill" x="335.49" y="174.8" width="10.75" height="41.2" rx="2" data-tip="Category number 20 · Value: 400"/>
+<rect class="c1 fill" x="350.42" y="170.58" width="10.75" height="45.42" rx="2" data-tip="Category number 21 · Value: 441"/>
+<rect class="c1 fill" x="365.35" y="166.15" width="10.75" height="49.85" rx="2" data-tip="Category number 22 · Value: 484"/>
+<rect class="c1 fill" x="380.28" y="161.51" width="10.75" height="54.49" rx="2" data-tip="Category number 23 · Value: 529"/>
+<rect class="c1 fill" x="395.21" y="156.67" width="10.75" height="59.33" rx="2" data-tip="Category number 24 · Value: 576"/>
+<rect class="c1 fill" x="410.14" y="151.63" width="10.75" height="64.38" rx="2" data-tip="Category number 25 · Value: 625"/>
+<rect class="c1 fill" x="425.07" y="146.37" width="10.75" height="69.63" rx="2" data-tip="Category number 26 · Value: 676"/>
+<rect class="c1 fill" x="440" y="140.91" width="10.75" height="75.09" rx="2" data-tip="Category number 27 · Value: 729"/>
+<rect class="c1 fill" x="454.93" y="135.25" width="10.75" height="80.75" rx="2" data-tip="Category number 28 · Value: 784"/>
+<rect class="c1 fill" x="469.86" y="129.38" width="10.75" height="86.62" rx="2" data-tip="Category number 29 · Value: 841"/>
+<rect class="c1 fill" x="484.79" y="123.3" width="10.75" height="92.7" rx="2" data-tip="Category number 30 · Value: 900"/>
+<rect class="c1 fill" x="499.72" y="117.02" width="10.75" height="98.98" rx="2" data-tip="Category number 31 · Value: 961"/>
+<rect class="c1 fill" x="514.65" y="110.53" width="10.75" height="105.47" rx="2" data-tip="Category number 32 · Value: 1024"/>
+<rect class="c1 fill" x="529.58" y="103.83" width="10.75" height="112.17" rx="2" data-tip="Category number 33 · Value: 1089"/>
+<rect class="c1 fill" x="544.51" y="96.93" width="10.75" height="119.07" rx="2" data-tip="Category number 34 · Value: 1156"/>
+<rect class="c1 fill" x="559.44" y="89.82" width="10.75" height="126.18" rx="2" data-tip="Category number 35 · Value: 1225"/>
+<rect class="c1 fill" x="574.37" y="82.51" width="10.75" height="133.49" rx="2" data-tip="Category number 36 · Value: 1296"/>
+<rect class="c1 fill" x="589.3" y="74.99" width="10.75" height="141.01" rx="2" data-tip="Category number 37 · Value: 1369"/>
+<rect class="c1 fill" x="604.23" y="67.27" width="10.75" height="148.73" rx="2" data-tip="Category number 38 · Value: 1444"/>
+<rect class="c1 fill" x="619.16" y="59.34" width="10.75" height="156.66" rx="2" data-tip="Category number 39 · Value: 1521"/>
+<line class="axis" x1="34.8" y1="216" x2="632" y2="216" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="42.27" y="231" text-anchor="middle">Category…</text>
+<text class="label" x="116.92" y="231" text-anchor="middle">Category…</text>
+<text class="label" x="191.57" y="231" text-anchor="middle">Category…</text>
+<text class="label" x="266.22" y="231" text-anchor="middle">Category…</text>
+<text class="label" x="340.87" y="231" text-anchor="middle">Category…</text>
+<text class="label" x="415.52" y="231" text-anchor="middle">Category…</text>
+<text class="label" x="490.17" y="231" text-anchor="middle">Category…</text>
+<text class="label" x="564.82" y="231" text-anchor="middle">Category…</text>
+</svg>

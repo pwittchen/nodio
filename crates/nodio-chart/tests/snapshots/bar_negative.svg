@@ -1,0 +1,23 @@
+<svg class="nodio-chart" viewBox="0 0 640 240" width="100%" height="240" role="img" aria-label="Bar chart: Profit by Quarter" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" font-size="11">
+<line class="grid" x1="34.8" y1="216" x2="632" y2="216" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="219.5" text-anchor="end">-100</text>
+<line class="grid" x1="34.8" y1="174.8" x2="632" y2="174.8" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="178.3" text-anchor="end">-50</text>
+<line class="grid" x1="34.8" y1="133.6" x2="632" y2="133.6" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="137.1" text-anchor="end">0</text>
+<line class="grid" x1="34.8" y1="92.4" x2="632" y2="92.4" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="95.9" text-anchor="end">50</text>
+<line class="grid" x1="34.8" y1="51.2" x2="632" y2="51.2" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="54.7" text-anchor="end">100</text>
+<line class="grid" x1="34.8" y1="10" x2="632" y2="10" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="28.8" y="13.5" text-anchor="end">150</text>
+<rect class="c1 fill" x="85.45" y="34.72" width="48" height="98.88" rx="2" data-tip="Q1 · Profit: 120"/>
+<rect class="c1 fill" x="234.75" y="133.6" width="48" height="65.92" rx="2" data-tip="Q2 · Profit: -80"/>
+<rect class="c1 fill" x="384.05" y="100.64" width="48" height="32.96" rx="2" data-tip="Q3 · Profit: 40"/>
+<rect class="c1 fill" x="533.35" y="133.6" width="48" height="12.77" rx="2" data-tip="Q4 · Profit: -15.5"/>
+<line class="axis" x1="34.8" y1="133.6" x2="632" y2="133.6" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="109.45" y="231" text-anchor="middle">Q1</text>
+<text class="label" x="258.75" y="231" text-anchor="middle">Q2</text>
+<text class="label" x="408.05" y="231" text-anchor="middle">Q3</text>
+<text class="label" x="557.35" y="231" text-anchor="middle">Q4</text>
+</svg>

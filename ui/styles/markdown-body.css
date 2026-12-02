@@ -1,0 +1,792 @@
+/* The preview (SPEC §8): restrained GitHub-like typography, computed tables, charts, callouts,
+   tasks, and the app's hover toolbars / menus. Colors only from theme tokens.
+   The preview container (the scroller) gets .nodio-preview; the rendered HTML is inside
+   .markdown-body. */
+
+.nodio-preview {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: transparent;
+  scrollbar-gutter: stable both-edges;
+}
+
+.markdown-body {
+  max-width: 72ch;
+  margin: 0 auto;
+  padding: 32px 48px 30vh;
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, sans-serif);
+  font-size: var(--editor-font-size, 15px);
+  line-height: 1.65;
+  color: var(--text);
+  overflow-wrap: break-word;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: auto;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  margin: 1.6em 0 0.6em;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.markdown-body h1 {
+  font-size: 1.75em;
+  letter-spacing: -0.02em;
+}
+
+.markdown-body h2 {
+  font-size: 1.35em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown-body h3 {
+  font-size: 1.15em;
+}
+
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-size: 1em;
+}
+
+.markdown-body h6 {
+  color: var(--text-muted);
+}
+
+.markdown-body p,
+.markdown-body ul,
+.markdown-body ol,
+.markdown-body blockquote,
+.markdown-body pre,
+.markdown-body .nodio-table,
+.markdown-body .nodio-chart-block,
+.markdown-body .callout,
+.markdown-body dl {
+  margin: 0 0 1em;
+}
+
+.markdown-body a {
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.markdown-body a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.markdown-body strong {
+  font-weight: 600;
+}
+
+.markdown-body del {
+  color: var(--text-muted);
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.6em;
+}
+
+.markdown-body li + li {
+  margin-top: 0.25em;
+}
+
+.markdown-body li > ul,
+.markdown-body li > ol {
+  margin: 0.25em 0 0;
+}
+
+.markdown-body li::marker {
+  color: var(--text-muted);
+}
+
+/* ---- tasks ---- */
+
+.markdown-body li.task {
+  list-style: none;
+  position: relative;
+}
+
+.markdown-body li.task > input.task-box {
+  position: absolute;
+  left: -1.45em;
+  top: 0.3em;
+  margin: 0;
+}
+
+.markdown-body input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 1em;
+  height: 1em;
+  margin: 0 0.4em 0 0;
+  vertical-align: -0.12em;
+  border: 1.5px solid color-mix(in srgb, var(--text-muted) 70%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--fade, 140ms ease-out),
+    border-color var(--fade, 140ms ease-out);
+}
+
+.markdown-body input[type="checkbox"]::after {
+  content: "";
+  width: 0.5em;
+  height: 0.28em;
+  margin-top: -0.12em;
+  border: solid var(--bg);
+  border-width: 0 0 1.6px 1.6px;
+  transform: rotate(-45deg);
+  opacity: 0;
+}
+
+.markdown-body input[type="checkbox"]:hover {
+  border-color: var(--accent);
+}
+
+.markdown-body input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.markdown-body input[type="checkbox"]:checked::after {
+  opacity: 1;
+}
+
+.markdown-body input[type="checkbox"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.strike-done .markdown-body li.task.done {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--text-muted) 60%, transparent);
+}
+
+/* Nested lists of a done task aren't struck. */
+.strike-done .markdown-body li.task.done li:not(.done) {
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* ---- quotes, callouts ---- */
+
+.markdown-body blockquote {
+  padding: 0 1em;
+  color: var(--text-muted);
+  border-left: 2px solid var(--border);
+}
+
+.markdown-body .callout {
+  --callout: var(--accent);
+  padding: 0.5em 1em;
+  border-left: 2px solid var(--callout);
+  background: color-mix(in srgb, var(--callout) 5%, transparent);
+  border-radius: 0 var(--radius, 6px) var(--radius, 6px) 0;
+}
+
+.markdown-body .callout > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body .callout-title {
+  margin: 0 0 0.25em;
+  font-weight: 600;
+  font-size: 0.92em;
+  color: var(--callout);
+}
+
+.markdown-body .callout-note {
+  --callout: var(--accent);
+}
+
+.markdown-body .callout-tip {
+  --callout: var(--positive);
+}
+
+.markdown-body .callout-important {
+  --callout: var(--chart-6, var(--accent));
+}
+
+.markdown-body .callout-warning {
+  --callout: var(--warning);
+}
+
+.markdown-body .callout-caution {
+  --callout: var(--negative);
+}
+
+/* ---- code ---- */
+
+.markdown-body code {
+  font-family: var(--font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+  font-size: 0.88em;
+  padding: 0.12em 0.35em;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border-radius: 4px;
+}
+
+.markdown-body pre {
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  line-height: 1.5;
+}
+
+.markdown-body pre code {
+  padding: 0;
+  background: none;
+  font-size: 0.85em;
+}
+
+/* Lightweight token classes (if the renderer emits them). */
+.markdown-body pre .kw,
+.markdown-body pre .keyword {
+  color: var(--hl-keyword);
+}
+
+.markdown-body pre .str,
+.markdown-body pre .string {
+  color: var(--hl-string);
+}
+
+.markdown-body pre .num,
+.markdown-body pre .number {
+  color: var(--hl-number);
+}
+
+.markdown-body pre .com,
+.markdown-body pre .comment {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+
+.markdown-body pre .title,
+.markdown-body pre .function {
+  color: var(--hl-title);
+}
+
+/* ---- misc blocks ---- */
+
+.markdown-body hr {
+  height: 1px;
+  margin: 2em 0;
+  background: var(--border);
+  border: 0;
+}
+
+.markdown-body img {
+  max-width: 100%;
+  border-radius: 4px;
+}
+
+.markdown-body sup {
+  line-height: 0;
+}
+
+.markdown-body .footnote-definition {
+  display: flex;
+  gap: 0.5em;
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.markdown-body .footnote-definition p {
+  margin: 0;
+}
+
+/* Inline formulas: shown as values, the formula in the tooltip. */
+.markdown-body .inline-formula {
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px dotted color-mix(in srgb, var(--text-muted) 60%, transparent);
+  cursor: help;
+}
+
+/* ---- computed tables ---- */
+
+.markdown-body .nodio-table,
+.markdown-body .nodio-table-groups {
+  position: relative;
+}
+
+/* A table grouped by a column in the preview (SPEC §8.6): one table per value, each under a
+   small heading with the value and its row count. */
+.markdown-body .nodio-table-groups {
+  margin: 0 0 1em;
+}
+
+.markdown-body .nodio-group + .nodio-group {
+  margin-top: 14px;
+}
+
+.markdown-body .nodio-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 4px;
+  font: 600 12px / 20px var(--font-ui, -apple-system, sans-serif);
+  color: var(--text);
+}
+
+.markdown-body .nodio-group-name.empty {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.markdown-body .nodio-group-count {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown-body table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.93em;
+  margin: 0 0 1em;
+}
+
+.markdown-body .nodio-table > table {
+  margin: 0;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.markdown-body th {
+  font-weight: 600;
+  text-align: left;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+
+.markdown-body .nodio-table th[data-col] {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.markdown-body .nodio-table th[data-col]:hover {
+  background: var(--hover, color-mix(in srgb, var(--text) 6%, transparent));
+}
+
+.markdown-body .nodio-table th[data-col]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -2px;
+}
+
+.markdown-body th.sorted-asc::after,
+.markdown-body th.sorted-desc::after {
+  margin-left: 0.4em;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.markdown-body th.sorted-asc::after {
+  content: "↑";
+}
+
+.markdown-body th.sorted-desc::after {
+  content: "↓";
+}
+
+.markdown-body td.num,
+.markdown-body th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  /* A number with its unit stays on one line (narrow panes scroll the table instead). */
+  white-space: nowrap;
+}
+
+.markdown-body tr.summary td {
+  font-weight: 500;
+  border-top: 1px solid color-mix(in srgb, var(--text-muted) 55%, var(--border));
+  background: color-mix(in srgb, var(--text) 2%, transparent);
+}
+
+.markdown-body td.formula {
+  font-weight: inherit;
+}
+
+.markdown-body .sheet-error {
+  display: inline-block;
+  padding: 0 0.4em;
+  font: 500 0.85em var(--font-mono, ui-monospace, monospace);
+  color: var(--negative);
+  background: color-mix(in srgb, var(--negative) 10%, transparent);
+  border-radius: 4px;
+  cursor: help;
+}
+
+.markdown-body .cell-bar {
+  display: inline-block;
+  width: 5em;
+  height: 4px;
+  margin-right: 0.5em;
+  vertical-align: middle;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.markdown-body .cell-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.markdown-body .cell-bar-label {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+  color: var(--text-muted);
+}
+
+.markdown-body td input.cell-box {
+  margin: 0;
+}
+
+.markdown-body .nodio-spark {
+  display: inline-block;
+  vertical-align: middle;
+  overflow: visible;
+}
+
+/* Filter / sort chips above a table (view-only state). */
+.markdown-body .nodio-table-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.markdown-body .nodio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+  font: 12px / 20px var(--font-ui, -apple-system, sans-serif);
+  color: var(--text-muted);
+  background: var(--pill, color-mix(in srgb, var(--text) 8%, transparent));
+  border-radius: 999px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.markdown-body .nodio-chip-clear {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.markdown-body .nodio-chip-clear svg {
+  width: 10px;
+  height: 10px;
+}
+
+.markdown-body .nodio-chip-clear:hover {
+  color: var(--text);
+  background: var(--hover, color-mix(in srgb, var(--text) 6%, transparent));
+}
+
+/* ---- hover toolbars (tables, charts) ---- */
+
+.markdown-body .nodio-tools {
+  position: absolute;
+  top: -28px;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.markdown-body .nodio-chart-tools {
+  top: 6px;
+  right: 6px;
+}
+
+.markdown-body .nodio-table:hover > .nodio-tools,
+.markdown-body .nodio-table-groups:hover > .nodio-tools,
+.markdown-body .nodio-chart-block:hover > .nodio-tools,
+.markdown-body .nodio-tools:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.markdown-body .nodio-tool {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.markdown-body .nodio-tool:hover {
+  color: var(--text);
+  background: var(--hover, color-mix(in srgb, var(--text) 6%, transparent));
+}
+
+.markdown-body .nodio-tool:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -1px;
+}
+
+/* ---- charts ---- */
+
+.markdown-body .nodio-chart-block {
+  position: relative;
+}
+
+.markdown-body .nodio-chart {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-ui, -apple-system, sans-serif);
+}
+
+.nodio-chart .c1.fill, .nodio-spark .c1.fill { fill: var(--chart-1); }
+.nodio-chart .c2.fill, .nodio-spark .c2.fill { fill: var(--chart-2); }
+.nodio-chart .c3.fill, .nodio-spark .c3.fill { fill: var(--chart-3); }
+.nodio-chart .c4.fill, .nodio-spark .c4.fill { fill: var(--chart-4); }
+.nodio-chart .c5.fill, .nodio-spark .c5.fill { fill: var(--chart-5); }
+.nodio-chart .c6.fill, .nodio-spark .c6.fill { fill: var(--chart-6); }
+.nodio-chart .c7.fill, .nodio-spark .c7.fill { fill: var(--chart-7); }
+.nodio-chart .c8.fill, .nodio-spark .c8.fill { fill: var(--chart-8); }
+
+.nodio-chart .c1.stroke, .nodio-spark .c1.stroke { stroke: var(--chart-1); fill: none; }
+.nodio-chart .c2.stroke, .nodio-spark .c2.stroke { stroke: var(--chart-2); fill: none; }
+.nodio-chart .c3.stroke, .nodio-spark .c3.stroke { stroke: var(--chart-3); fill: none; }
+.nodio-chart .c4.stroke, .nodio-spark .c4.stroke { stroke: var(--chart-4); fill: none; }
+.nodio-chart .c5.stroke, .nodio-spark .c5.stroke { stroke: var(--chart-5); fill: none; }
+.nodio-chart .c6.stroke, .nodio-spark .c6.stroke { stroke: var(--chart-6); fill: none; }
+.nodio-chart .c7.stroke, .nodio-spark .c7.stroke { stroke: var(--chart-7); fill: none; }
+.nodio-chart .c8.stroke, .nodio-spark .c8.stroke { stroke: var(--chart-8); fill: none; }
+.nodio-chart .slice { stroke: var(--bg); stroke-width: 1.5; }
+
+.nodio-chart .grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.nodio-chart .axis {
+  stroke: var(--border);
+}
+
+.nodio-chart .label {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.nodio-chart .title {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.nodio-chart .legend text {
+  fill: var(--text-muted);
+}
+
+.nodio-chart [data-tip] {
+  transition: opacity 120ms ease-out;
+}
+
+.nodio-chart:has(.is-hover) [data-tip]:not(.is-hover) {
+  opacity: 0.55;
+}
+
+.markdown-body .nodio-chart-error {
+  padding: 10px 12px;
+  font-size: 0.88em;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius, 6px);
+}
+
+/* Chart tooltip: one floating element following the pointer. */
+.nodio-chart-tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 280px;
+  padding: 4px 8px;
+  font: 12px / 1.4 var(--font-ui, -apple-system, sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 6px);
+  box-shadow: var(--shadow, 0 4px 16px rgb(0 0 0 / 10%));
+  pointer-events: none;
+  white-space: pre-line;
+}
+
+/* ---- column menu & filter input (palette look) ---- */
+
+.nodio-menu {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-width: 280px;
+  padding: 4px;
+  font: var(--ui-font-size, 13px) / 1.4 var(--font-ui, -apple-system, sans-serif);
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel, 12px);
+  box-shadow: var(--shadow-float, 0 8px 32px rgb(0 0 0 / 14%));
+  animation: nodio-menu-in var(--fade, 140ms ease-out);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.nodio-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius, 6px);
+  cursor: default;
+}
+
+.nodio-menu-item:hover,
+.nodio-menu-item:focus-visible {
+  background: var(--pill, color-mix(in srgb, var(--text) 8%, transparent));
+  outline: none;
+}
+
+.nodio-menu-label {
+  flex: 1;
+}
+
+.nodio-menu-detail {
+  font: 11px var(--font-mono, ui-monospace, monospace);
+  color: var(--text-muted);
+}
+
+.nodio-menu-chevron,
+.nodio-menu-back svg {
+  display: grid;
+  color: var(--text-muted);
+}
+
+.nodio-menu-chevron svg,
+.nodio-menu-back svg {
+  width: 12px;
+  height: 12px;
+}
+
+.nodio-menu-back {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.nodio-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+.nodio-filter {
+  min-width: 240px;
+}
+
+.nodio-filter-input {
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 6px);
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+  caret-color: var(--caret);
+}
+
+.nodio-filter-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.nodio-filter-input::placeholder {
+  color: var(--text-muted);
+}
+
+@keyframes nodio-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markdown-body .nodio-tools,
+  .markdown-body input[type="checkbox"],
+  .nodio-chart [data-tip] {
+    transition: none;
+  }
+  .nodio-menu {
+    animation: none;
+  }
+}

@@ -1,0 +1,119 @@
+name: Release
+
+# Pushing a `vX.Y.Z` tag builds nodio for Apple Silicon, signs it with the Developer ID,
+# notarizes it and publishes `nodio-macos-aarch64.dmg` to GitHub Releases, then updates the
+# Homebrew cask (SPEC §3).
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  TARGET: aarch64-apple-darwin
+  DMG: nodio-macos-aarch64.dmg
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag matches the version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "^version = \"$version\"" Cargo.toml || { echo "::error::Cargo.toml version is not $version"; exit 1; }
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: npm ci
+
+      - name: Build app
+        run: npx tauri build --config app/tauri.conf.json --target "$TARGET" --bundles app
+
+      - name: Import Developer ID certificate
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          CERT_PATH="$RUNNER_TEMP/devid.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          echo -n "$MACOS_CERTIFICATE" | base64 --decode -o "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | sed 's/[" ]//g')
+
+      - name: Sign app
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          app="target/$TARGET/release/bundle/macos/nodio.app"
+          codesign --force --deep --options runtime --timestamp \
+            --entitlements app/entitlements.plist \
+            --sign "$APPLE_SIGNING_IDENTITY" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+
+      - name: Notarize and staple app
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          app="target/$TARGET/release/bundle/macos/nodio.app"
+          zip="$RUNNER_TEMP/nodio-notarize.zip"
+          ditto -c -k --keepParent "$app" "$zip"
+          xcrun notarytool submit "$zip" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --timeout 15m
+          xcrun stapler staple "$app"
+          xcrun stapler validate "$app"
+
+      - name: Package and sign dmg
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          staging=$(mktemp -d)
+          cp -R "target/$TARGET/release/bundle/macos/nodio.app" "$staging/"
+          ln -s /Applications "$staging/Applications"
+          for attempt in 1 2 3; do
+            hdiutil detach /Volumes/nodio -force 2>/dev/null || true
+            hdiutil create -volname nodio -srcfolder "$staging" -ov -format UDZO "$DMG" && break
+            sleep 5
+          done
+          codesign --force --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$DMG"
+
+      - name: Clean up keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
+          rm -f "$RUNNER_TEMP/devid.p12"
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: ${{ github.ref_name }}
+          files: ${{ env.DMG }}
+          fail_on_unmatched_files: true
+
+  update-homebrew-cask:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Start the tap's Update formulae workflow
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: gh workflow run update-formulae.yml -R pwittchen/homebrew-tap -f formula=nodio -f version="${GITHUB_REF_NAME#v}"

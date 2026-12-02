@@ -1,0 +1,798 @@
+<script lang="ts">
+  import appIcon from "../assets/app-icon.png";
+  import { onMount } from "svelte";
+  import { api, type Config, type HomeWidget, type Mode } from "../lib/api";
+  import type { IconName } from "../lib/icons";
+  import { app, type SettingsTab } from "../lib/stores.svelte";
+  import { BUILTIN_THEME } from "../lib/theme";
+  import { errorMessage, panelIn, tildePath } from "../lib/util";
+  import Icon from "./Icon.svelte";
+
+  const TABS: { id: SettingsTab; label: string; icon: IconName }[] = [
+    { id: "general", label: "General", icon: "sliders" },
+    { id: "appearance", label: "Appearance", icon: "palette" },
+    { id: "editor", label: "Editor", icon: "pencil" },
+    { id: "sheets", label: "Sheets", icon: "table" },
+    { id: "integrations", label: "Integrations", icon: "plug" },
+    { id: "about", label: "About", icon: "info" },
+  ];
+
+  const WIDGETS: { id: HomeWidget; label: string }[] = [
+    { id: "recent", label: "Recent" },
+    { id: "pinned", label: "Pinned" },
+    { id: "tasks", label: "Tasks" },
+    { id: "stats", label: "Stats" },
+    { id: "activity", label: "Activity" },
+    { id: "folders", label: "Folders" },
+    { id: "git", label: "Git" },
+  ];
+
+  let panel: HTMLElement | undefined = $state();
+  let showToken = $state(false);
+  let dragWidget = $state<HomeWidget | null>(null);
+  const c = $derived(app.config);
+  const themes = $derived([BUILTIN_THEME, ...app.themes.filter((t) => t !== BUILTIN_THEME)]);
+  const fontChoice = $derived(c.editor.font_family === "mono" || c.editor.font_family === "system" ? c.editor.font_family : "custom");
+  const widgetOrder = $derived([
+    ...c.home.widgets,
+    ...WIDGETS.map((w) => w.id).filter((id) => !c.home.widgets.includes(id)),
+  ]);
+
+  onMount(() => {
+    panel?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+    if (app.themes.length === 0) api.listThemes().then((t) => (app.themes = t)).catch(() => {});
+    if (app.config.mcp.enabled) app.refreshMcp();
+  });
+
+  function changed(opts: { theme?: boolean } = {}) {
+    app.configChanged(opts);
+  }
+
+  function set<S extends keyof Config, K extends keyof Config[S]>(section: S, key: K, value: Config[S][K], opts: { theme?: boolean } = {}) {
+    (app.config[section] as Config[S])[key] = value;
+    changed(opts);
+  }
+
+  function num(e: Event, min: number, max: number, fallback: number): number {
+    const v = Number((e.currentTarget as HTMLInputElement).value);
+    return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
+  }
+
+  function toggleWidget(id: HomeWidget, on: boolean) {
+    const list = c.home.widgets.filter((w) => w !== id);
+    if (on) {
+      const order = widgetOrder;
+      const result = order.filter((w) => w === id || list.includes(w));
+      app.config.home.widgets = result;
+    } else app.config.home.widgets = list;
+    changed();
+    app.refreshHome();
+  }
+
+  function dropWidget(target: HomeWidget) {
+    const from = dragWidget;
+    dragWidget = null;
+    if (!from || from === target) return;
+    const order = c.home.widgets.filter((w) => w !== from);
+    const at = order.indexOf(target);
+    if (at < 0 || !c.home.widgets.includes(from)) return;
+    order.splice(at, 0, from);
+    app.config.home.widgets = order;
+    changed();
+  }
+
+  function close() {
+    app.settingsOpen = false;
+  }
+
+  function onKey(e: KeyboardEvent) {
+    e.stopPropagation();
+    const t = e.target as HTMLElement;
+    const typing = t.tagName === "INPUT" && !["checkbox", "radio"].includes((t as HTMLInputElement).type) || t.tagName === "SELECT";
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !typing) {
+      const i = TABS.findIndex((x) => x.id === app.settingsTab);
+      const next = TABS[(i + (e.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length];
+      app.settingsTab = next.id;
+      e.preventDefault();
+      queueMicrotask(() => panel?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
+    } else if (e.metaKey && e.key === ",") {
+      e.preventDefault();
+      close();
+    }
+  }
+
+  // ── integrations
+
+  async function setAccess(access: "read" | "read_write") {
+    app.config.mcp.access = access;
+    try {
+      app.config = await api.setConfig($state.snapshot(app.config) as Config);
+      await app.refreshMcp();
+    } catch (e) {
+      app.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async function setPort(port: number) {
+    app.config.mcp.port = port;
+    try {
+      app.config = await api.setConfig($state.snapshot(app.config) as Config);
+      await app.refreshMcp();
+    } catch (e) {
+      app.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async function copy(text: string, what: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      app.toast(`${what} copied`);
+    } catch (e) {
+      app.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async function copyClientConfig(kind: "claude_code" | "claude_desktop" | "http", what: string) {
+    try {
+      await copy(await api.mcpClientConfig(kind), what);
+    } catch (e) {
+      app.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async function regenerate() {
+    const r = await app.ask({
+      title: "Regenerate the MCP token?",
+      message: "Connected clients are disconnected and need the new token.",
+      buttons: [
+        { id: "cancel", label: "Cancel" },
+        { id: "ok", label: "Regenerate", primary: true },
+      ],
+    });
+    if (r.button !== "ok") return;
+    try {
+      app.mcp = await api.mcpRegenerateToken();
+    } catch (e) {
+      app.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  const tilde = tildePath;
+
+  /** The open workspace first, then the other recent ones. */
+  const workspaces = $derived.by(() => {
+    const others = app.config.workspace.recent.filter((p) => !app.isCurrentWorkspace(p));
+    return app.workspace ? [app.workspace.path, ...others] : others;
+  });
+
+  const mask = (t: string) => t.slice(0, 6) + "•".repeat(Math.max(4, Math.min(24, t.length - 10))) + t.slice(-4);
+</script>
+
+<div class="scrim centered" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
+  <div class="panel settings" role="dialog" aria-labelledby="settings-title" tabindex="-1" bind:this={panel} onkeydown={onKey} in:panelIn>
+    <header class="head" data-tauri-drag-region>
+      <h2 id="settings-title" data-tauri-drag-region>Settings</h2>
+      <button class="icon-btn" aria-label="Close Settings" title="Close (Esc)" onclick={close}><Icon name="close" size={14} /></button>
+    </header>
+    <div class="tabs" role="tablist">
+      {#each TABS as t (t.id)}
+        <button
+          class="tab"
+          role="tab"
+          aria-selected={app.settingsTab === t.id}
+          tabindex={app.settingsTab === t.id ? 0 : -1}
+          onclick={() => (app.settingsTab = t.id)}
+        >
+          <Icon name={t.icon} size={20} />
+          <span>{t.label}</span>
+        </button>
+      {/each}
+    </div>
+
+    <div class="body" role="tabpanel">
+      <div class="file">
+        <span title={app.configPath}>Saved to {tilde(app.configPath)}</span>
+        <button class="link-btn" onclick={() => app.openConfigFile()}>Edit as Text File</button>
+      </div>
+      {#if app.settingsTab === "general"}
+        <div class="row">
+          <span>Workspace</span>
+          <span class="value folder">
+            <span class="path" title={app.workspace?.path}>{app.workspace ? tilde(app.workspace.path) : "—"}</span>
+            <button class="link-btn" onclick={() => app.chooseWorkspace()}>Change…</button>
+            {#if app.defaultWorkspace && app.workspace && app.workspace.path !== app.defaultWorkspace}
+              <button class="link-btn" title={tilde(app.defaultWorkspace)} onclick={() => app.createDefaultWorkspace()}>Reset to Default</button>
+            {/if}
+          </span>
+        </div>
+        {#if workspaces.length > 1}
+          <div class="row column">
+            <span>Recent workspaces</span>
+            <ul class="workspaces" aria-label="Recent workspaces">
+              {#each workspaces as p (p)}
+                {@const current = app.isCurrentWorkspace(p)}
+                <li class:current>
+                  <span class="ws-name">{app.workspaceName(p)}</span>
+                  <span class="ws-path" title={p}>{tilde(p)}</span>
+                  {#if current}
+                    <span class="ws-tag">Current</span>
+                  {:else}
+                    <button class="link-btn ws-open" onclick={() => app.openWorkspace(p)}>Open</button>
+                    <button
+                      class="icon-btn small ws-remove"
+                      title="Remove from nodio — the folder and its notes stay on disk"
+                      aria-label={`Remove workspace ${app.workspaceName(p)}`}
+                      onclick={() => app.removeWorkspace(p)}
+                    >
+                      <Icon name="close" size={12} />
+                    </button>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
+        <div class="row">
+          <label for="home-screen">Home screen</label>
+          <select id="home-screen" class="field" value={c.home.screen} onchange={(e) => set("home", "screen", (e.currentTarget as HTMLSelectElement).value as Config["home"]["screen"])}>
+            <option value="summary">Summary</option>
+            <option value="last_note">Last note</option>
+            <option value="library">Library</option>
+            <option value="note">A chosen note</option>
+          </select>
+        </div>
+        {#if c.home.screen === "note"}
+          <div class="row">
+            <label for="home-note">Note</label>
+            <select id="home-note" class="field wide" value={c.home.note} onchange={(e) => set("home", "note", (e.currentTarget as HTMLSelectElement).value)}>
+              <option value="">Choose a note…</option>
+              {#each app.notes as n (n.path)}<option value={n.path}>{n.title} — {n.path}</option>{/each}
+            </select>
+          </div>
+        {/if}
+        <div class="row column">
+          <span>Summary widgets <span class="muted small">— drag to reorder</span></span>
+          <ul class="widgets">
+            {#each widgetOrder as id (id)}
+              {@const on = c.home.widgets.includes(id)}
+              <li
+                draggable={on}
+                class:dragging={dragWidget === id}
+                ondragstart={(e) => {
+                  dragWidget = id;
+                  e.dataTransfer?.setData("text/plain", id);
+                }}
+                ondragover={(e) => on && dragWidget && e.preventDefault()}
+                ondrop={(e) => {
+                  e.preventDefault();
+                  dropWidget(id);
+                }}
+                ondragend={() => (dragWidget = null)}
+              >
+                <span class="grip" aria-hidden="true">⋮⋮</span>
+                <label><input type="checkbox" checked={on} onchange={(e) => toggleWidget(id, (e.currentTarget as HTMLInputElement).checked)} />{WIDGETS.find((w) => w.id === id)?.label}</label>
+              </li>
+            {/each}
+          </ul>
+        </div>
+        <div class="row">
+          <label for="rename-title">Name new notes from their first heading</label>
+          <input id="rename-title" type="checkbox" class="switch" checked={c.notes.rename_from_title} onchange={(e) => set("notes", "rename_from_title", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+        <div class="row">
+          <label for="autosave">Autosave</label>
+          <input id="autosave" type="checkbox" class="switch" checked={c.notes.autosave} onchange={(e) => set("notes", "autosave", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+      {:else if app.settingsTab === "appearance"}
+        <div class="row">
+          <label for="theme">Theme</label>
+          <select id="theme" class="field" value={c.ui.theme} onchange={(e) => set("ui", "theme", (e.currentTarget as HTMLSelectElement).value, { theme: true })}>
+            {#each themes as t (t)}<option value={t}>{t}</option>{/each}
+            {#if !themes.includes(c.ui.theme)}<option value={c.ui.theme}>{c.ui.theme}</option>{/if}
+          </select>
+        </div>
+        <div class="row">
+          <span>Appearance</span>
+          <div class="seg" role="radiogroup" aria-label="Appearance">
+            {#each ["system", "light", "dark"] as const as m (m)}
+              <button role="radio" aria-checked={c.ui.mode === m} class:on={c.ui.mode === m} disabled={app.singleVariant} onclick={() => app.setMode(m as Mode)}>{m[0].toUpperCase() + m.slice(1)}</button>
+            {/each}
+          </div>
+        </div>
+        {#if app.singleVariant}<p class="note muted">This theme has a single {app.variant} variant.</p>{/if}
+        <div class="row">
+          <label for="ui-size">Interface text size</label>
+          <input id="ui-size" class="field num" type="number" min="11" max="16" value={c.ui.ui_font_size} onchange={(e) => set("ui", "ui_font_size", num(e, 11, 16, 13))} />
+        </div>
+        <div class="row">
+          <label for="font">Editor font</label>
+          <span class="value">
+            <select id="font" class="field" value={fontChoice} onchange={(e) => {
+              const v = (e.currentTarget as HTMLSelectElement).value;
+              set("editor", "font_family", v === "custom" ? "Menlo" : v);
+            }}>
+              <option value="mono">Monospace (SF Mono)</option>
+              <option value="system">System (SF Pro)</option>
+              <option value="custom">Custom…</option>
+            </select>
+            {#if fontChoice === "custom"}
+              <input class="field" type="text" aria-label="Font name" value={c.editor.font_family} onchange={(e) => set("editor", "font_family", (e.currentTarget as HTMLInputElement).value.trim() || "mono")} />
+            {/if}
+          </span>
+        </div>
+        <div class="row">
+          <label for="font-size">Editor font size</label>
+          <input id="font-size" class="field num" type="number" min="10" max="28" value={c.editor.font_size} onchange={(e) => set("editor", "font_size", num(e, 10, 28, 15))} />
+        </div>
+        <div class="row">
+          <label for="line-height">Line height</label>
+          <input id="line-height" class="field num" type="number" min="1" max="2.4" step="0.1" value={c.editor.line_height} onchange={(e) => set("editor", "line_height", num(e, 1, 2.4, 1.6))} />
+        </div>
+        <div class="row">
+          <label for="width">Readable line width <span class="muted small">(characters)</span></label>
+          <input id="width" class="field num" type="number" min="40" max="200" value={c.editor.max_line_width} onchange={(e) => set("editor", "max_line_width", num(e, 40, 200, 72))} />
+        </div>
+        <div class="row">
+          <label for="editor-full">Editor at full width</label>
+          <input id="editor-full" type="checkbox" class="switch" checked={c.ui.editor_full_width} onchange={(e) => set("ui", "editor_full_width", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+        <div class="row">
+          <label for="preview-full">Preview at full width</label>
+          <input id="preview-full" type="checkbox" class="switch" checked={c.ui.preview_full_width} onchange={(e) => set("ui", "preview_full_width", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+        <div class="row">
+          <label for="strike">Strike through done tasks</label>
+          <input id="strike" type="checkbox" class="switch" checked={c.ui.strike_done_tasks} onchange={(e) => set("ui", "strike_done_tasks", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+      {:else if app.settingsTab === "editor"}
+        {#each [["spell_check", "Check spelling"], ["smart_markdown", "Smart Markdown (lists, quotes, pairs)"], ["table_autoformat", "Align tables automatically"], ["line_numbers", "Line numbers"], ["vim", "Vim keys"]] as const as [key, label] (key)}
+          <div class="row">
+            <label for="ed-{key}">{label}</label>
+            <input id="ed-{key}" type="checkbox" class="switch" checked={c.editor[key]} onchange={(e) => set("editor", key, (e.currentTarget as HTMLInputElement).checked)} />
+          </div>
+        {/each}
+      {:else if app.settingsTab === "sheets"}
+        <div class="row">
+          <label for="dec">Decimal separator</label>
+          <select id="dec" class="field" value={c.sheets.decimal_separator} onchange={(e) => set("sheets", "decimal_separator", (e.currentTarget as HTMLSelectElement).value)}>
+            <option value=".">Period (1.5)</option>
+            <option value=",">Comma (1,5)</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="thou">Thousands separator</label>
+          <select id="thou" class="field" value={c.sheets.thousands_separator} onchange={(e) => set("sheets", "thousands_separator", (e.currentTarget as HTMLSelectElement).value)}>
+            <option value=",">Comma (1,000)</option>
+            <option value=".">Period (1.000)</option>
+            <option value=" ">Space (1 000)</option>
+            <option value="'">Apostrophe (1'000)</option>
+            <option value="">None (1000)</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="cur">Default currency</label>
+          <input id="cur" class="field short" type="text" placeholder="e.g. €" value={c.sheets.currency} onchange={(e) => set("sheets", "currency", (e.currentTarget as HTMLInputElement).value.trim())} />
+        </div>
+        <div class="row">
+          <label for="datef">Date format</label>
+          <select id="datef" class="field" value={c.sheets.date_format} onchange={(e) => set("sheets", "date_format", (e.currentTarget as HTMLSelectElement).value)}>
+            {#each ["YYYY-MM-DD", "D MMM YYYY", "DD.MM.YYYY", "MM/DD/YYYY", "DD/MM/YYYY"] as f (f)}<option value={f}>{f}</option>{/each}
+            {#if !["YYYY-MM-DD", "D MMM YYYY", "DD.MM.YYYY", "MM/DD/YYYY", "DD/MM/YYYY"].includes(c.sheets.date_format)}<option value={c.sheets.date_format}>{c.sheets.date_format}</option>{/if}
+          </select>
+        </div>
+        <div class="row">
+          <label for="inline">Inline formulas in text (<code>`=SUM(…)`</code>)</label>
+          <input id="inline" type="checkbox" class="switch" checked={c.sheets.inline_formulas} onchange={(e) => set("sheets", "inline_formulas", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+      {:else if app.settingsTab === "integrations"}
+        <div class="row">
+          <label for="mcp">MCP server <span class="muted small">— lets AI agents read your notes</span></label>
+          <input id="mcp" type="checkbox" class="switch" data-testid="mcp-switch" checked={c.mcp.enabled} onchange={(e) => app.setMcpEnabled((e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+        <div class="row">
+          <label for="access">Access</label>
+          <select id="access" class="field" value={c.mcp.access} onchange={(e) => setAccess((e.currentTarget as HTMLSelectElement).value as "read" | "read_write")}>
+            <option value="read">Read only</option>
+            <option value="read_write">Read &amp; write</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="port">Port</label>
+          <input id="port" class="field num" type="number" min="1024" max="65535" value={c.mcp.port} onchange={(e) => setPort(num(e, 1024, 65535, 7339))} />
+        </div>
+        <div class="row">
+          <span>Status</span>
+          <span class="value status" data-testid="mcp-status">
+            {#if app.mcp?.running}
+              <span class="dot on"></span>Running at {app.mcp.url} · {app.mcp.clients} {app.mcp.clients === 1 ? "client" : "clients"}
+            {:else if app.mcp?.error}
+              <span class="dot err"></span>{app.mcp.error}
+            {:else}
+              <span class="dot"></span>Off
+            {/if}
+          </span>
+        </div>
+        {#if c.mcp.enabled && app.mcp?.token}
+          <div class="row">
+            <span>Token</span>
+            <span class="value">
+              <code class="token">{showToken ? app.mcp.token : mask(app.mcp.token)}</code>
+              <button class="btn small" onclick={() => (showToken = !showToken)}>{showToken ? "Hide" : "Show"}</button>
+              <button class="btn small" onclick={() => copy(app.mcp!.token!, "Token")}>Copy</button>
+              <button class="btn small" onclick={regenerate}>Regenerate</button>
+            </span>
+          </div>
+          <div class="row">
+            <span>Copy client config</span>
+            <span class="value">
+              <button class="btn small" onclick={() => copyClientConfig("claude_code", "Claude Code command")}>Claude Code</button>
+              <button class="btn small" onclick={() => copyClientConfig("claude_desktop", "Claude Desktop config")}>Claude Desktop</button>
+              <button class="btn small" onclick={() => copyClientConfig("http", "HTTP config")}>HTTP</button>
+            </span>
+          </div>
+        {/if}
+      {:else if app.settingsTab === "about"}
+        <div class="about">
+          <img class="logo" src={appIcon} width="72" height="72" alt="" draggable="false" />
+          <h2>nodio</h2>
+          <p class="muted">Version {app.version}</p>
+          <p class="tagline">Your knowledge. Your files. Your rules.</p>
+          <div class="about-actions">
+            <button class="btn" onclick={() => app.checkForUpdates()}>Check for Updates…</button>
+          </div>
+          <div class="row compact">
+            <label for="auto-upd">Check for updates automatically</label>
+            <input id="auto-upd" type="checkbox" class="switch" checked={c.updates.check_automatically} onchange={(e) => set("updates", "check_automatically", (e.currentTarget as HTMLInputElement).checked)} />
+          </div>
+          <p class="links">
+            <button class="link-btn" onclick={() => api.openUrl("https://github.com/pwittchen/nodio")}>GitHub</button>
+            ·
+            <button class="link-btn" onclick={() => api.openUrl("https://github.com/pwittchen/nodio/releases")}>Release notes</button>
+          </p>
+        </div>
+      {/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  .settings {
+    width: min(560px, 100%);
+    max-height: min(640px, 82vh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* The title is centred: the left padding balances the close button on the right. */
+  .head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 6px 0 34px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .head h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .tabs {
+    flex: none;
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 74px;
+    padding: 6px 8px 5px;
+    font: 500 11px var(--font-ui);
+    color: var(--text-muted);
+    border-radius: var(--radius);
+  }
+
+  .tab:hover {
+    color: var(--text);
+  }
+
+  .tab[aria-selected="true"] {
+    color: var(--text);
+    background: var(--hover);
+  }
+
+  .body {
+    flex: 1;
+    min-height: calc(8 * 38px);
+    overflow-y: auto;
+    padding: 14px 22px 16px;
+  }
+
+  .file {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .file span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .file .link-btn {
+    flex: none;
+    font-weight: 500;
+  }
+
+  .folder {
+    gap: 10px;
+  }
+
+  .workspaces {
+    margin: 0 -8px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .workspaces li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 30px;
+    padding: 0 4px 0 8px;
+    border-radius: var(--radius);
+    transition: background-color var(--fade);
+  }
+
+  .workspaces li:hover {
+    background: var(--hover);
+  }
+
+  .ws-name {
+    flex: none;
+    font-weight: 500;
+  }
+
+  .ws-path {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .ws-tag {
+    padding-right: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Like the sidebar's row actions: shown on hover (and to the keyboard). */
+  .ws-open,
+  .ws-remove {
+    opacity: 0;
+    transition: opacity var(--fade);
+  }
+
+  .workspaces li:hover :is(.ws-open, .ws-remove),
+  .workspaces li:focus-within :is(.ws-open, .ws-remove) {
+    opacity: 1;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 38px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .row:last-child {
+    border-bottom: none;
+  }
+
+  .row.column {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 9px 0;
+  }
+
+  .row.compact {
+    border: none;
+    margin-top: 8px;
+  }
+
+  .value {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .path {
+    min-width: 0;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-muted);
+  }
+
+  .field.num {
+    width: 76px;
+    text-align: right;
+  }
+
+  .field.short {
+    width: 90px;
+  }
+
+  .field.wide {
+    max-width: 280px;
+  }
+
+  .small {
+    font-size: 12px;
+  }
+
+  .note {
+    margin: 4px 0 0;
+    font-size: 12px;
+  }
+
+  .seg {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--pill);
+  }
+
+  .seg button {
+    padding: 2px 10px;
+    font-size: 12px;
+    border-radius: 5px;
+    color: var(--text-muted);
+  }
+
+  .seg button.on {
+    color: var(--text);
+    background: var(--bg-elevated);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+  }
+
+  .seg button:disabled {
+    opacity: 0.45;
+  }
+
+  .widgets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .widgets li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+    border-radius: var(--radius);
+  }
+
+  .widgets li:hover {
+    background: var(--hover);
+  }
+
+  .widgets li.dragging {
+    opacity: 0.5;
+  }
+
+  .widgets label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .grip {
+    color: var(--text-muted);
+    font-size: 10px;
+    letter-spacing: -2px;
+  }
+
+  .status {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--pill-strong);
+  }
+
+  .dot.on {
+    background: var(--positive);
+  }
+
+  .dot.err {
+    background: var(--negative);
+  }
+
+  .token {
+    font: 12px var(--font-mono);
+    color: var(--text-muted);
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  .about {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding-top: 16px;
+  }
+
+  .about .logo {
+    display: block;
+  }
+
+  .about h2 {
+    margin: 8px 0 2px;
+    font-size: 18px;
+  }
+
+  .about p {
+    margin: 2px 0;
+  }
+
+  .tagline {
+    margin-top: 8px !important;
+  }
+
+  .about-actions {
+    margin-top: 16px;
+  }
+
+  .links {
+    margin-top: 12px !important;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+</style>

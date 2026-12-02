@@ -1,0 +1,158 @@
+<script lang="ts">
+  import { app } from "./lib/stores.svelte";
+  import TitleBar from "./components/TitleBar.svelte";
+  import Sidebar from "./components/Sidebar.svelte";
+  import NoteView from "./components/NoteView.svelte";
+  import Home from "./components/home/Home.svelte";
+  import Library from "./components/Library.svelte";
+  import Palette from "./components/Palette.svelte";
+  import Settings from "./components/Settings.svelte";
+  import Dialog from "./components/Dialog.svelte";
+  import Toasts from "./components/Toasts.svelte";
+  import Menu from "./components/Menu.svelte";
+  import Welcome from "./components/Welcome.svelte";
+  import QuickLook from "./components/QuickLook.svelte";
+  import TaskList from "./components/TaskList.svelte";
+  import ImageCleanup from "./components/ImageCleanup.svelte";
+
+  const sidebarShown = $derived(app.hasWorkspace && app.config.ui.sidebar_visible && !app.focusMode);
+  let resizing = $state(false);
+
+  function startResize(e: PointerEvent) {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = app.config.ui.sidebar_width;
+    resizing = true;
+    const move = (ev: PointerEvent) => {
+      app.config.ui.sidebar_width = Math.round(Math.max(200, Math.min(420, startW + ev.clientX - startX)));
+    };
+    const up = () => {
+      resizing = false;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      app.configChanged();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+</script>
+
+<svelte:window onkeydown={(e) => app.handleKey(e)} />
+
+{#if app.ready}
+  <div
+    class="shell"
+    class:focus-mode={app.focusMode}
+    class:with-sidebar={sidebarShown}
+    class:resizing
+    style:--sidebar-width="{sidebarShown ? app.config.ui.sidebar_width : 0}px"
+  >
+    {#if app.hasWorkspace}
+      <TitleBar sidebarShown={sidebarShown} />
+      {#if sidebarShown}
+        <Sidebar />
+        <div class="sidebar-edge" role="separator" aria-orientation="vertical" onpointerdown={startResize}></div>
+      {/if}
+      <main class="main">
+        {#if app.view === "home"}
+          {#if app.homeKind === "library"}
+            <Library />
+          {:else}
+            <Home />
+          {/if}
+        {/if}
+        <NoteView />
+      </main>
+    {:else}
+      <div class="empty-window" data-tauri-drag-region></div>
+      <Welcome />
+    {/if}
+  </div>
+
+  {#if app.palette}
+    {#key app.palette}
+      <Palette source={app.palette} />
+    {/key}
+  {/if}
+  {#if app.settingsOpen}<Settings />{/if}
+  {#if app.taskListOpen}<TaskList />{/if}
+  {#if app.imageCleanupOpen}<ImageCleanup />{/if}
+  {#if app.quickLook}<QuickLook path={app.quickLook} />{/if}
+  {#if app.menu}
+    {#key app.menu}
+      <Menu request={app.menu} />
+    {/key}
+  {/if}
+  {#if app.dialog}
+    {#key app.dialog}
+      <Dialog request={app.dialog} />
+    {/key}
+  {/if}
+  <Toasts />
+{/if}
+
+<style>
+  /* Like zora: the sidebar and the title band share one material; the main area is a pane set
+     into the window below the band, with a rounded corner and hairline edges. */
+  .shell {
+    position: relative;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--sidebar-bg);
+  }
+
+  .shell.focus-mode {
+    background: var(--bg);
+  }
+
+  .shell.resizing,
+  .shell.resizing :global(*) {
+    cursor: col-resize !important;
+  }
+
+  /* No line of its own: the pane's left edge is the divider. Only a grab area for resizing. */
+  .sidebar-edge {
+    position: relative;
+    flex: 0 0 0;
+    z-index: 6;
+  }
+
+  .sidebar-edge::after {
+    content: "";
+    position: absolute;
+    inset: 0 -4px;
+    cursor: col-resize;
+  }
+
+  .main {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--titlebar-height);
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    overflow: hidden;
+    transition: border-radius 200ms var(--ease-out);
+  }
+
+  .shell.with-sidebar .main {
+    border-left: 1px solid var(--border);
+    border-top-left-radius: var(--radius-pane);
+  }
+
+  /* Focus mode: the note fills the window; the bar appears on hover over it. */
+  .shell.focus-mode .main {
+    margin-top: 0;
+    padding-top: var(--titlebar-height);
+    border-top: none;
+  }
+
+  .empty-window {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+  }
+</style>

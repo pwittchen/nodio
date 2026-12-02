@@ -1,0 +1,454 @@
+// Typed wrappers around the Rust side (SPEC §11.3, §11.4).
+//
+// CONTRACT between the UI and the Tauri app (app/src/commands.rs). Field names mirror the Rust
+// structs (snake_case). Paths are always relative to the workspace root, with `/` separators;
+// "" is the root folder itself. Line numbers are 0-based unless stated otherwise.
+
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+// ───────────────────────────── configuration (SPEC §12) ─────────────────────────────
+
+export type HomeScreen = "summary" | "last_note" | "library" | "note";
+export type HomeWidget = "recent" | "pinned" | "tasks" | "stats" | "activity" | "folders" | "git";
+export type Mode = "system" | "light" | "dark";
+
+export interface Config {
+  workspace: { path: string; recent: string[] };
+  home: { screen: HomeScreen; note: string; widgets: HomeWidget[] };
+  ui: {
+    theme: string;
+    mode: Mode;
+    sidebar_visible: boolean;
+    sidebar_width: number;
+    preview_visible: boolean;
+    preview_split: number;
+    library_view: "list" | "grid";
+    strike_done_tasks: boolean;
+    ui_font_size: number;
+    /** The editor's text spans the pane instead of the readable column. */
+    editor_full_width: boolean;
+    /** The preview's text spans the pane instead of the readable column. */
+    preview_full_width: boolean;
+    /** The home summary spans the main area instead of its centered column. */
+    home_full_width: boolean;
+  };
+  sidebar: { sort: "name" | "modified"; show_other_files: boolean };
+  notes: { autosave: boolean; rename_from_title: boolean };
+  editor: {
+    font_family: string; // "mono" | "system" | a font name
+    font_size: number;
+    line_height: number;
+    max_line_width: number;
+    line_numbers: boolean;
+    spell_check: boolean;
+    smart_markdown: boolean;
+    table_autoformat: boolean;
+    vim: boolean;
+  };
+  sheets: {
+    decimal_separator: string;
+    thousands_separator: string;
+    currency: string;
+    date_format: string;
+    inline_formulas: boolean;
+  };
+  mcp: { enabled: boolean; access: "read" | "read_write"; port: number };
+  updates: { check_automatically: boolean };
+}
+
+/** Per-workspace UI state, stored in ~/.nodio/workspaces/<hash>.toml. */
+export interface WorkspaceState {
+  pinned: string[];
+  expanded: string[];
+  last_note: string | null;
+  history: string[];
+  library_sort: "modified" | "created" | "title" | "words";
+  library_desc: boolean;
+  library_folder: string | null;
+  library_tag: string | null;
+  recent_commands: string[];
+  /** Notes the user renamed by hand: never auto-renamed from their title again (SPEC §4.2). */
+  user_named: string[];
+  /** Preview-only table grouping (SPEC §8.6): note path → table id (or tableN) → column header. */
+  table_groups: Record<string, Record<string, string>>;
+}
+
+export interface WorkspaceInfo {
+  path: string; // absolute
+  name: string; // folder name
+}
+
+export interface Startup {
+  config: Config;
+  /** null → show the welcome sheet. */
+  workspace: WorkspaceInfo | null;
+  /** Set when the persisted workspace folder no longer exists (absolute path). */
+  missing_workspace: string | null;
+  state: WorkspaceState;
+  /** Absolute path of ~/.nodio/config.toml (for "Edit as Text File"). */
+  config_path: string;
+  version: string;
+  /** Absolute path of the default workspace, ~/.nodio/workspace (may not exist yet). */
+  default_workspace: string;
+}
+
+// ───────────────────────────── tree & notes ─────────────────────────────
+
+export interface TreeNode {
+  name: string; // file / folder name
+  path: string; // relative
+  kind: "folder" | "note" | "other";
+  /** Note title (SPEC §4.2); folder / file name for others. */
+  title: string;
+  modified: number; // unix ms
+  children: TreeNode[]; // folders only, already sorted per config
+}
+
+export interface NoteMeta {
+  path: string;
+  title: string;
+  folder: string; // relative folder path, "" for root
+  tags: string[];
+  modified: number; // unix ms
+  created: number; // unix ms
+  words: number;
+  excerpt: string; // first ~140 chars of body text
+  first_image: string | null; // nodio-img:// URL usable as <img src>
+  tasks_open: number;
+  tasks_done: number;
+}
+
+// ───────────────────────────── rendering (SPEC §8) ─────────────────────────────
+
+export interface Heading {
+  level: number;
+  text: string;
+  line: number;
+}
+
+export interface TableInfo {
+  index: number; // 0-based order in the note
+  id: string; // resolved id (directive id or tableN)
+  /** First line of the table (header row) and the line after its last row. */
+  start_line: number;
+  end_line: number;
+  /** Line of the `<!-- nodio:table … -->` directive, if present. */
+  directive_line: number | null;
+  headers: string[];
+  /** Per column: "number" when most data cells are numeric, else "text". */
+  kinds: ("number" | "text")[];
+  has_summary: boolean;
+}
+
+export interface Rendered {
+  /** Sanitized HTML. Blocks carry data-line (0-based source line). See "preview DOM" below. */
+  html: string;
+  title: string;
+  headings: Heading[];
+  tables: TableInfo[];
+  words: number;
+  /** True when the note is over ~5MB and was rendered as plain text (SPEC §6). */
+  large: boolean;
+}
+
+/*
+ * Preview DOM produced by render_note (the HTML the preview injects):
+ *  - Every block element (p, h1–h6, li, blockquote, pre, table, hr, .nodio-chart-block,
+ *    .callout) has data-line="<0-based source line>".
+ *  - Task items: <li class="task" data-line="N"><input type="checkbox" class="task-box"
+ *    data-line="N" [checked]> …</li>; checked items also have class "done".
+ *  - Tables: <div class="nodio-table" data-table="<index>" data-line="N"><table>…</table></div>.
+ *    <th data-col="<i>">, <td data-row="<r>" data-col="<c>">; summary rows <tr class="summary">;
+ *    formula cells <td class="formula" title="=SUM([Amount])">value</td>; errors
+ *    <span class="sheet-error" title="explanation">#REF!</span>; checkbox cells
+ *    <input type="checkbox" class="cell-box" data-table data-row data-col [checked]>;
+ *    progress bars <span class="cell-bar" data-value="0.42"><span class="cell-bar-fill"
+ *    style="width:42%"></span></span><span class="cell-bar-label">42%</span>;
+ *    sparklines inline <svg class="nodio-spark">; numeric cells have class "num" (right-aligned).
+ *  - Charts: <div class="nodio-chart-block" data-line="N" data-chart="<k>"><svg class="nodio-chart">…
+ *    with marks carrying data-tip; invalid → <div class="nodio-chart-error" data-line="N">message</div>.
+ *  - Inline formulas: <span class="inline-formula" title="=…">value</span>.
+ *  - Links: <a href="…" data-href="…">; relative .md links have data-note="<relative path>".
+ *  - Images: <img src="nodio-img://localhost/<relative path>">.
+ *  - Callouts: <div class="callout callout-note|tip|important|warning|caution"><p class="callout-title">Note</p>…</div>.
+ */
+
+/**
+ * A text edit for the open buffer: replace lines [from_line, to_line) (0-based, to_line
+ * exclusive) with `lines`. from_line == to_line inserts before line from_line (or appends at
+ * the end of the document when from_line == number of lines). `lines: []` deletes.
+ */
+export interface Patch {
+  from_line: number;
+  to_line: number;
+  lines: string[];
+}
+
+export type CalcFunc = "none" | "sum" | "avg" | "min" | "max" | "count" | "counta" | "median" | "checked" | "progress";
+
+export type TableAction =
+  | { kind: "toggle_summary" }
+  | { kind: "calculate"; column: number; func: CalcFunc }
+  | { kind: "format"; column: number; pattern: string | null }
+  | { kind: "insert_chart" }
+  | { kind: "sort"; column: number; desc: boolean }
+  | { kind: "format_table" }
+  | { kind: "insert_row"; row: number; below: boolean } // row: 0-based data row
+  | { kind: "delete_row"; row: number }
+  | { kind: "insert_column"; column: number; right: boolean }
+  | { kind: "delete_column"; column: number }
+  | { kind: "toggle_cell"; row: number; column: number }; // checkbox cell [ ] ↔ [x]
+
+export interface FormulaResult {
+  display: string;
+  error: string | null; // error explanation when the result is an error
+}
+
+export interface FunctionInfo {
+  name: string;
+  signature: string;
+  help: string;
+}
+
+// ───────────────────────────── search, home, library ─────────────────────────────
+
+export interface SearchHit {
+  line: number;
+  text: string; // the line (trimmed to ~200 chars around the match)
+  ranges: [number, number][]; // UTF-16 offsets into text
+}
+
+export interface SearchResult {
+  path: string;
+  title: string;
+  folder: string;
+  hits: SearchHit[]; // up to 3
+}
+
+export interface TaskItem {
+  path: string;
+  title: string; // note title
+  line: number;
+  text: string; // task text without the "- [ ] " marker
+  checked: boolean;
+  modified: number;
+}
+
+export interface ActivityDay {
+  date: string; // YYYY-MM-DD
+  count: number;
+  notes: string[]; // paths
+}
+
+export interface HomeData {
+  name: string;
+  notes: number;
+  folders: number;
+  words: number;
+  images: number;
+  tables: number;
+  charts: number;
+  reading_minutes: number;
+  recent: NoteMeta[]; // 8
+  pinned: NoteMeta[];
+  tasks_open: number;
+  tasks_done: number;
+  tasks: TaskItem[]; // up to 10 open, newest notes first
+  activity: ActivityDay[]; // 16 weeks = 112 days, oldest first, ending today
+  folders_chart: { name: string; count: number }[];
+  git: GitInfo | null;
+}
+
+/** A file's git status in the tree (as in kayet): added / untracked, modified (staged or not,
+ *  renamed), deleted, conflicted, ignored. */
+export type GitFileStatus = "added" | "modified" | "deleted" | "conflict" | "ignored";
+
+/** Git status by workspace-relative path: changed files and the folders holding them
+ *  (`paths`), and folders whose whole contents share a status — untracked or ignored (`trees`). */
+export interface GitFiles {
+  paths: Record<string, GitFileStatus>;
+  trees: Record<string, GitFileStatus>;
+}
+
+export interface GitInfo {
+  root: string;
+  branch: string | null; // null when detached
+  head_short: string | null;
+  remote_url: string | null;
+  is_github: boolean;
+  github_url: string | null; // https URL of the repo / branch page
+  dirty: number; // changed files count
+  ahead: number;
+  behind: number;
+  last_commit: { subject: string; time: number } | null; // unix ms
+}
+
+export interface UnusedImage {
+  path: string; // relative
+  url: string; // nodio-img:// URL
+  size: number;
+}
+
+export interface Theme {
+  name: string;
+  light: Record<string, string> | null;
+  dark: Record<string, string> | null;
+}
+
+export interface McpStatus {
+  enabled: boolean;
+  running: boolean;
+  url: string | null; // http://127.0.0.1:<port>/mcp
+  port: number | null;
+  clients: number;
+  token: string | null;
+  access: "read" | "read_write";
+  error: string | null;
+}
+
+// ───────────────────────────── commands ─────────────────────────────
+
+export const api = {
+  startup: () => invoke<Startup>("startup"),
+  getConfig: () => invoke<Config>("get_config"),
+  setConfig: (config: Config) => invoke<Config>("set_config", { config }),
+  setState: (state: WorkspaceState) => invoke<void>("set_state", { state }),
+
+  /** Switch workspace (absolute path). Returns the new info + its state. */
+  openWorkspace: (path: string) => invoke<{ info: WorkspaceInfo; state: WorkspaceState }>("open_workspace", { path }),
+  /** Creates ~/.nodio/workspace with Welcome.md and opens it. */
+  /** Forgets a workspace that isn't open (recent list, state, cache); its folder stays on disk. */
+  removeWorkspace: (path: string) => invoke<Config>("remove_workspace", { path }),
+  createDefaultWorkspace: () => invoke<{ info: WorkspaceInfo; state: WorkspaceState }>("create_default_workspace"),
+
+  listTree: () => invoke<TreeNode>("list_tree"),
+  listNotes: () => invoke<NoteMeta[]>("list_notes"),
+  listFolders: () => invoke<string[]>("list_folders"),
+  readNote: (path: string) => invoke<string>("read_note", { path }),
+  writeNote: (path: string, text: string) => invoke<void>("write_note", { path, text }),
+  /** Creates Untitled.md (Untitled 2.md …) in dir; returns its path. Content is "# ". */
+  createNote: (dir: string) => invoke<string>("create_note", { dir }),
+  /** Create a note with a given title (quick open "Create note …"). */
+  createNoteTitled: (dir: string, title: string) => invoke<string>("create_note_titled", { dir, title }),
+  createFolder: (dir: string, name: string) => invoke<string>("create_folder", { dir, name }),
+  /** Rename a note / folder; for notes `name` is without extension. Returns the new path. */
+  rename: (path: string, name: string) => invoke<string>("rename", { path, name }),
+  /** Auto-rename an Untitled note from its first heading (slug rules, SPEC §4.2); returns the new path or null. */
+  renameFromTitle: (path: string, text: string) => invoke<string | null>("rename_from_title", { path, text }),
+  /** Move a note (images follow, paths rewritten) or folder into destDir; returns the new path. */
+  moveEntry: (path: string, destDir: string) => invoke<string>("move_entry", { path, destDir }),
+  duplicate: (path: string) => invoke<string>("duplicate", { path }),
+  /** Number of notes inside a folder (for the delete confirmation). */
+  countNotes: (path: string) => invoke<number>("count_notes", { path }),
+  /** Number of images only this note references (delete dialog). */
+  exclusiveImages: (path: string) => invoke<number>("exclusive_images", { path }),
+  trash: (path: string, withImages: boolean) => invoke<void>("trash", { path, withImages }),
+  /** Restore the last trashed entry ("Moved to Trash — Undo"). */
+  undoTrash: () => invoke<void>("undo_trash"),
+  /** Import an image for a note, from an absolute file path or raw bytes (+ extension, e.g. "png"). Returns the Markdown-relative path, e.g. ".img/lisbon-20261202-101500.png". */
+  importImage: (note: string, source: { path: string } | { bytes: number[]; ext: string }) =>
+    invoke<string>("import_image", { note, source }),
+  /** Copy dropped Finder files into a folder (.md copied, images into .img/). Returns created note paths. */
+  importFiles: (dir: string, paths: string[]) => invoke<string[]>("import_files", { dir, paths }),
+  unusedImages: () => invoke<UnusedImage[]>("unused_images"),
+  trashImages: (paths: string[]) => invoke<void>("trash_images", { paths }),
+  downloadRemoteImages: (path: string, text: string) => invoke<Patch | null>("download_remote_images", { path, text }),
+
+  /** `groups`: preview-only grouping of the note's tables, `[table id, column header]` pairs. */
+  renderNote: (text: string, path: string, groups: [string, string][] = []) => invoke<Rendered>("render_note", { text, path, groups }),
+  toggleTask: (text: string, line: number) => invoke<Patch | null>("toggle_task", { text, line }),
+  toggleTaskOnDisk: (path: string, line: number, expected: string) =>
+    invoke<void>("toggle_task_on_disk", { path, line, expected }),
+  tableAction: (text: string, table: number, action: TableAction) =>
+    invoke<Patch | null>("table_action", { text, table, action }),
+  /** Re-align every table the cursor is not in (on save / leaving a table). Returns patches bottom-up. */
+  formatTables: (text: string, skipLine: number | null) => invoke<Patch[]>("format_tables", { text, skipLine }),
+  /** Evaluate a formula in a table's scope (editor ghost value). table/row null = note scope. */
+  evalFormula: (text: string, table: number | null, row: number | null, formula: string) =>
+    invoke<FormulaResult>("eval_formula", { text, table, row, formula }),
+  functions: () => invoke<FunctionInfo[]>("functions"),
+  /** Computed values of a table as CSV / Markdown (values baked in). */
+  tableCsv: (text: string, table: number) => invoke<string>("table_csv", { text, table }),
+  tableMarkdown: (text: string, table: number) => invoke<string>("table_markdown", { text, table }),
+
+  search: (query: string, openPath: string | null, openText: string | null) =>
+    invoke<SearchResult[]>("search", { query, openPath, openText }),
+  homeData: () => invoke<HomeData>("home_data"),
+  listTasks: (status: "open" | "done" | "all") => invoke<TaskItem[]>("list_tasks", { status }),
+  gitStatus: () => invoke<GitInfo | null>("git_status"),
+  /** Per-file git status for the tree colors (`null`: not in a repository). */
+  gitFiles: () => invoke<GitFiles | null>("git_files"),
+
+  listThemes: () => invoke<string[]>("list_themes"),
+  getTheme: (name: string) => invoke<Theme>("get_theme", { name }),
+
+  /** Export: dest is an absolute path chosen with the save dialog. */
+  exportHtml: (text: string, path: string, dest: string) => invoke<void>("export_html", { text, path, dest }),
+  /** Self-contained export HTML (light theme), used for printing to PDF from the web view. */
+  exportHtmlString: (text: string, path: string) => invoke<string>("export_html_string", { text, path }),
+  /** Print the given HTML through the web view's print operation (PDF). */
+  printHtml: (html: string) => invoke<void>("print_html", { html }),
+  exportCsv: (text: string, table: number, dest: string) => invoke<void>("export_csv", { text, table, dest }),
+
+  revealInFinder: (path: string) => invoke<void>("reveal_in_finder", { path }),
+  /** Open a relative path (e.g. a non-note file) in its default macOS app. */
+  openWithDefaultApp: (path: string) => invoke<void>("open_with_default_app", { path }),
+  openUrl: (url: string) => invoke<void>("open_url", { url }),
+  absolutePath: (path: string) => invoke<string>("absolute_path", { path }),
+  /** Read / write ~/.nodio/config.toml as text (Settings → Edit as Text File). */
+  readConfigText: () => invoke<string>("read_config_text"),
+  writeConfigText: (text: string) => invoke<Config>("write_config_text", { text }),
+
+  mcpSetEnabled: (enabled: boolean) => invoke<McpStatus>("mcp_set_enabled", { enabled }),
+  mcpStatus: () => invoke<McpStatus>("mcp_status"),
+  mcpRegenerateToken: () => invoke<McpStatus>("mcp_regenerate_token"),
+  mcpClientConfig: (kind: "claude_code" | "claude_desktop" | "http") => invoke<string>("mcp_client_config", { kind }),
+
+  checkForUpdates: () => invoke<{ latest: string | null; url: string; newer: boolean }>("check_for_updates"),
+};
+
+// ───────────────────────────── events (Rust → UI) ─────────────────────────────
+
+export interface FsChanged {
+  /** Relative paths that changed (created / modified / removed). */
+  paths: string[];
+  /** True when folders / files were added, removed or renamed (tree must be reloaded). */
+  structure: boolean;
+}
+
+export interface Notice {
+  message: string;
+  kind: "info" | "error";
+  /** Optional action button: the UI runs the palette command with this id (e.g. "undo_trash"). */
+  action: { label: string; command: string } | null;
+}
+
+/** An MCP client changed a note (SPEC §4.6 "Visibility"). */
+export interface McpWrite {
+  client: string;
+  path: string;
+  title: string;
+  /** Text before the write, for Undo. */
+  previous: string | null;
+}
+
+export const events = {
+  fsChanged: (cb: (e: FsChanged) => void): Promise<UnlistenFn> => listen<FsChanged>("fs://changed", (e) => cb(e.payload)),
+  indexUpdated: (cb: () => void): Promise<UnlistenFn> => listen("index://updated", () => cb()),
+  gitChanged: (cb: (g: GitInfo | null) => void): Promise<UnlistenFn> => listen<GitInfo | null>("git://changed", (e) => cb(e.payload)),
+  notice: (cb: (n: Notice) => void): Promise<UnlistenFn> => listen<Notice>("notice", (e) => cb(e.payload)),
+  mcpStatus: (cb: (s: McpStatus) => void): Promise<UnlistenFn> => listen<McpStatus>("mcp://status", (e) => cb(e.payload)),
+  mcpWrite: (cb: (w: McpWrite) => void): Promise<UnlistenFn> => listen<McpWrite>("mcp://write", (e) => cb(e.payload)),
+  /** Native menu bar item chosen: id is a palette command id (see ui/lib/commands.ts). */
+  menu: (cb: (id: string) => void): Promise<UnlistenFn> => listen<string>("menu", (e) => cb(e.payload)),
+  /** Files dropped from Finder onto the window (absolute paths, window position in CSS px). */
+  fileDrop: (cb: (d: { paths: string[]; x: number; y: number }) => void): Promise<UnlistenFn> =>
+    listen<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop", (e) =>
+      cb({ paths: e.payload.paths, x: e.payload.position.x, y: e.payload.position.y }),
+    ),
+};
+
+/** URL for an image inside the workspace (relative path). */
+export const imageUrl = (rel: string): string =>
+  "nodio-img://localhost/" + rel.split("/").map(encodeURIComponent).join("/");

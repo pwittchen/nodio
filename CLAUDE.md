@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+nodio is a minimalistic Markdown note app for macOS (Apple Silicon) built with Rust + Tauri 2,
+a Svelte 5 frontend and a CodeMirror 6 editor. `SPEC.md` is the source of truth for product
+behaviour and design — read it before changing features.
+
+## Layout
+
+- `crates/nodio-sheet` — formula engine (no I/O): `Workbook::new(tables).evaluate()`, formats, criteria.
+- `crates/nodio-chart` — ` ```chart ` spec parser + SVG renderer (classes `c1..c8` + `fill`/`stroke`, no inline colors).
+- `crates/nodio-core` — note model (`notes.rs`), render pipeline (`markdown.rs`: own pulldown-cmark
+  HTML writer with `data-line`, tables/charts substituted, `ammonia` in `sanitize.rs`), tables as
+  text + table actions (`tables.rs`), problems report for agents (`check.rs`), tasks, images, workspace index + search (`index.rs`).
+  Edits from the preview are line-based `Patch`es (`patch.rs`) applied by the UI as undoable
+  CodeMirror transactions.
+- `app/` — Tauri app: `commands.rs` (all commands; contract = `ui/lib/api.ts`), `workspace.rs`
+  (index, watcher, tree), `fs_ops.rs` (path validation, atomic writes, moves with images, trash),
+  `git.rs` (gix, read-only), `git_files.rs` (tree colors via `git status --porcelain`), `config.rs` (`~/.nodio/`, `NODIO_HOME` overrides it), `mcp.rs`
+  (MCP server + `nodio mcp` stdio bridge; agent syntax guide in `mcp/syntax.md`), `export.rs`, `menu.rs`, `themes.rs`, `update.rs`.
+- `ui/` — `lib/api.ts` (typed commands/events — keep in sync with `commands.rs`),
+  `lib/editor/` (CodeMirror: smart Markdown, tables, slash menu, formulas; contract in
+  `lib/editor/types.ts`), `lib/preview.ts` (preview interactions), `lib/commands.ts` (palette
+  command registry; native menu items emit these ids), `lib/mock.ts` (in-memory backend used in
+  a plain browser and by Playwright), `components/` (Svelte), `styles/`.
+
+## Commands
+
+```sh
+npm ci
+npm run build              # svelte-check + vite build into dist/ (needed before cargo build of the app)
+npm test                   # vitest
+npm run test:e2e           # playwright against the mock backend
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+scripts/test.sh            # all of the above except e2e
+npx tauri dev              # run the app
+```
+
+## Conventions
+
+- Keep dependencies minimal; favour instant startup and a small binary.
+- Design language per SPEC §1/§5.1: quiet, native, hairlines, CSS variables only (no hardcoded colors).
+- The `.md` files are the only source of truth; nodio writes nothing into the workspace except
+  notes, folders and `.img/` folders. Preview-originated edits must change only the affected lines.
+- Every path from the UI or MCP goes through `fs_ops::resolve`.

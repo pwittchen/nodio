@@ -1,0 +1,30 @@
+<svg class="nodio-chart" viewBox="0 0 640 240" width="100%" height="240" role="img" aria-label="Amount vs budget" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" font-size="11">
+<text class="title" x="2" y="15" font-size="13" font-weight="600">Amount vs budget</text>
+<g class="legend">
+<rect class="c1 fill" x="2" y="28" width="8" height="8" rx="2"/><text class="label" x="14" y="36">Amount</text>
+<rect class="c2 fill" x="65.2" y="28" width="8" height="8" rx="2"/><text class="label" x="77.2" y="36">Budget</text>
+</g>
+<line class="grid" x1="24" y1="216" x2="632" y2="216" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="18" y="219.5" text-anchor="end">0</text>
+<line class="grid" x1="24" y1="162.67" x2="632" y2="162.67" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="18" y="166.17" text-anchor="end">1k</text>
+<line class="grid" x1="24" y1="109.33" x2="632" y2="109.33" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="18" y="112.83" text-anchor="end">2k</text>
+<line class="grid" x1="24" y1="56" x2="632" y2="56" stroke-width="1" shape-rendering="crispEdges"/>
+<text class="label" x="18" y="59.5" text-anchor="end">3k</text>
+<line class="axis" x1="24" y1="216" x2="632" y2="216" stroke-width="1" shape-rendering="crispEdges"/>
+<path class="c1 stroke" fill="none" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" d="M24 152L226.67 117.31L429.33 163.2L632 88"/>
+<path class="c2 stroke" fill="none" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" d="M24 136L226.67 136L429.33 136L632 109.33"/>
+<circle class="c1 fill" cx="24" cy="152" r="2.5" data-tip="Jan · Amount: 1200"/>
+<circle class="c1 fill" cx="226.67" cy="117.31" r="2.5" data-tip="Feb · Amount: 1850.5"/>
+<circle class="c1 fill" cx="429.33" cy="163.2" r="2.5" data-tip="Mar · Amount: 990"/>
+<circle class="c1 fill" cx="632" cy="88" r="2.5" data-tip="Apr · Amount: 2400"/>
+<circle class="c2 fill" cx="24" cy="136" r="2.5" data-tip="Jan · Budget: 1500"/>
+<circle class="c2 fill" cx="226.67" cy="136" r="2.5" data-tip="Feb · Budget: 1500"/>
+<circle class="c2 fill" cx="429.33" cy="136" r="2.5" data-tip="Mar · Budget: 1500"/>
+<circle class="c2 fill" cx="632" cy="109.33" r="2.5" data-tip="Apr · Budget: 2000"/>
+<text class="label" x="24" y="231" text-anchor="start">Jan</text>
+<text class="label" x="226.67" y="231" text-anchor="middle">Feb</text>
+<text class="label" x="429.33" y="231" text-anchor="middle">Mar</text>
+<text class="label" x="632" y="231" text-anchor="end">Apr</text>
+</svg>

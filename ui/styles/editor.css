@@ -1,0 +1,343 @@
+/* The note editor (CodeMirror 6, SPEC §6): a centered readable column, no chrome. Font family,
+   size, line height and max width come from the editor config (lib/editor/index.ts). Colors only
+   from theme tokens. The editor's parent element carries the class .nodio-editor. */
+
+.nodio-editor {
+  --nodio-editor-pad-x: 48px;
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+
+.nodio-editor .cm-editor {
+  height: 100%;
+  color: var(--text);
+  background: transparent;
+}
+
+.nodio-editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+.nodio-editor .cm-scroller {
+  overflow: auto;
+  font-family: var(--font-ui, -apple-system, sans-serif);
+  /* A classic scrollbar reserves the same space on both sides so the column stays centered. */
+  scrollbar-gutter: stable both-edges;
+}
+
+.nodio-editor .cm-content {
+  flex-grow: 1;
+  margin: 0 auto;
+  padding: 32px var(--nodio-editor-pad-x) 40vh;
+  caret-color: var(--caret);
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
+.nodio-editor .cm-line {
+  padding: 0;
+}
+
+/* Line numbers (optional): a transparent, quiet gutter. */
+.nodio-editor .cm-gutters {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.nodio-editor .cm-lineNumbers .cm-gutterElement {
+  padding: 0 4px 0 16px;
+  min-width: 4ch;
+  font-size: 0.85em;
+}
+
+.nodio-editor .cm-activeLine,
+.nodio-editor .cm-activeLineGutter {
+  background: transparent;
+}
+
+/* Caret and selection. */
+.nodio-editor .cm-cursor,
+.nodio-editor .cm-dropCursor {
+  border-left: 2px solid var(--caret);
+  margin-left: -1px;
+}
+
+.nodio-editor .cm-selectionBackground,
+.nodio-editor .cm-editor.cm-focused .cm-selectionBackground,
+.nodio-editor .cm-content ::selection {
+  background: var(--selection) !important;
+}
+
+.nodio-editor .cm-selectionMatch {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.nodio-editor .cm-searchMatch {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 2px;
+}
+
+.nodio-editor .cm-searchMatch.cm-searchMatch-selected {
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.nodio-editor .cm-specialChar {
+  color: var(--text-muted);
+}
+
+/* Inline and fenced code: muted; monospace when the editor uses the system font. */
+.nodio-editor .nodio-code {
+  color: var(--text-muted);
+}
+
+.nodio-editor.nodio-font-system .nodio-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.92em;
+}
+
+/* Formula ghost value at the end of a table row. */
+.nodio-editor .cm-formula-ghost {
+  margin-left: 1.5ch;
+  font-size: 0.88em;
+  color: var(--text-muted);
+  opacity: 0.85;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  white-space: pre;
+}
+
+.nodio-editor .cm-formula-ghost-error {
+  color: color-mix(in srgb, var(--negative) 75%, var(--text-muted));
+  pointer-events: auto;
+  cursor: help;
+}
+
+/* Vim: the fat cursor and the command line. */
+.nodio-editor .cm-fat-cursor {
+  background: color-mix(in srgb, var(--caret) 55%, transparent) !important;
+  outline: none !important;
+}
+
+.nodio-editor .cm-vim-panel {
+  padding: 4px 12px;
+  font: 12px var(--font-mono, ui-monospace, monospace);
+  color: var(--text);
+  background: var(--bg-sidebar);
+}
+
+.nodio-editor .cm-vim-panel input {
+  color: var(--text);
+  background: transparent;
+  border: none;
+  outline: none;
+  font: inherit;
+}
+
+/* ---- autocomplete tooltip: slash menu + formula assistance (palette look) ---- */
+
+.nodio-editor .cm-tooltip {
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel, 12px);
+  box-shadow: var(--shadow-float, 0 8px 32px rgb(0 0 0 / 14%));
+  font: var(--ui-font-size, 13px) / 1.4 var(--font-ui, -apple-system, sans-serif);
+  overflow: hidden;
+}
+
+.nodio-editor .cm-tooltip.cm-tooltip-autocomplete {
+  padding: 4px;
+  animation: nodio-panel-in var(--fade, 140ms ease-out);
+}
+
+.nodio-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
+  min-width: 220px;
+  max-width: min(420px, 80vw);
+  max-height: 18em;
+  font-family: inherit;
+}
+
+.nodio-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 10px;
+  border-radius: var(--radius, 6px);
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.nodio-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  color: var(--text);
+  background: var(--pill, color-mix(in srgb, var(--text) 8%, transparent));
+}
+
+.nodio-editor .cm-completionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nodio-editor .cm-completionMatchedText {
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.nodio-editor .cm-completionDetail {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 0.88em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Slash menu: the Markdown hint in monospace. */
+.nodio-editor .nodio-complete .cm-completionDetail {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.82em;
+}
+
+/* Function help next to the list. */
+.nodio-editor .cm-tooltip.cm-completionInfo {
+  max-width: 320px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+@keyframes nodio-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ---- find / replace bar (⌘F / ⌘⌥F), docked at the bottom ---- */
+
+.nodio-editor .cm-panels {
+  color: var(--text);
+  background: transparent;
+}
+
+.nodio-editor .cm-panels-bottom {
+  border-top: 1px solid var(--border);
+}
+
+.nodio-editor .find-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 6px 10px 6px 12px;
+  background: var(--bg-sidebar);
+  font: 12px var(--font-ui, -apple-system, sans-serif);
+}
+
+.nodio-editor .find-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.nodio-editor .find-field {
+  width: 220px;
+  height: 26px;
+  margin-right: 4px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 6px);
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+  transition:
+    border-color var(--fade, 140ms ease-out),
+    box-shadow var(--fade, 140ms ease-out);
+}
+
+.nodio-editor .find-field::placeholder {
+  color: var(--text-muted);
+}
+
+.nodio-editor .find-field:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.nodio-editor .find-field.find-failed {
+  background: color-mix(in srgb, var(--negative) 8%, var(--bg));
+  border-color: color-mix(in srgb, var(--negative) 55%, var(--border));
+}
+
+.nodio-editor .find-field.find-failed:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--negative) 18%, transparent);
+}
+
+.nodio-editor .find-button,
+.nodio-editor .find-toggle {
+  height: 26px;
+  min-width: 26px;
+  padding: 0 8px;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius, 6px);
+  font: inherit;
+  cursor: default;
+}
+
+.nodio-editor .find-button:hover,
+.nodio-editor .find-toggle:hover {
+  color: var(--text);
+  background: var(--hover, color-mix(in srgb, var(--text) 5%, transparent));
+}
+
+.nodio-editor .find-icon {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.nodio-editor .find-toggle {
+  padding: 0 6px;
+  font: 500 12px var(--font-mono, ui-monospace, monospace);
+}
+
+.nodio-editor .find-toggle[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.nodio-editor .find-replace {
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+}
+
+.nodio-editor .find-status {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nodio-editor .find-close {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nodio-editor .cm-tooltip.cm-tooltip-autocomplete {
+    animation: none;
+  }
+  .nodio-editor .find-field {
+    transition: none;
+  }
+}

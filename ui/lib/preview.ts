@@ -1,0 +1,861 @@
+// The preview pane (SPEC §8): shows the sanitized HTML rendered by Rust and attaches the app's
+// own behaviour by event delegation on `data-*` attributes — task / cell checkboxes, links,
+// ⌥-click to source, table toolbar and column menu (view-only sort / filter), chart tooltips and
+// chart export, scroll sync. Implements `MountPreview` from ./editor/types.ts.
+
+import type { CalcFunc, Rendered, TableAction } from "./api";
+import { icons } from "./editor/icons";
+import type { MountPreview, PreviewHandle, PreviewHost } from "./editor/types";
+
+// ───────────────────────────── pure helpers ─────────────────────────────
+
+/**
+ * A number from a displayed value: `1,234.5`, `1 234,5`, `$12.00`, `42%`, `−3`; null when the
+ * text is not a number. A lone separator followed by exactly three digits is a thousands
+ * separator (`1,234` → 1234); otherwise the last of `.` / `,` is the decimal point.
+ */
+export function parseLooseNumber(text: string): number | null {
+  let s = text.trim().replace(/[\u2212\u2012\u2013]/g, "-");
+  if (s === "") return null;
+  const negative = /^\(.*\)$/.test(s);
+  // Currency symbols, units, percent and spaces around the digits.
+  s = s.replace(/[\s\u00A0\u2009\u202F'\u2019]/g, "").replace(/^([+-])[^\d.,]+/, "$1").replace(/^[^\d+\-.,]+|[^\d.,]+$/g, "");
+  if (!/^[+-]?[\d.,]*\d[\d.,]*$/.test(s)) return null;
+  const dot = s.lastIndexOf(".");
+  const comma = s.lastIndexOf(",");
+  if (dot !== -1 && comma !== -1) {
+    const dec = dot > comma ? "." : ",";
+    const thou = dec === "." ? "," : ".";
+    s = s.split(thou).join("").replace(dec, ".");
+  } else if (comma !== -1 || dot !== -1) {
+    const sep = comma !== -1 ? "," : ".";
+    const parts = s.split(sep);
+    const grouped = parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && sep === ",");
+    s = grouped && parts.slice(1).every((p) => p.length === 3) ? parts.join("") : parts.length === 2 ? parts.join(".") : s;
+  }
+  const n = Number(s);
+  if (!Number.isFinite(n)) return null;
+  return negative ? -n : n;
+}
+
+/** Sort order of two cell values: numeric when both are numbers, else natural text order; empty last. */
+export function compareCells(a: string, b: string): number {
+  if (a === "" || b === "") return a === b ? 0 : a === "" ? 1 : -1;
+  const x = parseLooseNumber(a);
+  const y = parseLooseNumber(b);
+  if (x !== null && y !== null) return x - y;
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+}
+
+/**
+ * Whether a cell value passes a filter: `>100`, `<= 5`, `= Food`, `!= done` / `<> done`, or a
+ * plain value (case-insensitive "contains"). Numbers compare numerically.
+ */
+export function matchesFilter(value: string, expr: string): boolean {
+  const e = expr.trim();
+  if (e === "") return true;
+  const m = /^(>=|<=|<>|!=|=|>|<)\s*(.*)$/.exec(e);
+  if (!m) return value.toLowerCase().includes(e.toLowerCase());
+  const op = m[1];
+  const rhs = m[2].trim();
+  const x = parseLooseNumber(value);
+  const y = parseLooseNumber(rhs);
+  const cmp = x !== null && y !== null ? x - y : value.localeCompare(rhs, undefined, { sensitivity: "base", numeric: true });
+  switch (op) {
+    case ">":
+      return cmp > 0;
+    case "<":
+      return cmp < 0;
+    case ">=":
+      return cmp >= 0;
+    case "<=":
+      return cmp <= 0;
+    case "=":
+      return cmp === 0;
+    default:
+      return cmp !== 0;
+  }
+}
+
+// ───────────────────────────── view-only table state ─────────────────────────────
+
+interface TableView {
+  /** Header signature the state belongs to. */
+  sig: string;
+  sort: { col: number; desc: boolean } | null;
+  filter: { col: number; expr: string } | null;
+}
+
+/** The value of a cell for sorting / filtering: checkbox → "true"/"false", bars → their value. */
+function cellValue(td: Element | null): string {
+  if (!td) return "";
+  const box = td.querySelector<HTMLInputElement>("input.cell-box");
+  if (box) return box.checked ? "true" : "false";
+  const bar = td.querySelector<HTMLElement>(".cell-bar");
+  if (bar?.dataset.value) return bar.dataset.value;
+  return (td.textContent ?? "").trim();
+}
+
+/** A table's outermost element: a plain table, or the container of a grouped table's groups. */
+const TABLE_UNIT = ".nodio-table-groups[data-table], .nodio-table[data-table]:not(.nodio-group)";
+
+function isGrouped(wrap: Element): boolean {
+  return wrap.classList.contains("nodio-table-groups");
+}
+
+/** Data rows of a table: body rows with cells, not summary rows. */
+function dataRows(table: Element): HTMLTableRowElement[] {
+  return Array.from(table.querySelectorAll<HTMLTableRowElement>("tr")).filter(
+    (tr) => !tr.classList.contains("summary") && tr.querySelector("td") !== null && !tr.closest("thead"),
+  );
+}
+
+const CALCS: [CalcFunc, string][] = [
+  ["none", "None"],
+  ["sum", "Sum"],
+  ["avg", "Average"],
+  ["min", "Min"],
+  ["max", "Max"],
+  ["count", "Count"],
+  ["counta", "Count non-empty"],
+  ["median", "Median"],
+  ["checked", "Checked"],
+  ["progress", "Progress"],
+];
+
+/** Column formats offered in the menu (SPEC §8.5). Currency uses a `$` prefix pattern. */
+const FORMATS: [string | null, string, string][] = [
+  [null, "Automatic", ""],
+  ["0", "Number", "0"],
+  ["0.00", "Number", "0.00"],
+  ["0%", "Percent", "0%"],
+  ["$0.00", "Currency", "$0.00"],
+  ["date:YYYY-MM-DD", "Date", "YYYY-MM-DD"],
+  ["bar", "Progress bar", ""],
+];
+
+interface MenuItem {
+  label: string;
+  detail?: string;
+  submenu?: () => MenuItem[];
+  run?: () => void;
+  separator?: boolean;
+}
+
+const SCROLL_IGNORE_MS = 100;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, attrs: Record<string, string> = {}): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+function toolButton(tool: string, label: string, icon: string): HTMLButtonElement {
+  const b = el("button", "nodio-tool", { type: "button", "data-tool": tool, title: label, "aria-label": label });
+  b.innerHTML = icon;
+  return b;
+}
+
+// ───────────────────────────── chart export ─────────────────────────────
+
+const STYLE_PROPS = [
+  "fill",
+  "fill-opacity",
+  "stroke",
+  "stroke-width",
+  "stroke-opacity",
+  "stroke-dasharray",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "opacity",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "text-anchor",
+  "dominant-baseline",
+  "visibility",
+];
+
+/**
+ * A standalone copy of a chart SVG: computed theme colors (CSS classes c1…c8 and the like map to
+ * CSS variables) are inlined on every element, with explicit size and namespace.
+ */
+export function standaloneSvg(svg: SVGSVGElement): { text: string; width: number; height: number } {
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  const src = [svg, ...Array.from(svg.querySelectorAll("*"))];
+  const dst = [clone, ...Array.from(clone.querySelectorAll("*"))];
+  src.forEach((node, i) => {
+    const target = dst[i] as SVGElement | undefined;
+    if (!target?.style) return;
+    const cs = getComputedStyle(node);
+    for (const p of STYLE_PROPS) {
+      const v = cs.getPropertyValue(p);
+      if (v) target.style.setProperty(p, v);
+    }
+  });
+  const rect = svg.getBoundingClientRect();
+  const vb = svg.viewBox?.baseVal;
+  const width = Math.round(rect.width || vb?.width || Number(svg.getAttribute("width")) || 600);
+  const height = Math.round(rect.height || vb?.height || Number(svg.getAttribute("height")) || 300);
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", String(width));
+  clone.setAttribute("height", String(height));
+  clone.removeAttribute("class");
+  return { text: new XMLSerializer().serializeToString(clone), width, height };
+}
+
+async function svgToPng(svg: { text: string; width: number; height: number }, background: string): Promise<Blob> {
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.text);
+  await img.decode();
+  const scale = 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = svg.width * scale;
+  canvas.height = svg.height * scale;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  ctx.scale(scale, scale);
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, svg.width, svg.height);
+  }
+  ctx.drawImage(img, 0, 0, svg.width, svg.height);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG encoding failed"))), "image/png"));
+}
+
+function chartName(block: Element): string {
+  const title = block.querySelector("svg .title")?.textContent?.trim() ?? "";
+  const slug = title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-|-$/g, "");
+  return slug || "chart";
+}
+
+// ───────────────────────────── the preview ─────────────────────────────
+
+class Preview implements PreviewHandle {
+  private readonly body: HTMLElement;
+  private readonly tip: HTMLElement;
+  private menu: HTMLElement | null = null;
+  private tipTarget: Element | null = null;
+  private readonly views = new Map<number, TableView>();
+  private last: { rendered: Rendered; path: string } | null = null;
+
+  private anchors: { line: number; top: number }[] | null = null;
+  private ignoreScrollUntil = 0;
+  private scrollFrame = 0;
+  private resize: ResizeObserver | null = null;
+
+  private readonly listeners: [EventTarget, string, EventListener, AddEventListenerOptions | boolean | undefined][] = [];
+
+  constructor(
+    private readonly container: HTMLElement,
+    private readonly host: PreviewHost,
+  ) {
+    container.classList.add("nodio-preview");
+    this.body = el("div", "markdown-body");
+    this.tip = el("div", "nodio-chart-tip", { role: "tooltip" });
+    this.tip.hidden = true;
+    container.append(this.body, this.tip);
+
+    this.on(container, "click", (e) => this.click(e as MouseEvent));
+    this.on(container, "mousemove", (e) => this.hover(e as MouseEvent));
+    this.on(container, "mouseleave", () => this.hideTip());
+    this.on(container, "scroll", () => this.scrolled(), { passive: true });
+    // Images change the layout once loaded (load does not bubble: capture).
+    this.on(container, "load", () => (this.anchors = null), true);
+    this.on(container, "keydown", (e) => this.keydown(e as KeyboardEvent));
+    if (typeof ResizeObserver !== "undefined") {
+      this.resize = new ResizeObserver(() => (this.anchors = null));
+      this.resize.observe(container);
+    }
+  }
+
+  private on(target: EventTarget, type: string, fn: EventListener, opts?: AddEventListenerOptions | boolean) {
+    target.addEventListener(type, fn, opts);
+    this.listeners.push([target, type, fn, opts]);
+  }
+
+  // ───────────────────────────── rendering ─────────────────────────────
+
+  update(rendered: Rendered, notePath: string): void {
+    const scrollTop = this.container.scrollTop;
+    this.closeMenu();
+    this.hideTip();
+    this.last = { rendered, path: notePath };
+    this.body.innerHTML = rendered.html;
+    this.decorate(rendered);
+    this.container.scrollTop = scrollTop;
+    this.anchors = null;
+  }
+
+  private headerSig(table: Element, index: number, rendered: Rendered): string {
+    const info = rendered.tables?.find((t) => t.index === index);
+    const headers = info ? info.headers : Array.from(table.querySelectorAll("thead th, tr:first-child th"), (th) => (th.textContent ?? "").trim());
+    return headers.join("\u0001");
+  }
+
+  /** Adds the hover toolbars and reapplies view-only sort / filter state. */
+  private decorate(rendered: Rendered) {
+    const seen = new Set<number>();
+    for (const wrap of this.body.querySelectorAll<HTMLElement>(TABLE_UNIT)) {
+      const index = Number(wrap.dataset.table);
+      seen.add(index);
+      const tools = el("div", "nodio-tools nodio-table-tools", { contenteditable: "false" });
+      tools.append(
+        toolButton("summary", "Summary row", icons.sigma),
+        toolButton("chart", "Insert chart", icons.chart),
+        toolButton("csv", "Copy as CSV", icons.csv),
+        toolButton("markdown", "Copy as Markdown", icons.markdown),
+      );
+      wrap.prepend(tools);
+      for (const th of wrap.querySelectorAll<HTMLElement>("th[data-col]")) {
+        th.tabIndex = 0;
+        th.setAttribute("aria-haspopup", "menu");
+      }
+      let view = this.views.get(index) ?? null;
+      if (view && view.sig !== this.headerSig(wrap, index, rendered)) {
+        this.views.delete(index);
+        view = null;
+      }
+      if (view || isGrouped(wrap)) this.applyView(wrap, view);
+    }
+    for (const index of [...this.views.keys()]) if (!seen.has(index)) this.views.delete(index);
+
+    for (const block of this.body.querySelectorAll<HTMLElement>(".nodio-chart-block")) {
+      if (!block.querySelector("svg")) continue;
+      const tools = el("div", "nodio-tools nodio-chart-tools", { contenteditable: "false" });
+      tools.append(
+        toolButton("copy-png", "Copy as PNG", icons.image),
+        toolButton("save-png", "Save as PNG…", icons.download),
+        toolButton("copy-svg", "Copy SVG", icons.code),
+      );
+      block.prepend(tools);
+    }
+  }
+
+  /** The table's outermost element: the table, or the container of its groups. */
+  private tableWrap(index: number): HTMLElement | null {
+    return Array.from(this.body.querySelectorAll<HTMLElement>(TABLE_UNIT)).find((w) => w.dataset.table === String(index)) ?? null;
+  }
+
+  private columnName(wrap: Element, col: number): string {
+    return (wrap.querySelector(`th[data-col="${col}"]`)?.textContent ?? "").trim() || `Column ${col + 1}`;
+  }
+
+  /** Applies sort / filter to the table's DOM (rows reordered / hidden; summary rows stay last),
+   *  in every group of a grouped table, and shows the chips (grouping, filter, sort). */
+  private applyView(wrap: HTMLElement, view: TableView | null) {
+    const parts = isGrouped(wrap) ? Array.from(wrap.querySelectorAll<HTMLElement>(".nodio-group")) : [wrap];
+    for (const part of parts) {
+      const rows = dataRows(part);
+      for (const th of part.querySelectorAll("th[data-col]")) th.classList.remove("sorted-asc", "sorted-desc");
+      if (view?.sort) {
+        const { col, desc } = view.sort;
+        const keyed = rows.map((tr, i) => ({ tr, i, v: cellValue(tr.querySelector(`td[data-col="${col}"]`)) }));
+        keyed.sort((a, b) => {
+          // Empty values stay last in both directions.
+          if (a.v === "" || b.v === "") return compareCells(a.v, b.v) || a.i - b.i;
+          const c = compareCells(a.v, b.v);
+          return (desc ? -c : c) || a.i - b.i;
+        });
+        for (const { tr } of keyed) {
+          const parent = tr.parentElement;
+          if (!parent) continue;
+          const summary = Array.from(parent.children).find((c) => c.classList.contains("summary")) ?? null;
+          parent.insertBefore(tr, summary);
+        }
+        part.querySelector(`th[data-col="${col}"]`)?.classList.add(desc ? "sorted-desc" : "sorted-asc");
+      }
+      for (const tr of rows) {
+        tr.hidden = view?.filter ? !matchesFilter(cellValue(tr.querySelector(`td[data-col="${view.filter.col}"]`)), view.filter.expr) : false;
+      }
+      // A group with no row left after filtering is hidden as a whole.
+      if (part !== wrap) part.hidden = rows.length > 0 && rows.every((tr) => tr.hidden);
+    }
+    wrap.querySelector(":scope > .nodio-table-chips")?.remove();
+    const groupCol = isGrouped(wrap) ? Number(wrap.dataset.groupCol) : null;
+    if (view?.sort || view?.filter || groupCol !== null) {
+      const chips = el("div", "nodio-table-chips", { contenteditable: "false" });
+      if (groupCol !== null) chips.append(this.chip(`Grouped by ${this.columnName(wrap, groupCol)}`, "ungroup", "Ungroup"));
+      if (view?.filter) {
+        chips.append(this.chip(`${this.columnName(wrap, view.filter.col)}: ${view.filter.expr}`, "clear-filter", "Clear filter"));
+      }
+      if (view?.sort) {
+        chips.append(this.chip(`${this.columnName(wrap, view.sort.col)} ${view.sort.desc ? "↓" : "↑"}`, "clear-sort", "Clear sort"));
+      }
+      const first = wrap.querySelector(":scope > table, :scope > .nodio-group");
+      wrap.insertBefore(chips, first);
+    }
+    this.anchors = null;
+  }
+
+  private chip(text: string, tool: string, label: string): HTMLElement {
+    const chip = el("span", "nodio-chip");
+    const span = el("span", "nodio-chip-label");
+    span.textContent = text;
+    const x = el("button", "nodio-chip-clear", { type: "button", "data-tool": tool, title: label, "aria-label": label });
+    x.innerHTML = icons.close;
+    chip.append(span, x);
+    return chip;
+  }
+
+  private setView(index: number, change: (v: TableView) => void) {
+    const wrap = this.tableWrap(index);
+    if (!wrap || !this.last) return;
+    const sig = this.headerSig(wrap, index, this.last.rendered);
+    const view = this.views.get(index) ?? { sig, sort: null, filter: null };
+    change(view);
+    if (!view.sort && !view.filter) this.views.delete(index);
+    else this.views.set(index, view);
+    // Restore the source order first (clearing a sort), then apply.
+    if (this.last) {
+      const top = this.container.scrollTop;
+      this.body.innerHTML = this.last.rendered.html;
+      this.decorate(this.last.rendered);
+      this.container.scrollTop = top;
+    }
+  }
+
+  // ───────────────────────────── events ─────────────────────────────
+
+  private click(e: MouseEvent) {
+    const target = e.target as Element | null;
+    if (!target || !(target instanceof Element)) return;
+    if (this.menu?.contains(target)) return;
+
+    const tool = target.closest<HTMLElement>("[data-tool]");
+    if (tool && this.body.contains(tool)) {
+      e.preventDefault();
+      this.runTool(tool);
+      return;
+    }
+
+    // ⌥-click: reveal the block's source line in the editor.
+    if (e.altKey) {
+      const block = target.closest<HTMLElement>("[data-line]");
+      if (block && this.body.contains(block)) {
+        e.preventDefault();
+        this.host.onRevealLine(Number(block.dataset.line));
+        return;
+      }
+    }
+
+    if (target instanceof HTMLInputElement && target.classList.contains("task-box")) {
+      // The checkbox's state comes from the next render.
+      e.preventDefault();
+      const line = Number(target.dataset.line ?? target.closest<HTMLElement>("[data-line]")?.dataset.line);
+      if (Number.isFinite(line)) this.host.onToggleTask(line);
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.classList.contains("cell-box")) {
+      e.preventDefault();
+      const td = target.closest<HTMLElement>("td");
+      const table = Number(target.dataset.table ?? target.closest<HTMLElement>(".nodio-table")?.dataset.table);
+      const row = Number(target.dataset.row ?? td?.dataset.row);
+      const column = Number(target.dataset.col ?? td?.dataset.col);
+      if ([table, row, column].every(Number.isFinite)) this.host.onTableAction(table, { kind: "toggle_cell", row, column });
+      return;
+    }
+
+    const link = target.closest<HTMLAnchorElement>("a");
+    if (link && this.body.contains(link)) {
+      e.preventDefault();
+      this.openLink(link);
+      return;
+    }
+
+    const th = target.closest<HTMLElement>("th[data-col]");
+    if (th && this.body.contains(th)) {
+      const wrap = th.closest<HTMLElement>(".nodio-table[data-table]");
+      if (wrap) {
+        e.preventDefault();
+        this.openColumnMenu(th, Number(wrap.dataset.table), Number(th.dataset.col));
+      }
+    }
+  }
+
+  private keydown(e: KeyboardEvent) {
+    const target = e.target as HTMLElement | null;
+    if (!target || this.menu?.contains(target)) return;
+    if ((e.key === "Enter" || e.key === " ") && target.matches?.("th[data-col]")) {
+      const wrap = target.closest<HTMLElement>(".nodio-table[data-table]");
+      if (wrap) {
+        e.preventDefault();
+        this.openColumnMenu(target, Number(wrap.dataset.table), Number(target.dataset.col));
+      }
+    }
+  }
+
+  private openLink(link: HTMLAnchorElement) {
+    const note = link.dataset.note;
+    if (note) {
+      this.host.onOpenNote(note);
+      return;
+    }
+    const href = link.dataset.href ?? link.getAttribute("href") ?? "";
+    if (href.startsWith("#")) {
+      const id = decodeURIComponent(href.slice(1));
+      const dest = Array.from(this.body.querySelectorAll<HTMLElement>("[id]")).find((x) => x.id === id);
+      dest?.scrollIntoView({ block: "start" });
+    } else if (/^(https?:|mailto:)/i.test(href)) {
+      this.host.onOpenUrl(href);
+    }
+  }
+
+  private runTool(tool: HTMLElement) {
+    const name = tool.dataset.tool;
+    const wrap = tool.closest<HTMLElement>(".nodio-table-groups[data-table], .nodio-table[data-table]");
+    const index = wrap ? Number(wrap.dataset.table) : NaN;
+    const action = (a: TableAction) => this.host.onTableAction(index, a);
+    switch (name) {
+      case "summary":
+        action({ kind: "toggle_summary" });
+        break;
+      case "chart":
+        action({ kind: "insert_chart" });
+        break;
+      case "csv":
+        this.host.onCopyTable(index, "csv");
+        break;
+      case "markdown":
+        this.host.onCopyTable(index, "markdown");
+        break;
+      case "clear-filter":
+        this.setView(index, (v) => (v.filter = null));
+        break;
+      case "clear-sort":
+        this.setView(index, (v) => (v.sort = null));
+        break;
+      case "ungroup":
+        this.host.onGroupTable(index, null);
+        break;
+      case "copy-png":
+      case "save-png":
+      case "copy-svg": {
+        const block = tool.closest<HTMLElement>(".nodio-chart-block");
+        if (block) void this.exportChart(block, name);
+        break;
+      }
+    }
+  }
+
+  // ───────────────────────────── charts ─────────────────────────────
+
+  private hover(e: MouseEvent) {
+    const target = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
+    const inChart = target?.closest(".nodio-chart, .nodio-spark");
+    if (!target || !inChart) {
+      this.hideTip();
+      return;
+    }
+    if (target !== this.tipTarget) {
+      this.tipTarget?.classList.remove("is-hover");
+      this.tipTarget = target;
+      target.classList.add("is-hover");
+      this.tip.textContent = target.getAttribute("data-tip") ?? "";
+    }
+    this.tip.hidden = false;
+    const pad = 12;
+    const w = this.tip.offsetWidth;
+    const h = this.tip.offsetHeight;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let x = e.clientX + pad;
+    let y = e.clientY + pad;
+    if (x + w > vw - 4) x = e.clientX - pad - w;
+    if (y + h > vh - 4) y = e.clientY - pad - h;
+    this.tip.style.left = `${Math.max(4, x)}px`;
+    this.tip.style.top = `${Math.max(4, y)}px`;
+  }
+
+  private hideTip() {
+    this.tipTarget?.classList.remove("is-hover");
+    this.tipTarget = null;
+    this.tip.hidden = true;
+  }
+
+  private background(): string {
+    const root = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    return root || getComputedStyle(this.container).backgroundColor || "#ffffff";
+  }
+
+  private async exportChart(block: HTMLElement, how: "copy-png" | "save-png" | "copy-svg") {
+    const svg = block.querySelector<SVGSVGElement>("svg.nodio-chart") ?? block.querySelector<SVGSVGElement>("svg");
+    if (!svg) return;
+    try {
+      const standalone = standaloneSvg(svg);
+      if (how === "copy-svg") {
+        await navigator.clipboard.writeText(standalone.text);
+        this.host.notify("Chart copied as SVG");
+        return;
+      }
+      const png = svgToPng(standalone, this.background());
+      if (how === "copy-png") {
+        // Safari wants the clipboard write started within the click: hand it the promise.
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+        this.host.notify("Chart copied as PNG");
+        return;
+      }
+      const url = URL.createObjectURL(await png);
+      const a = el("a", "", { href: url, download: `${chartName(block)}.png` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) {
+      this.host.notify(`Couldn't export the chart: ${String(e)}`);
+    }
+  }
+
+  // ───────────────────────────── column menu ─────────────────────────────
+
+  private openColumnMenu(th: HTMLElement, index: number, col: number) {
+    this.closeMenu();
+    const view = this.views.get(index);
+    const act = (a: TableAction) => () => this.host.onTableAction(index, a);
+    const unit = this.tableWrap(index);
+    const groupCol = unit && isGrouped(unit) ? Number(unit.dataset.groupCol) : null;
+    const name = (th.textContent ?? "").trim() || `Column ${col + 1}`;
+    // The header as the engine knows it (inline formatting stripped), to match on render.
+    const header = this.last?.rendered.tables?.find((t) => t.index === index)?.headers[col] ?? name;
+    const root = (): MenuItem[] => [
+      {
+        label: "Calculate",
+        submenu: () => CALCS.map(([func, label]) => ({ label, run: act({ kind: "calculate", column: col, func }) })),
+      },
+      {
+        label: "Format",
+        submenu: () => FORMATS.map(([pattern, label, detail]) => ({ label, detail, run: act({ kind: "format", column: col, pattern }) })),
+      },
+      { label: "", separator: true },
+      { label: "Sort ascending", run: () => this.setView(index, (v) => (v.sort = { col, desc: false })) },
+      { label: "Sort descending", run: () => this.setView(index, (v) => (v.sort = { col, desc: true })) },
+      ...(view?.sort ? [{ label: "Clear sort", run: () => this.setView(index, (v) => (v.sort = null)) }] : []),
+      { label: "Filter…", run: () => this.showFilterInput(index, col) },
+      ...(view?.filter ? [{ label: "Clear filter", run: () => this.setView(index, (v) => (v.filter = null)) }] : []),
+      { label: "", separator: true },
+      ...(groupCol === col ? [] : [{ label: `Group by ${name}`, run: () => this.host.onGroupTable(index, header) }]),
+      ...(groupCol !== null ? [{ label: "Ungroup", run: () => this.host.onGroupTable(index, null) }] : []),
+    ];
+    const menu = el("div", "nodio-menu", { role: "menu" });
+    this.menu = menu;
+    this.container.append(menu);
+    const rect = th.getBoundingClientRect();
+    menu.style.left = `${Math.round(rect.left)}px`;
+    menu.style.top = `${Math.round(rect.bottom + 4)}px`;
+    this.renderMenu(root(), null, root);
+    menu.addEventListener("keydown", (e) => this.menuKey(e));
+    // Close on a click elsewhere (registered after this click finished).
+    setTimeout(() => {
+      if (this.menu === menu) document.addEventListener("mousedown", this.outside, true);
+    });
+  }
+
+  private readonly outside = (e: Event) => {
+    if (this.menu && !this.menu.contains(e.target as Node)) this.closeMenu();
+  };
+
+  private renderMenu(items: MenuItem[], title: string | null, back: (() => MenuItem[]) | null) {
+    const menu = this.menu;
+    if (!menu) return;
+    menu.replaceChildren();
+    if (title !== null && back) {
+      const header = el("button", "nodio-menu-item nodio-menu-back", { type: "button", role: "menuitem", "data-back": "" });
+      header.innerHTML = icons.chevronLeft;
+      header.append(document.createTextNode(title));
+      header.addEventListener("click", () => this.renderMenu(back(), null, back));
+      menu.append(header);
+    }
+    for (const item of items) {
+      if (item.separator) {
+        menu.append(el("div", "nodio-menu-separator", { role: "separator" }));
+        continue;
+      }
+      const b = el("button", "nodio-menu-item", { type: "button", role: "menuitem" });
+      const label = el("span", "nodio-menu-label");
+      label.textContent = item.label;
+      b.append(label);
+      if (item.detail) {
+        const d = el("span", "nodio-menu-detail");
+        d.textContent = item.detail;
+        b.append(d);
+      }
+      if (item.submenu) {
+        b.dataset.submenu = "";
+        const chevron = el("span", "nodio-menu-chevron");
+        chevron.innerHTML = icons.chevronRight;
+        b.append(chevron);
+        const sub = item.submenu;
+        b.addEventListener("click", () => this.renderMenu(sub(), item.label, back));
+      } else {
+        b.addEventListener("click", () => {
+          this.closeMenu();
+          item.run?.();
+        });
+      }
+      menu.append(b);
+    }
+    menu.querySelector<HTMLElement>(title !== null ? ".nodio-menu-item:not([data-back])" : ".nodio-menu-item")?.focus();
+  }
+
+  private menuKey(e: KeyboardEvent) {
+    const menu = this.menu;
+    if (!menu) return;
+    const items = Array.from(menu.querySelectorAll<HTMLElement>(".nodio-menu-item"));
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      this.closeMenu();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = items.length;
+      if (n) items[(i + (e.key === "ArrowDown" ? 1 : n - 1) + (i < 0 && e.key === "ArrowUp" ? 1 : 0)) % n].focus();
+    } else if (e.key === "ArrowRight" && i >= 0 && "submenu" in items[i].dataset) {
+      e.preventDefault();
+      items[i].click();
+    } else if (e.key === "ArrowLeft") {
+      const back = menu.querySelector<HTMLElement>("[data-back]");
+      if (back) {
+        e.preventDefault();
+        back.click();
+      }
+    }
+  }
+
+  private showFilterInput(index: number, col: number) {
+    const wrap = this.tableWrap(index);
+    if (!wrap) return;
+    this.closeMenu();
+    const menu = el("div", "nodio-menu nodio-filter", { role: "dialog", "aria-label": "Filter" });
+    const form = el("form", "");
+    const input = el("input", "nodio-filter-input", {
+      type: "text",
+      placeholder: "Value or condition, e.g. >100",
+      "aria-label": `Filter ${this.columnName(wrap, col)}`,
+      autocomplete: "off",
+      autocapitalize: "off",
+      autocorrect: "off",
+      spellcheck: "false",
+    });
+    input.value = this.views.get(index)?.filter?.col === col ? (this.views.get(index)?.filter?.expr ?? "") : "";
+    form.append(input);
+    menu.append(form);
+    this.menu = menu;
+    this.container.append(menu);
+    const th = wrap.querySelector(`th[data-col="${col}"]`);
+    const rect = (th ?? wrap).getBoundingClientRect();
+    menu.style.left = `${Math.round(rect.left)}px`;
+    menu.style.top = `${Math.round(rect.bottom + 4)}px`;
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const expr = input.value.trim();
+      this.closeMenu();
+      this.setView(index, (v) => (v.filter = expr ? { col, expr } : null));
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        this.closeMenu();
+      }
+    });
+    input.focus();
+    setTimeout(() => {
+      if (this.menu === menu) document.addEventListener("mousedown", this.outside, true);
+    });
+  }
+
+  private closeMenu() {
+    document.removeEventListener("mousedown", this.outside, true);
+    this.menu?.remove();
+    this.menu = null;
+  }
+
+  // ───────────────────────────── scroll sync ─────────────────────────────
+
+  /** Source-line anchors: blocks' top offsets in the scroll content, lines and tops increasing. */
+  private measure(): { line: number; top: number }[] {
+    if (this.anchors) return this.anchors;
+    const base = this.container.getBoundingClientRect().top - this.container.scrollTop;
+    const raw = Array.from(this.body.querySelectorAll<HTMLElement>("[data-line]"))
+      .filter((x) => !x.closest("[hidden]"))
+      .map((x) => ({ line: Number(x.dataset.line), top: x.getBoundingClientRect().top - base }))
+      .filter((a) => Number.isFinite(a.line));
+    const out: { line: number; top: number }[] = [];
+    for (const a of raw) {
+      const prev = out[out.length - 1];
+      if (!prev || (a.line > prev.line && a.top >= prev.top)) out.push(a);
+    }
+    this.anchors = out;
+    return out;
+  }
+
+  private scrolled() {
+    if (this.menu) this.closeMenu();
+    this.hideTip();
+    if (performance.now() < this.ignoreScrollUntil) return;
+    if (this.scrollFrame) return;
+    this.scrollFrame = requestAnimationFrame(() => {
+      this.scrollFrame = 0;
+      this.host.onScroll(this.topLine());
+    });
+  }
+
+  /** Source line (fractional) at the top of the viewport. */
+  private topLine(): number {
+    const a = this.measure();
+    if (a.length === 0) return 0;
+    const y = this.container.scrollTop;
+    let i = -1;
+    while (i + 1 < a.length && a[i + 1].top <= y) i++;
+    if (i < 0) return a[0].top > 0 ? (a[0].line * Math.max(0, y)) / a[0].top : a[0].line;
+    const cur = a[i];
+    const next = a[i + 1];
+    if (!next || next.top <= cur.top) return cur.line;
+    return cur.line + ((next.line - cur.line) * (y - cur.top)) / (next.top - cur.top);
+  }
+
+  scrollToLine(line: number): void {
+    const a = this.measure();
+    if (a.length === 0) return;
+    let i = -1;
+    while (i + 1 < a.length && a[i + 1].line <= line) i++;
+    let top: number;
+    if (i < 0) {
+      top = a[0].line > 0 ? (a[0].top * Math.max(0, line)) / a[0].line : 0;
+    } else {
+      const cur = a[i];
+      const next = a[i + 1];
+      top = next && next.line > cur.line ? cur.top + ((next.top - cur.top) * (line - cur.line)) / (next.line - cur.line) : cur.top;
+    }
+    this.ignoreScrollUntil = performance.now() + SCROLL_IGNORE_MS;
+    this.container.scrollTop = Math.max(0, top);
+  }
+
+  // ───────────────────────────── handle ─────────────────────────────
+
+  reset(): void {
+    this.views.clear();
+    if (this.last) this.update(this.last.rendered, this.last.path);
+  }
+
+  setStrikeDone(strike: boolean): void {
+    this.container.classList.toggle("strike-done", strike);
+  }
+
+  destroy(): void {
+    this.closeMenu();
+    cancelAnimationFrame(this.scrollFrame);
+    for (const [t, type, fn, opts] of this.listeners) t.removeEventListener(type, fn, opts);
+    this.listeners.length = 0;
+    this.resize?.disconnect();
+    this.body.remove();
+    this.tip.remove();
+    this.container.classList.remove("nodio-preview", "strike-done");
+  }
+}
+
+export const mountPreview: MountPreview = (container: HTMLElement, host: PreviewHost): PreviewHandle => new Preview(container, host);

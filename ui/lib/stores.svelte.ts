@@ -1,0 +1,1885 @@
+// App-wide state and actions. Components read from `app`; Rust events (wired in init) keep it
+// fresh. Every command of the registry (lib/commands.ts) is a method here.
+
+import { tick } from "svelte";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import {
+  api,
+  events,
+  type Config,
+  type FsChanged,
+  type GitFileStatus,
+  type GitFiles,
+  type GitInfo,
+  type HomeData,
+  type HomeScreen,
+  type McpStatus,
+  type McpWrite,
+  type Mode,
+  type NoteMeta,
+  type Notice,
+  type Patch,
+  type Rendered,
+  type TableAction,
+  type TaskItem,
+  type Theme,
+  type TreeNode,
+  type WorkspaceInfo,
+  type WorkspaceState,
+  type FunctionInfo,
+} from "./api";
+import type { EditorCommand, EditorConfig, EditorHandle, EditorHost, PreviewHandle, PreviewHost } from "./editor/types";
+import { commandForKey, getCommand, isAvailable, pushRecent } from "./commands";
+import {
+  BUILTIN_THEME,
+  applyColors,
+  builtinTheme,
+  onlyVariant,
+  resolveColors,
+  resolveVariant,
+  systemPrefersDark,
+  type Variant,
+} from "./theme";
+import {
+  baseName,
+  debounce,
+  errorMessage,
+  folderOf,
+  gitStatusOf,
+  isImagePath,
+  isInside,
+  isUntitled,
+  naturalCompare,
+  remapPath,
+  samePath,
+  stem,
+  tildePath,
+} from "./util";
+import { buildPalette, type PaletteKind, type PaletteSource } from "./palettes";
+
+/** Pseudo-path of ~/.nodio/config.toml opened in the editor (Settings → Edit as Text File). */
+export const CONFIG_PATH = "::config";
+
+export type HomeKind = "summary" | "library";
+export type SettingsTab = "general" | "appearance" | "editor" | "sheets" | "integrations" | "about";
+
+export interface ToastAction {
+  label: string;
+  command?: string;
+  run?: () => void | Promise<void>;
+}
+export interface ToastItem {
+  id: number;
+  message: string;
+  kind: "info" | "error";
+  action: ToastAction | null;
+}
+
+export interface DialogButton {
+  id: string;
+  label: string;
+  primary?: boolean;
+  destructive?: boolean;
+}
+export interface DialogRequest {
+  title: string;
+  message?: string;
+  buttons: DialogButton[];
+  checkbox?: { label: string; checked: boolean };
+  resolve(result: { button: string | null; checked: boolean }): void;
+}
+
+export interface MenuItem {
+  label?: string;
+  shortcut?: string;
+  run?: () => void;
+  separator?: boolean;
+  destructive?: boolean;
+  disabled?: boolean;
+  checked?: boolean;
+  muted?: boolean;
+}
+export interface MenuRequest {
+  x: number;
+  y: number;
+  items: MenuItem[];
+  /** Align the menu's right edge at x (menus under right-side icons). */
+  alignRight?: boolean;
+  /** Open upwards from y (menus in the sidebar footer). */
+  above?: boolean;
+}
+
+export function defaultConfig(): Config {
+  return {
+    workspace: { path: "", recent: [] },
+    home: { screen: "summary", note: "", widgets: ["recent", "tasks", "stats", "activity"] },
+    ui: {
+      theme: "nodio",
+      mode: "system",
+      sidebar_visible: true,
+      sidebar_width: 248,
+      preview_visible: true,
+      preview_split: 0.5,
+      library_view: "list",
+      strike_done_tasks: true,
+      ui_font_size: 13,
+      editor_full_width: false,
+      preview_full_width: false,
+      home_full_width: false,
+    },
+    sidebar: { sort: "name", show_other_files: false },
+    notes: { autosave: true, rename_from_title: true },
+    editor: {
+      font_family: "mono",
+      font_size: 15,
+      line_height: 1.6,
+      max_line_width: 72,
+      line_numbers: false,
+      spell_check: true,
+      smart_markdown: true,
+      table_autoformat: true,
+      vim: false,
+    },
+    sheets: { decimal_separator: ".", thousands_separator: ",", currency: "", date_format: "YYYY-MM-DD", inline_formulas: true },
+    mcp: { enabled: false, access: "read", port: 7339 },
+    updates: { check_automatically: true },
+  };
+}
+
+export function defaultState(): WorkspaceState {
+  return {
+    pinned: [],
+    expanded: [],
+    last_note: null,
+    history: [],
+    library_sort: "modified",
+    library_desc: true,
+    library_folder: null,
+    library_tag: null,
+    recent_commands: [],
+    user_named: [],
+    table_groups: {},
+  };
+}
+
+const IS_MAC = typeof navigator === "undefined" || /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+export class App {
+  /** Running inside Tauri (native menu present); false in the browser mock. */
+  readonly isTauri: boolean;
+
+  ready = $state(false);
+  version = $state("");
+  defaultWorkspace = $state("");
+  configPath = $state("");
+  config = $state<Config>(defaultConfig());
+  state = $state<WorkspaceState>(defaultState());
+  workspace = $state<WorkspaceInfo | null>(null);
+  missingWorkspace = $state<string | null>(null);
+
+  tree = $state.raw<TreeNode | null>(null);
+  notes = $state.raw<NoteMeta[]>([]);
+  home = $state.raw<HomeData | null>(null);
+  /** The home Tasks widget's note filter (a note path; null: every note). Not persisted. */
+  homeTaskNote = $state<string | null>(null);
+  /** Every task of the workspace, loaded for the note filter (refreshed with the home data). */
+  allTasks = $state.raw<TaskItem[] | null>(null);
+  git = $state.raw<GitInfo | null>(null);
+  /** Per-file git status for the tree colors; loads after the tree, refreshed with `git`. */
+  gitFiles = $state.raw<GitFiles | null>(null);
+  #gitFilesLoading = false;
+  #gitFilesPending = false;
+  mcp = $state.raw<McpStatus | null>(null);
+  themes = $state.raw<string[]>([]);
+
+  view = $state<"home" | "note">("home");
+  homeKind = $state<HomeKind>("summary");
+  currentPath = $state<string | null>(null);
+  dirty = $state(false);
+  changedOnDisk = $state(false);
+  rendered = $state.raw<Rendered | null>(null);
+  cursor = $state<{ line: number; table: number | null }>({ line: 0, table: null });
+  readModes = $state<string[]>([]);
+  focusMode = $state(false);
+  zoomLevel = $state(0);
+  windowWidth = $state(typeof window === "undefined" ? 1200 : window.innerWidth);
+
+  palette = $state.raw<PaletteSource | null>(null);
+  settingsOpen = $state(false);
+  settingsTab = $state<SettingsTab>("general");
+  dialog = $state.raw<DialogRequest | null>(null);
+  toasts = $state<ToastItem[]>([]);
+  menu = $state.raw<MenuRequest | null>(null);
+  quickLook = $state<string | null>(null);
+  taskListOpen = $state(false);
+  imageCleanupOpen = $state(false);
+  gitPopoverOpen = $state(false);
+  renaming = $state<string | null>(null);
+  selected = $state<string | null>(null);
+
+  theme = $state.raw<Theme | null>(null);
+  variant = $state<Variant>("light");
+
+  nav = $state<string[]>([]);
+  navIndex = $state(-1);
+
+  editor: EditorHandle | null = null;
+  preview: PreviewHandle | null = null;
+  private savedText = "";
+  private diskText: string | null = null;
+  private loadedPaths = new Set<string>();
+  private editorReadyResolve!: () => void;
+  private editorReady = new Promise<void>((r) => (this.editorReadyResolve = r));
+  private toastId = 0;
+  private themeCache = new Map<string, Theme>();
+  private functionsCache: Promise<FunctionInfo[]> | null = null;
+  private renderSeq = 0;
+  private largeWarned = new Set<string>();
+
+  constructor(isTauri: boolean) {
+    this.isTauri = isTauri;
+  }
+
+  // ───────────────────────────── derived ─────────────────────────────
+
+  get hasWorkspace(): boolean {
+    return this.workspace !== null;
+  }
+  get hasNote(): boolean {
+    return this.view === "note" && this.currentPath !== null;
+  }
+  get isConfigNote(): boolean {
+    return this.currentPath === CONFIG_PATH;
+  }
+  get inTable(): boolean {
+    return this.cursor.table !== null;
+  }
+  get canGoBack(): boolean {
+    return this.navIndex > 0 || (this.view === "home" && this.navIndex >= 0 && this.nav.length > 0);
+  }
+  get canGoForward(): boolean {
+    return this.navIndex < this.nav.length - 1;
+  }
+  get singleVariant(): boolean {
+    return onlyVariant(this.theme) !== null;
+  }
+  get readMode(): boolean {
+    return !!this.currentPath && !this.isConfigNote && this.readModes.includes(this.currentPath);
+  }
+  get previewShown(): boolean {
+    return !this.isConfigNote && (this.readMode || this.config.ui.preview_visible);
+  }
+  get autosave(): boolean {
+    return this.config.notes.autosave;
+  }
+  get currentTitle(): string {
+    if (!this.currentPath) return "";
+    if (this.isConfigNote) return "config.toml";
+    return this.titleOf(this.currentPath);
+  }
+
+  titleOf(path: string): string {
+    const n = this.notes.find((m) => m.path === path);
+    if (n) return n.title;
+    const node = this.findNode(path);
+    return node ? node.title : stem(path);
+  }
+
+  findNode(path: string, node: TreeNode | null = this.tree): TreeNode | null {
+    if (!node) return null;
+    if (node.path === path) return node;
+    for (const c of node.children) {
+      if (path === c.path || path.startsWith(c.path + "/")) {
+        const f = this.findNode(path, c);
+        if (f) return f;
+      }
+    }
+    return null;
+  }
+
+  // ───────────────────────────── startup ─────────────────────────────
+
+  async init(): Promise<void> {
+    const s = await api.startup();
+    this.config = s.config;
+    this.state = s.state;
+    this.workspace = s.workspace;
+    this.missingWorkspace = s.missing_workspace;
+    this.version = s.version;
+    this.defaultWorkspace = s.default_workspace;
+    this.configPath = s.config_path;
+    await this.applyTheme();
+    this.applyUiFont();
+    this.wireEvents();
+    this.ready = true;
+    if (this.workspace) await this.loadWorkspace(true);
+    if (this.config.mcp.enabled) this.refreshMcp();
+    api.listThemes().then((t) => (this.themes = t)).catch(() => {});
+  }
+
+  private wireEvents(): void {
+    const mq = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+    mq?.addEventListener("change", () => {
+      if (this.config.ui.mode === "system") this.applyTheme();
+    });
+    window.addEventListener("resize", () => (this.windowWidth = window.innerWidth));
+    window.addEventListener("focus", () => {
+      if (this.workspace) this.refreshGit();
+    });
+    window.addEventListener("blur", () => {
+      if (this.dirty && this.autosave) this.save();
+    });
+
+    const refreshStructure = debounce(() => {
+      this.refreshTree();
+      this.refreshNotes();
+    }, 80);
+    const refreshNotes = debounce(() => this.refreshNotes(), 150);
+    events.fsChanged((e: FsChanged) => {
+      if (e.structure) refreshStructure();
+      else refreshNotes();
+      if (this.currentPath && !this.isConfigNote && e.paths.includes(this.currentPath)) this.checkDisk();
+    });
+    const refreshIndex = debounce(() => {
+      this.refreshNotes();
+      if (this.view === "home") this.refreshHome();
+    }, 150);
+    events.indexUpdated(() => refreshIndex());
+    events.gitChanged((g) => {
+      this.git = g;
+      this.refreshGitFiles();
+    });
+    events.notice((n: Notice) => this.toast(n.message, { kind: n.kind, action: n.action ? { label: n.action.label, command: n.action.command } : undefined }));
+    events.mcpStatus((s) => (this.mcp = s));
+    events.mcpWrite((w) => this.onMcpWrite(w));
+    events.menu((id) => this.runCommand(id));
+    events.fileDrop((d) => this.onFileDrop(d.paths, d.x, d.y));
+
+    try {
+      getCurrentWindow().onCloseRequested(async (ev) => {
+        if (!this.dirty) return;
+        if (this.autosave || this.isConfigNote) {
+          await this.save();
+          return;
+        }
+        const ok = await this.confirmUnsaved();
+        if (!ok) ev.preventDefault();
+      });
+    } catch {
+      /* no window (tests) */
+    }
+  }
+
+  // ───────────────────────────── workspace ─────────────────────────────
+
+  async chooseWorkspace(): Promise<void> {
+    let picked: string | string[] | null = null;
+    try {
+      picked = await openDialog({ directory: true, multiple: false, title: "Choose a folder for your notes" });
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+    if (typeof picked === "string") await this.openWorkspace(picked);
+  }
+
+  async openWorkspace(path: string): Promise<void> {
+    if (!(await this.leaveCurrent())) return;
+    try {
+      const r = await api.openWorkspace(path);
+      this.switchedWorkspace(r.info, r.state);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+      return;
+    }
+    await this.afterWorkspaceSwitch();
+  }
+
+  async createDefaultWorkspace(): Promise<void> {
+    if (!(await this.leaveCurrent())) return;
+    try {
+      const r = await api.createDefaultWorkspace();
+      this.switchedWorkspace(r.info, r.state);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+      return;
+    }
+    await this.afterWorkspaceSwitch();
+  }
+
+  private switchedWorkspace(info: WorkspaceInfo, state: WorkspaceState): void {
+    for (const p of this.loadedPaths) this.editor?.forget(p);
+    this.loadedPaths.clear();
+    this.workspace = info;
+    this.state = state;
+    this.missingWorkspace = null;
+    this.currentPath = null;
+    this.dirty = false;
+    this.changedOnDisk = false;
+    this.rendered = null;
+    this.nav = [];
+    this.navIndex = -1;
+    this.readModes = [];
+    this.selected = null;
+    this.homeTaskNote = null;
+    this.allTasks = null;
+    this.view = "home";
+  }
+
+  private async afterWorkspaceSwitch(): Promise<void> {
+    try {
+      this.config = await api.getConfig();
+    } catch {
+      /* keep */
+    }
+    await this.loadWorkspace(true);
+    if (this.config.mcp.enabled) this.refreshMcp();
+  }
+
+  private async loadWorkspace(startup: boolean): Promise<void> {
+    await Promise.all([this.refreshTree(), this.refreshNotes()]);
+    this.refreshGit();
+    if (!startup) return;
+    await tick();
+    const screen: HomeScreen = this.config.home.screen;
+    if (screen === "last_note" && this.state.last_note && this.noteExists(this.state.last_note)) {
+      await this.openNote(this.state.last_note);
+      return;
+    }
+    if (screen === "note" && this.config.home.note && this.noteExists(this.config.home.note)) {
+      await this.openNote(this.config.home.note, { read: true });
+      return;
+    }
+    await this.showHome(screen === "library" ? "library" : "summary");
+  }
+
+  noteExists(path: string): boolean {
+    return this.notes.some((n) => n.path === path) || this.findNode(path)?.kind === "note";
+  }
+
+  async refreshTree(): Promise<void> {
+    if (!this.workspace) return;
+    try {
+      this.tree = await api.listTree();
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async refreshNotes(): Promise<void> {
+    if (!this.workspace) return;
+    try {
+      this.notes = await api.listNotes();
+    } catch {
+      /* index not ready */
+    }
+  }
+
+  async refreshHome(): Promise<void> {
+    if (!this.workspace) return;
+    try {
+      const [home, tasks] = await Promise.all([api.homeData(), this.allTasks ? api.listTasks("all") : null]);
+      this.home = home;
+      if (tasks) this.allTasks = tasks;
+      if (this.home.git !== undefined) this.git = this.home.git;
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async refreshGit(): Promise<void> {
+    this.refreshGitFiles();
+    try {
+      this.git = await api.gitStatus();
+    } catch {
+      this.git = null;
+    }
+  }
+
+  /** Reloads the tree's git colors; a request made while one runs is run after it. */
+  async refreshGitFiles(): Promise<void> {
+    if (this.#gitFilesLoading) {
+      this.#gitFilesPending = true;
+      return;
+    }
+    this.#gitFilesLoading = true;
+    try {
+      const root = this.workspace?.path;
+      const files = await api.gitFiles().catch(() => null);
+      if (root === this.workspace?.path) this.gitFiles = files;
+    } finally {
+      this.#gitFilesLoading = false;
+      if (this.#gitFilesPending) {
+        this.#gitFilesPending = false;
+        this.refreshGitFiles();
+      }
+    }
+  }
+
+  /** A tree entry's git status (tree colors). */
+  gitFileStatus(path: string): GitFileStatus | undefined {
+    return gitStatusOf(this.gitFiles, path);
+  }
+
+  async refreshMcp(): Promise<void> {
+    try {
+      this.mcp = await api.mcpStatus();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // ───────────────────────────── theme & config ─────────────────────────────
+
+  async loadTheme(name: string): Promise<Theme | null> {
+    if (name === BUILTIN_THEME) return builtinTheme();
+    const cached = this.themeCache.get(name);
+    if (cached) return cached;
+    try {
+      const t = await api.getTheme(name);
+      this.themeCache.set(name, t);
+      return t;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Applies a theme / mode (the configured ones by default) without saving. */
+  async applyTheme(name: string = this.config.ui.theme, mode: Mode = this.config.ui.mode): Promise<void> {
+    let theme = await this.loadTheme(name);
+    if (!theme) {
+      if (name !== BUILTIN_THEME && name === this.config.ui.theme) this.toast(`Theme "${name}" not found — using nodio`, { kind: "error" });
+      theme = builtinTheme();
+    }
+    this.theme = theme;
+    const variant = resolveVariant(theme, mode, systemPrefersDark());
+    this.variant = variant;
+    applyColors(resolveColors(theme, variant), variant);
+    const forced: Variant | null = onlyVariant(theme) ?? (mode === "system" ? null : mode);
+    try {
+      await getCurrentWindow().setTheme(forced);
+    } catch {
+      /* not in a window */
+    }
+  }
+
+  applyUiFont(): void {
+    document.documentElement.style.setProperty("--ui-font-size", `${this.config.ui.ui_font_size || 13}px`);
+  }
+
+  private persistConfig = debounce(async () => {
+    try {
+      await api.setConfig($state.snapshot(this.config) as Config);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }, 150);
+
+  /** Persists config changes (Settings, layout) and applies their side effects. */
+  configChanged(opts: { theme?: boolean } = {}): void {
+    this.persistConfig();
+    if (opts.theme) this.applyTheme();
+    this.applyUiFont();
+    this.editor?.setConfig(this.editorConfig());
+    this.preview?.setStrikeDone(this.config.ui.strike_done_tasks);
+  }
+
+  private persistState = debounce(async () => {
+    if (!this.workspace) return;
+    try {
+      await api.setState($state.snapshot(this.state) as WorkspaceState);
+    } catch {
+      /* ignore */
+    }
+  }, 400);
+
+  stateChanged(): void {
+    this.persistState();
+  }
+
+  setMode(mode: Mode): void {
+    this.config.ui.mode = mode;
+    this.configChanged({ theme: true });
+  }
+
+  setThemeName(name: string): void {
+    this.config.ui.theme = name;
+    this.configChanged({ theme: true });
+  }
+
+  editorConfig(): EditorConfig {
+    const e = $state.snapshot(this.config.editor);
+    return { ...e, font_size: Math.round(e.font_size * this.zoomFactor * 10) / 10, autosave: this.config.notes.autosave };
+  }
+
+  get zoomFactor(): number {
+    return 1 + this.zoomLevel * 0.1;
+  }
+
+  zoom(dir: -1 | 0 | 1): void {
+    this.zoomLevel = dir === 0 ? 0 : Math.max(-4, Math.min(8, this.zoomLevel + dir));
+    this.editor?.setConfig(this.editorConfig());
+  }
+
+  // ───────────────────────────── layout ─────────────────────────────
+
+  /** The editor's text spans the pane (wide) or keeps the readable column (narrow). */
+  toggleEditorWidth(): void {
+    this.config.ui.editor_full_width = !this.config.ui.editor_full_width;
+    this.configChanged();
+  }
+
+  /** The preview's text spans the pane (wide) or keeps the readable column (narrow). */
+  togglePreviewWidth(): void {
+    this.config.ui.preview_full_width = !this.config.ui.preview_full_width;
+    this.configChanged();
+  }
+
+  /** Whether the home summary is on screen (the screen the width toggle applies to). */
+  get onHomeSummary(): boolean {
+    return this.view === "home" && this.homeKind === "summary";
+  }
+
+  /** The home summary spans the main area (wide) or keeps its centered column (narrow). */
+  toggleHomeWidth(): void {
+    this.config.ui.home_full_width = !this.config.ui.home_full_width;
+    this.configChanged();
+  }
+
+  toggleSidebar(): void {
+    if (this.focusMode) {
+      this.focusMode = false;
+      this.config.ui.sidebar_visible = true;
+    } else this.config.ui.sidebar_visible = !this.config.ui.sidebar_visible;
+    this.configChanged();
+  }
+
+  /** The editor can be hidden only while the preview shows, so one of the two always does. */
+  get canToggleEditor(): boolean {
+    return this.readMode || this.config.ui.preview_visible;
+  }
+
+  /** The preview can be hidden only while the editor shows (not in read mode). */
+  get canTogglePreview(): boolean {
+    return !this.readMode;
+  }
+
+  togglePreview(): void {
+    if (!this.canTogglePreview) return;
+    this.config.ui.preview_visible = !this.config.ui.preview_visible;
+    this.configChanged();
+    if (this.previewShown) this.renderNow();
+  }
+
+  /** Hides / shows the editor: read mode, the preview at full width (SPEC §5.6). */
+  toggleReadMode(): void {
+    const p = this.currentPath;
+    if (!p || this.isConfigNote || !this.canToggleEditor) return;
+    this.readModes = this.readModes.includes(p) ? this.readModes.filter((x) => x !== p) : [...this.readModes, p];
+    if (this.readMode) this.renderNow();
+    else tick().then(() => this.editor?.focus());
+  }
+
+  toggleFocusMode(): void {
+    this.focusMode = !this.focusMode;
+  }
+
+  async focusSidebar(): Promise<void> {
+    if (this.focusMode) this.focusMode = false;
+    if (!this.config.ui.sidebar_visible) {
+      this.config.ui.sidebar_visible = true;
+      this.configChanged();
+    }
+    await tick();
+    document.querySelector<HTMLElement>(".tree")?.focus();
+  }
+
+  focusEditor(): void {
+    if (this.readMode && this.currentPath) this.readModes = this.readModes.filter((p) => p !== this.currentPath);
+    tick().then(() => this.editor?.focus());
+  }
+
+  // ───────────────────────────── editor wiring ─────────────────────────────
+
+  attachEditor(editor: EditorHandle, preview: PreviewHandle | null): void {
+    this.editor = editor;
+    this.preview = preview;
+    preview?.setStrikeDone(this.config.ui.strike_done_tasks);
+    this.editorReadyResolve();
+  }
+
+  detachEditor(): void {
+    this.editor = null;
+    this.preview = null;
+    this.editorReady = new Promise<void>((r) => (this.editorReadyResolve = r));
+  }
+
+  private scrollLock = 0;
+
+  editorHost(): EditorHost {
+    return {
+      onChange: (text) => this.onEditorChange(text),
+      onCursor: (line, table) => {
+        if (this.cursor.line !== line) this.cursor.line = line;
+        if (this.cursor.table !== table) this.cursor.table = table;
+      },
+      onScroll: (topLine) => {
+        if (!this.previewShown || this.readMode || Date.now() < this.scrollLock) return;
+        this.scrollLock = Date.now() + 120;
+        this.preview?.scrollToLine(topLine);
+      },
+      onBlur: () => {
+        if (this.dirty && this.autosave) this.save();
+      },
+      importImage: (source) => {
+        if (!this.currentPath || this.isConfigNote) return Promise.reject(new Error("No note is open"));
+        return api.importImage(this.currentPath, source);
+      },
+      pickImage: () => this.pickImage(),
+      evalFormula: (text, table, row, formula) => api.evalFormula(text, table, row, formula),
+      formatTables: (text, skipLine) => api.formatTables(text, skipLine),
+      functions: () => (this.functionsCache ??= api.functions().catch(() => [])),
+      tables: () => this.rendered?.tables ?? [],
+      notify: (message) => this.toast(message),
+    };
+  }
+
+  previewHost(): PreviewHost {
+    return {
+      onToggleTask: (line) => this.toggleTaskInBuffer(line),
+      onTableAction: (table, action) => this.tableAction(table, action),
+      onCopyTable: (table, as) => this.copyTable(table, as),
+      onGroupTable: (table, column) => this.setTableGroup(table, column),
+      onOpenNote: (path) => this.openNote(path),
+      onOpenUrl: (url) => api.openUrl(url).catch((e) => this.toast(errorMessage(e), { kind: "error" })),
+      onRevealLine: (line) => {
+        if (this.readMode) this.toggleReadMode();
+        tick().then(() => {
+          this.editor?.revealLine(line);
+          this.editor?.focus();
+        });
+      },
+      onScroll: (topLine) => {
+        if (this.readMode || Date.now() < this.scrollLock) return;
+        this.scrollLock = Date.now() + 120;
+        this.editor?.scrollToLine(topLine);
+      },
+      notify: (message) => this.toast(message),
+    };
+  }
+
+  async pickImage(): Promise<string | null> {
+    try {
+      const p = await openDialog({
+        multiple: false,
+        directory: false,
+        title: "Insert Image",
+        filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg", "heic"] }],
+      });
+      return typeof p === "string" ? p : null;
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+      return null;
+    }
+  }
+
+  private onEditorChange(text: string): void {
+    if (!this.currentPath) return;
+    this.dirty = text !== this.savedText;
+    if (!this.isConfigNote) this.scheduleRender();
+    this.afterPause();
+  }
+
+  /** Typing paused: autosave, then rename an Untitled note from its heading (SPEC §4.2). */
+  private afterPause = debounce(async () => {
+    if (this.autosave && this.dirty) await this.save();
+    await this.maybeRenameFromTitle();
+  }, 600);
+
+  private scheduleRender = debounce(() => this.renderNow(), 120);
+
+  async renderNow(): Promise<void> {
+    const path = this.currentPath;
+    if (!path || this.isConfigNote || !this.editor) return;
+    const seq = ++this.renderSeq;
+    const text = this.editor.getText();
+    try {
+      const r = await api.renderNote(text, path, this.tableGroups(path));
+      if (seq !== this.renderSeq || path !== this.currentPath) return;
+      this.rendered = r;
+      if (r.large && !this.largeWarned.has(path)) {
+        this.largeWarned.add(path);
+        this.toast("Large note — opened without preview features");
+      }
+      if (this.previewShown) this.preview?.update(r, path);
+    } catch (e) {
+      if (seq === this.renderSeq) this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** The open note's table groupings as `[table id, column]` pairs (preview-only, SPEC §8.6). */
+  tableGroups(path: string): [string, string][] {
+    return Object.entries(this.state.table_groups?.[path] ?? {});
+  }
+
+  /** Groups table `index` of the open note by a column header in the preview, or ungroups it
+   *  (null). Remembered per note in the workspace state; the Markdown never changes. */
+  setTableGroup(index: number, column: string | null): void {
+    const path = this.currentPath;
+    const id = this.rendered?.tables.find((t) => t.index === index)?.id;
+    if (!path || !id) return;
+    const groups = { ...(this.state.table_groups?.[path] ?? {}) };
+    if (column) groups[id] = column;
+    else delete groups[id];
+    const all = { ...(this.state.table_groups ?? {}) };
+    if (Object.keys(groups).length) all[path] = groups;
+    else delete all[path];
+    this.state.table_groups = all;
+    this.stateChanged();
+    void this.renderNow();
+  }
+
+  // ───────────────────────────── notes ─────────────────────────────
+
+  async openNote(path: string, opts: { read?: boolean; history?: boolean; line?: number; from?: number; to?: number } = {}): Promise<boolean> {
+    if (path === this.currentPath && this.view === "note") {
+      if (opts.line !== undefined) this.revealLine(opts.line, opts.from, opts.to);
+      return true;
+    }
+    if (!(await this.leaveCurrent())) return false;
+    let text: string;
+    try {
+      text = path === CONFIG_PATH ? await api.readConfigText() : await api.readNote(path);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+      return false;
+    }
+    await this.editorReady;
+    this.afterPause.cancel();
+    this.scheduleRender.cancel();
+    this.currentPath = path;
+    this.savedText = text;
+    this.diskText = null;
+    this.dirty = false;
+    this.changedOnDisk = false;
+    this.cursor = { line: 0, table: null };
+    this.rendered = null;
+    this.view = "note";
+    if (opts.read && !this.readModes.includes(path)) this.readModes = [...this.readModes, path];
+    this.editor!.load(path, text);
+    this.loadedPaths.add(path);
+    this.dirty = this.editor!.getText() !== this.savedText;
+    this.preview?.reset();
+    if (path !== CONFIG_PATH) {
+      this.selected = path;
+      this.expandTo(path);
+      if (opts.history !== false) this.pushNav(path);
+      this.state.last_note = path;
+      this.state.history = [path, ...this.state.history.filter((p) => p !== path)].slice(0, 50);
+      this.stateChanged();
+      await this.renderNow();
+    }
+    if (opts.line !== undefined) this.revealLine(opts.line, opts.from, opts.to);
+    return true;
+  }
+
+  private revealLine(line: number, from?: number, to?: number): void {
+    if (this.readMode && this.currentPath) this.readModes = this.readModes.filter((p) => p !== this.currentPath);
+    tick().then(() => {
+      this.editor?.revealLine(line, from, to);
+      this.editor?.focus();
+    });
+  }
+
+  private pushNav(path: string): void {
+    if (this.nav[this.navIndex] === path) return;
+    const nav = this.nav.slice(0, this.navIndex + 1);
+    nav.push(path);
+    while (nav.length > 50) nav.shift();
+    this.nav = nav;
+    this.navIndex = nav.length - 1;
+  }
+
+  async goBack(): Promise<void> {
+    if (this.view === "home" && this.navIndex >= 0) {
+      await this.openNote(this.nav[this.navIndex], { history: false });
+      return;
+    }
+    if (this.navIndex <= 0) return;
+    const i = this.navIndex - 1;
+    if (await this.openNote(this.nav[i], { history: false })) this.navIndex = i;
+  }
+
+  async goForward(): Promise<void> {
+    if (this.navIndex >= this.nav.length - 1) return;
+    const i = this.navIndex + 1;
+    if (await this.openNote(this.nav[i], { history: false })) this.navIndex = i;
+  }
+
+  /** Saves / asks before leaving the open note. False when the user cancelled. */
+  async leaveCurrent(): Promise<boolean> {
+    if (!this.currentPath) return true;
+    this.afterPause.flush();
+    if (!this.dirty) return true;
+    if (this.autosave && !this.isConfigNote) {
+      await this.save();
+      return true;
+    }
+    return this.confirmUnsaved();
+  }
+
+  private async confirmUnsaved(): Promise<boolean> {
+    const r = await this.ask({
+      title: `Save changes to “${this.currentTitle}”?`,
+      message: "Your changes will be lost if you don't save them.",
+      buttons: [
+        { id: "discard", label: "Don't Save", destructive: true },
+        { id: "cancel", label: "Cancel" },
+        { id: "save", label: "Save", primary: true },
+      ],
+    });
+    if (r.button === "save") return this.save();
+    if (r.button === "discard") {
+      this.dirty = false;
+      return true;
+    }
+    return false;
+  }
+
+  /** Writes the buffer (also with autosave off). False on failure. */
+  async save(): Promise<boolean> {
+    const path = this.currentPath;
+    if (!path || !this.editor) return true;
+    const text = this.editor.getText();
+    if (text === this.savedText) {
+      this.dirty = false;
+      return true;
+    }
+    try {
+      if (path === CONFIG_PATH) {
+        this.config = await api.writeConfigText(text);
+        this.configChanged({ theme: true });
+      } else {
+        await api.writeNote(path, text);
+      }
+      if (path !== this.currentPath) return true;
+      this.savedText = text;
+      this.dirty = this.editor.getText() !== text;
+      return true;
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+      return false;
+    }
+  }
+
+  async saveNow(): Promise<void> {
+    this.afterPause.cancel();
+    await this.save();
+    await this.maybeRenameFromTitle();
+  }
+
+  private async maybeRenameFromTitle(): Promise<void> {
+    const path = this.currentPath;
+    if (!path || path === CONFIG_PATH || !this.editor) return;
+    if (!this.config.notes.rename_from_title || !isUntitled(path) || this.state.user_named.includes(path)) return;
+    const text = this.editor.getText();
+    const heading = /^#\s+(.*\S)/m.exec(text);
+    if (!heading) return;
+    try {
+      const next = await api.renameFromTitle(path, text);
+      if (next && next !== path && this.currentPath === path) {
+        this.applyRename(path, next);
+        await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      }
+    } catch {
+      /* try again on the next pause */
+    }
+  }
+
+  /** Updates every reference after a note / folder moved from `from` to `to`. */
+  applyRename(from: string, to: string): void {
+    const notePaths = new Set<string>([...this.loadedPaths]);
+    for (const p of notePaths) {
+      const n = remapPath(p, from, to);
+      if (n !== p) {
+        this.editor?.rename(p, n);
+        this.loadedPaths.delete(p);
+        this.loadedPaths.add(n);
+      }
+    }
+    const map = (p: string) => remapPath(p, from, to);
+    if (this.currentPath) this.currentPath = map(this.currentPath);
+    if (this.selected) this.selected = map(this.selected);
+    if (this.homeTaskNote) this.homeTaskNote = map(this.homeTaskNote);
+    this.nav = this.nav.map(map);
+    this.readModes = this.readModes.map(map);
+    this.state.pinned = this.state.pinned.map(map);
+    this.state.expanded = this.state.expanded.map(map);
+    this.state.history = this.state.history.map(map);
+    this.state.user_named = this.state.user_named.map(map);
+    this.state.table_groups = Object.fromEntries(Object.entries(this.state.table_groups ?? {}).map(([note, g]) => [map(note), g]));
+    if (this.state.last_note) this.state.last_note = map(this.state.last_note);
+    if (this.config.home.note && remapPath(this.config.home.note, from, to) !== this.config.home.note) {
+      this.config.home.note = map(this.config.home.note);
+      this.configChanged();
+    }
+    this.stateChanged();
+  }
+
+  private forgetPath(path: string): void {
+    for (const p of [...this.loadedPaths]) {
+      if (isInside(p, path)) {
+        this.editor?.forget(p);
+        this.loadedPaths.delete(p);
+      }
+    }
+    const keep = (p: string) => !isInside(p, path);
+    this.nav = this.nav.filter(keep);
+    this.navIndex = Math.min(this.navIndex, this.nav.length - 1);
+    this.state.pinned = this.state.pinned.filter(keep);
+    this.state.expanded = this.state.expanded.filter(keep);
+    this.state.history = this.state.history.filter(keep);
+    if (this.state.last_note && !keep(this.state.last_note)) this.state.last_note = null;
+    this.stateChanged();
+  }
+
+  private async checkDisk(): Promise<void> {
+    const path = this.currentPath;
+    if (!path || !this.editor) return;
+    let disk: string;
+    try {
+      disk = await api.readNote(path);
+    } catch {
+      return;
+    }
+    if (path !== this.currentPath) return;
+    if (disk === this.savedText) return;
+    const buf = this.editor.getText();
+    if (disk === buf) {
+      this.savedText = disk;
+      this.dirty = false;
+      return;
+    }
+    if (!this.dirty) {
+      this.editor.load(path, disk);
+      this.savedText = disk;
+      this.dirty = false;
+      this.renderNow();
+    } else {
+      this.diskText = disk;
+      this.changedOnDisk = true;
+    }
+  }
+
+  reloadFromDisk(): void {
+    if (!this.currentPath || this.diskText === null || !this.editor) return;
+    this.editor.replaceAll(this.diskText);
+    this.savedText = this.diskText;
+    this.dirty = false;
+    this.diskText = null;
+    this.changedOnDisk = false;
+    this.renderNow();
+  }
+
+  keepMine(): void {
+    if (this.diskText !== null) this.savedText = this.diskText;
+    this.diskText = null;
+    this.changedOnDisk = false;
+    this.dirty = true;
+    if (this.autosave) this.save();
+  }
+
+  async closeNote(): Promise<void> {
+    if (!(await this.leaveCurrent())) return;
+    this.currentPath = null;
+    this.rendered = null;
+    this.cursor = { line: 0, table: null };
+    this.view = "home";
+    this.homeKind = this.config.home.screen === "library" ? "library" : "summary";
+    this.refreshHome();
+  }
+
+  async showHome(kind: HomeKind): Promise<void> {
+    if (this.view === "note" && !(await this.leaveCurrent())) return;
+    this.currentPath = null;
+    this.rendered = null;
+    this.cursor = { line: 0, table: null };
+    this.view = "home";
+    this.homeKind = kind;
+    if (kind === "summary") this.refreshHome();
+    else this.refreshNotes();
+  }
+
+  /** Home (⌘⇧H, sidebar): the configured home screen; "last_note" shows the summary. */
+  async goHome(): Promise<void> {
+    const screen = this.config.home.screen;
+    if (screen === "note" && this.config.home.note && this.noteExists(this.config.home.note)) {
+      await this.openNote(this.config.home.note, { read: true });
+      return;
+    }
+    await this.showHome(screen === "library" ? "library" : "summary");
+  }
+
+  openConfigFile(): void {
+    this.settingsOpen = false;
+    this.openNote(CONFIG_PATH);
+  }
+
+  /** Folder a new note goes to: the selected folder, the selected / open note's folder, the root. */
+  /** Where New Note / New Folder create: inside the selected folder, else next to the selected
+   *  note (a top-level note: the top level), else the top level. */
+  targetFolder(): string {
+    if (this.selected) {
+      const node = this.findNode(this.selected);
+      if (node?.kind === "folder") return node.path;
+      if (node) return folderOf(node.path);
+    }
+    // Nothing selected (e.g. after a click on the tree's empty space): the top level.
+    return "";
+  }
+
+  async newNote(dir: string = this.targetFolder()): Promise<void> {
+    if (!this.workspace) return;
+    if (!(await this.leaveCurrent())) return;
+    try {
+      const path = await api.createNote(dir);
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      if (dir) this.expand(dir, true);
+      if (await this.openNote(path)) {
+        await tick();
+        this.editor?.cursorToEndOfFirstLine();
+        this.editor?.focus();
+      }
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async createNoteTitled(title: string, dir = ""): Promise<void> {
+    try {
+      const path = await api.createNoteTitled(dir, title);
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      await this.openNote(path);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async newFolder(dir: string = this.targetFolder()): Promise<void> {
+    if (!this.workspace) return;
+    const parent = dir ? this.findNode(dir) : this.tree;
+    const taken = new Set((parent?.children ?? []).map((c) => c.name.toLowerCase()));
+    let name = "New Folder";
+    for (let i = 2; taken.has(name.toLowerCase()); i++) name = `New Folder ${i}`;
+    try {
+      const path = await api.createFolder(dir, name);
+      if (dir) this.expand(dir, true);
+      await this.refreshTree();
+      if (!this.config.ui.sidebar_visible || this.focusMode) {
+        this.focusMode = false;
+        this.config.ui.sidebar_visible = true;
+        this.configChanged();
+      }
+      this.selected = path;
+      this.renaming = path;
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  startRename(path: string): void {
+    if (!this.config.ui.sidebar_visible || this.focusMode) {
+      this.focusMode = false;
+      this.config.ui.sidebar_visible = true;
+      this.configChanged();
+    }
+    this.expandTo(path);
+    this.selected = path;
+    this.renaming = path;
+  }
+
+  async commitRename(path: string, name: string): Promise<void> {
+    this.renaming = null;
+    const node = this.findNode(path);
+    const trimmed = name.trim();
+    const current = node?.kind === "note" ? stem(path) : baseName(path);
+    if (!trimmed || trimmed === current) {
+      document.querySelector<HTMLElement>(".tree")?.focus();
+      return;
+    }
+    if (path === this.currentPath && this.dirty) await this.save();
+    try {
+      const next = await api.rename(path, trimmed);
+      if (node?.kind === "note" || path.endsWith(".md")) {
+        this.state.user_named = [...this.state.user_named.filter((p) => p !== path), next];
+      }
+      this.applyRename(path, next);
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+    document.querySelector<HTMLElement>(".tree")?.focus();
+  }
+
+  async moveEntry(path: string, destDir: string): Promise<void> {
+    if (folderOf(path) === destDir || isInside(destDir, path)) return;
+    if (this.currentPath && isInside(this.currentPath, path) && this.dirty) await this.save();
+    try {
+      const next = await api.moveEntry(path, destDir);
+      this.applyRename(path, next);
+      if (destDir) this.expand(destDir, true);
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      // The note's image paths were rewritten on disk: reload a clean buffer.
+      if (this.currentPath && isInside(this.currentPath, next) && this.editor) {
+        const disk = await api.readNote(this.currentPath);
+        if (disk !== this.editor.getText()) {
+          this.editor.load(this.currentPath, disk);
+          this.savedText = disk;
+          this.dirty = false;
+          this.renderNow();
+        } else this.savedText = disk;
+      }
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async duplicateEntry(path: string): Promise<void> {
+    try {
+      if (path === this.currentPath && this.dirty) await this.save();
+      const next = await api.duplicate(path);
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      if (next.endsWith(".md") || next.endsWith(".markdown")) await this.openNote(next);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async trashEntry(path: string): Promise<void> {
+    const node = this.findNode(path);
+    const isFolder = node?.kind === "folder";
+    let withImages = false;
+    if (isFolder) {
+      let count = 0;
+      try {
+        count = await api.countNotes(path);
+      } catch {
+        /* unknown */
+      }
+      const r = await this.ask({
+        title: `Move “${baseName(path)}” to Trash?`,
+        message: count > 0 ? `The folder and the ${count === 1 ? "note" : `${count} notes`} inside it will be moved to the Trash.` : "The folder will be moved to the Trash.",
+        buttons: [
+          { id: "cancel", label: "Cancel" },
+          { id: "trash", label: "Move to Trash", primary: true },
+        ],
+      });
+      if (r.button !== "trash") return;
+    } else {
+      let images = 0;
+      try {
+        images = await api.exclusiveImages(path);
+      } catch {
+        /* none */
+      }
+      const r = await this.ask({
+        title: `Move “${this.titleOf(path)}” to Trash?`,
+        message: "You can restore it from the Trash.",
+        checkbox: images > 0 ? { label: `Also move ${images === 1 ? "1 image" : `${images} images`} only this note uses to Trash`, checked: true } : undefined,
+        buttons: [
+          { id: "cancel", label: "Cancel" },
+          { id: "trash", label: "Move to Trash", primary: true },
+        ],
+      });
+      if (r.button !== "trash") return;
+      withImages = images > 0 && r.checked;
+    }
+    const closing = this.currentPath !== null && !this.isConfigNote && isInside(this.currentPath, path);
+    try {
+      await api.trash(path, withImages);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+      return;
+    }
+    if (closing) {
+      this.dirty = false;
+      this.afterPause.cancel();
+      this.currentPath = null;
+      this.rendered = null;
+      this.view = "home";
+      this.homeKind = this.config.home.screen === "library" ? "library" : "summary";
+      this.refreshHome();
+    }
+    this.forgetPath(path);
+    if (this.selected && isInside(this.selected, path)) this.selected = null;
+    await Promise.all([this.refreshTree(), this.refreshNotes()]);
+    if (this.view === "home") this.refreshHome();
+    this.toast("Moved to Trash", { action: { label: "Undo", command: "undo_trash" } });
+  }
+
+  async undoTrash(): Promise<void> {
+    try {
+      await api.undoTrash();
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      if (this.view === "home") this.refreshHome();
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  togglePin(path: string): void {
+    const pinned = this.state.pinned.includes(path);
+    this.state.pinned = pinned ? this.state.pinned.filter((p) => p !== path) : [...this.state.pinned, path];
+    this.stateChanged();
+    if (this.view === "home") this.refreshHome();
+  }
+
+  reorderPinned(from: string, before: string | null): void {
+    const list = this.state.pinned.filter((p) => p !== from);
+    const i = before ? list.indexOf(before) : -1;
+    if (i < 0) list.push(from);
+    else list.splice(i, 0, from);
+    this.state.pinned = list;
+    this.stateChanged();
+  }
+
+  async revealInFinder(path: string): Promise<void> {
+    try {
+      await api.revealInFinder(path);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async copyPath(path: string): Promise<void> {
+    try {
+      const abs = await api.absolutePath(path);
+      await navigator.clipboard.writeText(abs);
+      this.toast("Path copied");
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  isExpanded(path: string): boolean {
+    return this.state.expanded.includes(path);
+  }
+
+  expand(path: string, open: boolean): void {
+    const has = this.state.expanded.includes(path);
+    if (open === has) return;
+    this.state.expanded = open ? [...this.state.expanded, path] : this.state.expanded.filter((p) => p !== path);
+    this.stateChanged();
+  }
+
+  expandTo(path: string): void {
+    const parts = path.split("/");
+    let changed = false;
+    const exp = [...this.state.expanded];
+    for (let i = 1; i < parts.length; i++) {
+      const dir = parts.slice(0, i).join("/");
+      if (!exp.includes(dir)) {
+        exp.push(dir);
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.state.expanded = exp;
+      this.stateChanged();
+    }
+  }
+
+  // ───────────────────────────── preview interactions ─────────────────────────────
+
+  private async applyAndSave(patch: Patch | null, failMessage: string): Promise<void> {
+    if (!patch) {
+      this.toast(failMessage);
+      return;
+    }
+    this.editor?.applyPatch(patch);
+    this.afterPause.cancel();
+    await this.save();
+    this.scheduleRender.cancel();
+    await this.renderNow();
+  }
+
+  /** Checkbox in the preview (SPEC §8.2): one undoable edit, saved immediately. */
+  async toggleTaskInBuffer(line: number): Promise<void> {
+    if (!this.editor || !this.currentPath) return;
+    try {
+      const patch = await api.toggleTask(this.editor.getText(), line);
+      await this.applyAndSave(patch, "That task changed — not toggled");
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** Table edits from the preview / palette (SPEC §8.6). */
+  async tableAction(table: number, action: TableAction): Promise<void> {
+    if (!this.editor || !this.currentPath) return;
+    try {
+      const patch = await api.tableAction(this.editor.getText(), table, action);
+      await this.applyAndSave(patch, "Nothing to change in this table");
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  tableActionAtCursor(action: TableAction): void {
+    if (this.cursor.table !== null) this.tableAction(this.cursor.table, action);
+  }
+
+  async copyTable(table: number, as: "csv" | "markdown"): Promise<void> {
+    if (!this.editor) return;
+    try {
+      const text = this.editor.getText();
+      const out = as === "csv" ? await api.tableCsv(text, table) : await api.tableMarkdown(text, table);
+      await navigator.clipboard.writeText(out);
+      this.toast(as === "csv" ? "Table copied as CSV" : "Table copied as Markdown");
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  copyTableAtCursor(as: "csv" | "markdown"): void {
+    if (this.cursor.table !== null) this.copyTable(this.cursor.table, as);
+  }
+
+  /** Home Tasks widget checkbox: through the buffer when the note is open, else on disk. */
+  async toggleTaskAnywhere(path: string, line: number, text: string): Promise<void> {
+    try {
+      if (path === this.currentPath && this.editor) await this.toggleTaskInBuffer(line);
+      else await api.toggleTaskOnDisk(path, line, text);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+    await this.refreshHome();
+  }
+
+  editorCommand(cmd: EditorCommand): void {
+    if (!this.editor || !this.hasNote) return;
+    if (this.readMode && this.currentPath) this.readModes = this.readModes.filter((p) => p !== this.currentPath);
+    tick().then(() => {
+      this.editor?.run(cmd);
+    });
+  }
+
+  insertImage(): void {
+    this.editorCommand("insert_image");
+  }
+
+  async downloadRemoteImages(): Promise<void> {
+    if (!this.editor || !this.currentPath) return;
+    try {
+      const patch = await api.downloadRemoteImages(this.currentPath, this.editor.getText());
+      if (!patch) {
+        this.toast("No remote images in this note");
+        return;
+      }
+      await this.applyAndSave(patch, "");
+      this.toast("Remote images downloaded");
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  // ───────────────────────────── export ─────────────────────────────
+
+  async exportHtml(): Promise<void> {
+    if (!this.editor || !this.currentPath) return;
+    try {
+      const dest = await saveDialog({ defaultPath: `${this.currentTitle}.html`, filters: [{ name: "HTML", extensions: ["html"] }] });
+      if (!dest) return;
+      await api.exportHtml(this.editor.getText(), this.currentPath, dest);
+      this.toast(`Exported ${baseName(dest)}`);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async exportPdf(): Promise<void> {
+    if (!this.editor || !this.currentPath) return;
+    try {
+      const html = await api.exportHtmlString(this.editor.getText(), this.currentPath);
+      preparePrint(html);
+      await api.printHtml(html);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async exportCsv(): Promise<void> {
+    if (!this.editor || this.cursor.table === null) return;
+    const table = this.cursor.table;
+    const id = this.rendered?.tables[table]?.id ?? `table${table + 1}`;
+    try {
+      const dest = await saveDialog({ defaultPath: `${this.currentTitle} ${id}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }] });
+      if (!dest) return;
+      await api.exportCsv(this.editor.getText(), table, dest);
+      this.toast(`Exported ${baseName(dest)}`);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  // ───────────────────────────── drops ─────────────────────────────
+
+  async onFileDrop(paths: string[], x: number, y: number): Promise<void> {
+    if (!this.workspace || paths.length === 0) return;
+    const el = document.elementFromPoint(x, y);
+    const target = el?.closest<HTMLElement>("[data-drop-dir]");
+    try {
+      if (target) {
+        const dir = target.dataset.dropDir ?? "";
+        const created = await api.importFiles(dir, paths);
+        await Promise.all([this.refreshTree(), this.refreshNotes()]);
+        if (dir) this.expand(dir, true);
+        if (created.length === 1) await this.openNote(created[0]);
+        return;
+      }
+      if (this.hasNote && !this.isConfigNote && el?.closest(".editor-pane") && this.editor && this.currentPath) {
+        const images = paths.filter(isImagePath);
+        if (images.length === 0) {
+          this.toast("Only images can be dropped into a note");
+          return;
+        }
+        const links: string[] = [];
+        for (const p of images) links.push(`![](${await api.importImage(this.currentPath, { path: p })})`);
+        this.editor.insertAtCursor(links.join("\n"));
+        return;
+      }
+      const dir = this.hasNote && !this.isConfigNote && this.currentPath ? folderOf(this.currentPath) : "";
+      const created = await api.importFiles(dir, paths);
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      if (created.length === 1) await this.openNote(created[0]);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  // ───────────────────────────── MCP ─────────────────────────────
+
+  private onMcpWrite(w: McpWrite): void {
+    const open = w.path === this.currentPath;
+    const message = `${w.client || "An agent"} updated ${w.title}`;
+    if (open && w.previous !== null) {
+      const previous = w.previous;
+      this.toast(message, {
+        action: {
+          label: "Undo",
+          run: async () => {
+            try {
+              await api.writeNote(w.path, previous);
+              if (this.currentPath === w.path && this.editor) {
+                this.editor.load(w.path, previous);
+                this.savedText = previous;
+                this.dirty = false;
+                this.changedOnDisk = false;
+                this.renderNow();
+              }
+            } catch (e) {
+              this.toast(errorMessage(e), { kind: "error" });
+            }
+          },
+        },
+      });
+    } else this.toast(message);
+  }
+
+  async setMcpEnabled(enabled: boolean): Promise<void> {
+    this.config.mcp.enabled = enabled;
+    try {
+      this.mcp = await api.mcpSetEnabled(enabled);
+      if (this.mcp.error) this.toast(this.mcp.error, { kind: "error" });
+    } catch (e) {
+      this.config.mcp.enabled = !enabled;
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async toggleMcp(): Promise<void> {
+    const next = !this.config.mcp.enabled;
+    await this.setMcpEnabled(next);
+    if (this.config.mcp.enabled === next) this.toast(next ? "MCP server on" : "MCP server off");
+  }
+
+  // ───────────────────────────── updates ─────────────────────────────
+
+  async checkForUpdates(): Promise<void> {
+    try {
+      const r = await api.checkForUpdates();
+      if (!r.newer) {
+        this.toast(`You're up to date — nodio ${this.version}`);
+        return;
+      }
+      const a = await this.ask({
+        title: `nodio ${r.latest ?? ""} is available`,
+        message: `You have ${this.version}.`,
+        buttons: [
+          { id: "later", label: "Later" },
+          { id: "download", label: "Download", primary: true },
+        ],
+      });
+      if (a.button === "download") await api.openUrl(r.url);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  // ───────────────────────────── panels ─────────────────────────────
+
+  openSettings(tab?: SettingsTab): void {
+    this.palette = null;
+    if (tab) this.settingsTab = tab;
+    this.settingsOpen = true;
+  }
+
+  /** The home Tasks widget filtered to one note: its tasks, open first (null: no filter). */
+  get homeNoteTasks(): TaskItem[] | null {
+    const path = this.homeTaskNote;
+    if (!path || !this.allTasks) return null;
+    const tasks = this.allTasks.filter((t) => t.path === path);
+    return [...tasks.filter((t) => !t.checked), ...tasks.filter((t) => t.checked)];
+  }
+
+  /** Filters the home Tasks widget to one note's tasks; null clears the filter. */
+  async setHomeTaskNote(path: string | null): Promise<void> {
+    if (path && !this.allTasks) await this.loadAllTasks();
+    this.homeTaskNote = path;
+  }
+
+  private async loadAllTasks(): Promise<void> {
+    try {
+      this.allTasks = await api.listTasks("all");
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** The note filter menu: notes with tasks (most open first), "All Notes" to clear it. */
+  async taskFilterMenu(x: number, y: number): Promise<void> {
+    await this.loadAllTasks();
+    const notes = new Map<string, { title: string; open: number; done: number }>();
+    for (const t of this.allTasks ?? []) {
+      const n = notes.get(t.path) ?? { title: t.title, open: 0, done: 0 };
+      if (t.checked) n.done++;
+      else n.open++;
+      notes.set(t.path, n);
+    }
+    const sorted = [...notes].sort(([, a], [, b]) => b.open - a.open || naturalCompare(a.title, b.title));
+    const items: MenuItem[] = [{ label: "All Notes", checked: this.homeTaskNote === null, run: () => this.setHomeTaskNote(null) }];
+    if (sorted.length) items.push({ separator: true });
+    for (const [path, n] of sorted) {
+      items.push({
+        label: n.title,
+        shortcut: n.open ? `${n.open} open` : "all done",
+        checked: this.homeTaskNote === path,
+        run: () => this.setHomeTaskNote(path),
+      });
+    }
+    this.openMenu({ x, y, items });
+  }
+
+  openTaskList(): void {
+    this.palette = null;
+    this.taskListOpen = true;
+  }
+
+  openImageCleanup(): void {
+    this.palette = null;
+    this.imageCleanupOpen = true;
+  }
+
+  togglePalette(kind: PaletteKind): void {
+    if (this.palette?.kind === kind) {
+      this.closePalette(true);
+      return;
+    }
+    if (this.palette) this.closePalette(true);
+    this.menu = null;
+    this.palette = buildPalette(this, kind);
+  }
+
+  closePalette(cancelled: boolean): void {
+    const p = this.palette;
+    this.palette = null;
+    if (cancelled) p?.onCancel?.();
+  }
+
+  openMenu(req: MenuRequest): void {
+    this.menu = req;
+  }
+
+  // ───────────────────────────── commands ─────────────────────────────
+
+  async runCommand(id: string, remember = false): Promise<void> {
+    const cmd = getCommand(id);
+    if (!cmd) {
+      console.warn(`unknown command ${id}`);
+      return;
+    }
+    if (!isAvailable(cmd, this)) return;
+    if (remember) {
+      this.state.recent_commands = pushRecent(this.state.recent_commands, id);
+      this.stateChanged();
+    }
+    try {
+      await cmd.run(this);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** Window keydown: shortcuts of the registry, focus-mode Esc. */
+  handleKey(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.isComposing) return;
+    if (this.dialog) return;
+    if (e.key === "Escape" && this.gitPopoverOpen) {
+      this.gitPopoverOpen = false;
+      e.preventDefault();
+      return;
+    }
+    if (e.key === "Escape" && !this.palette && !this.settingsOpen && !this.menu && this.focusMode) {
+      this.focusMode = false;
+      e.preventDefault();
+      return;
+    }
+    const cmd = commandForKey(e, this, this.isTauri, IS_MAC);
+    if (!cmd) return;
+    e.preventDefault();
+    this.runCommand(cmd.id);
+  }
+
+  // ───────────────────────────── toasts & dialogs ─────────────────────────────
+
+  toast(message: string, opts: { kind?: "info" | "error"; action?: ToastAction; duration?: number } = {}): void {
+    const id = ++this.toastId;
+    this.toasts = [...this.toasts.slice(-3), { id, message, kind: opts.kind ?? "info", action: opts.action ?? null }];
+    setTimeout(() => this.dismissToast(id), opts.duration ?? (opts.action ? 6000 : 4000));
+  }
+
+  dismissToast(id: number): void {
+    this.toasts = this.toasts.filter((t) => t.id !== id);
+  }
+
+  runToastAction(t: ToastItem): void {
+    this.dismissToast(t.id);
+    if (t.action?.run) t.action.run();
+    else if (t.action?.command) this.runCommand(t.action.command);
+  }
+
+  ask(opts: Omit<DialogRequest, "resolve">): Promise<{ button: string | null; checked: boolean }> {
+    return new Promise((resolve) => {
+      this.dialog = {
+        ...opts,
+        resolve: (r) => {
+          this.dialog = null;
+          resolve(r);
+        },
+      };
+    });
+  }
+
+  // ───────────────────────────── sidebar helpers ─────────────────────────────
+
+  /** Sorted children (folders first, natural order) — Rust already sorts; this keeps it stable. */
+  sortedChildren(node: TreeNode): TreeNode[] {
+    const show = this.config.sidebar.show_other_files;
+    const kids = node.children.filter((c) => show || c.kind !== "other");
+    if (this.config.sidebar.sort === "modified") return kids;
+    return [...kids].sort((a, b) => {
+      const fa = a.kind === "folder" ? 0 : 1;
+      const fb = b.kind === "folder" ? 0 : 1;
+      if (fa !== fb) return fa - fb;
+      return naturalCompare(a.kind === "folder" ? a.name : a.title, b.kind === "folder" ? b.name : b.title);
+    });
+  }
+
+  /** Whether `path` is the open workspace (recent entries are stored as `~/…`). */
+  isCurrentWorkspace(path: string): boolean {
+    return !!this.workspace && samePath(path, this.workspace.path);
+  }
+
+  /** A workspace's display name: the folder name, "nodio" for the default one. */
+  workspaceName(path: string): string {
+    if (this.defaultWorkspace && samePath(path, this.defaultWorkspace)) return "nodio";
+    return baseName(path.replace(/\/+$/, "")) || path;
+  }
+
+  /** Removes a workspace from nodio (not the open one); its folder and notes stay on disk. */
+  async removeWorkspace(path: string): Promise<void> {
+    if (this.isCurrentWorkspace(path)) return;
+    try {
+      this.config = await api.removeWorkspace(path);
+      this.toast(`Removed “${this.workspaceName(path)}” — its notes stay in ${tildePath(path)}`);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  workspaceMenu(x: number, y: number): void {
+    const items: MenuItem[] = [];
+    const recent = this.config.workspace.recent.filter((p) => !this.isCurrentWorkspace(p)).slice(0, 5);
+    for (const p of recent) items.push({ label: this.workspaceName(p), shortcut: tildePath(p), run: () => this.openWorkspace(p) });
+    if (recent.length) items.push({ separator: true });
+    items.push({ label: "Open Workspace…", shortcut: "⌘⇧O", run: () => this.chooseWorkspace() });
+    items.push({ label: "Manage Workspaces…", run: () => this.openSettings("general") });
+    items.push({ label: "Reveal in Finder", run: () => this.revealInFinder("") });
+    this.openMenu({ x, y, items, above: true });
+  }
+
+  entryMenu(x: number, y: number, node: TreeNode | null): void {
+    const dir = !node ? "" : node.kind === "folder" ? node.path : folderOf(node.path);
+    const items: MenuItem[] = [
+      { label: "New Note", run: () => this.newNote(dir) },
+      { label: "New Folder", run: () => this.newFolder(dir) },
+    ];
+    if (node && node.path !== "") {
+      items.push({ separator: true });
+      items.push({ label: "Rename", run: () => this.startRename(node.path) });
+      if (node.kind !== "folder") items.push({ label: "Duplicate", run: () => this.duplicateEntry(node.path) });
+      if (node.kind === "note") {
+        const pinned = this.state.pinned.includes(node.path);
+        items.push({ label: pinned ? "Unpin" : "Pin", run: () => this.togglePin(node.path) });
+      }
+      items.push({ separator: true });
+      items.push({ label: "Reveal in Finder", run: () => this.revealInFinder(node.path) });
+      items.push({ label: "Copy Path", run: () => this.copyPath(node.path) });
+      items.push({ separator: true });
+      items.push({ label: "Move to Trash", destructive: true, run: () => this.trashEntry(node.path) });
+    }
+    this.openMenu({ x, y, items });
+  }
+}
+
+export let app: App;
+
+export function createApp(isTauri: boolean): App {
+  app = new App(isTauri);
+  return app;
+}
+
+/**
+ * PDF export prints the web view itself (app/src/export.rs), so the export document is placed
+ * into a print-only container: on screen it is hidden, in print everything else is. It stays
+ * until the next export because WebKit renders pages lazily while the print sheet is open.
+ */
+function preparePrint(html: string): void {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  document.getElementById("print-root")?.remove();
+  const root = document.createElement("div");
+  root.id = "print-root";
+  const css = [...doc.querySelectorAll("style")].map((s) => s.textContent ?? "").join("\n");
+  const style = document.createElement("style");
+  style.textContent =
+    "@media screen { #print-root { display: none !important; } }\n" +
+    "@media print { body > *:not(#print-root) { display: none !important; } html, body { background: #fff !important; }\n" +
+    css.replace(/(^|\})\s*body\s*\{/g, "$1 #print-root {").replace(/:root\s*\{/g, "#print-root {") +
+    "\n}";
+  root.appendChild(style);
+  const main = document.createElement("main");
+  main.className = "markdown-body";
+  main.innerHTML = doc.querySelector("main")?.innerHTML ?? "";
+  root.appendChild(main);
+  document.body.appendChild(root);
+}

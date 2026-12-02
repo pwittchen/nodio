@@ -1,0 +1,153 @@
+// Command registry (SPEC §5.5, §13): every action of the palette, the native menu (events.menu
+// sends these ids), keyboard shortcuts and toast actions.
+
+import type { App } from "./stores.svelte";
+import { matchesShortcut } from "./shortcuts";
+
+export interface Command {
+  id: string;
+  title: string;
+  /** Display form, e.g. "⌘⇧P"; also what the keydown handler matches. */
+  shortcut?: string;
+  /** Context filter: hidden from the palette and inert when false. */
+  when?(ctx: App): boolean;
+  run(ctx: App): void | Promise<void>;
+  /** The native menu bar holds this accelerator (in Tauri the shell must not handle the key). */
+  menu?: boolean;
+  /** The editor handles the key itself; the shortcut is only displayed. */
+  editorKey?: boolean;
+  /** Not listed in the palette (toast actions etc.). */
+  hidden?: boolean;
+}
+
+const note = (c: App) => c.hasNote;
+const textNote = (c: App) => c.hasNote && !c.isConfigNote;
+const table = (c: App) => c.hasNote && !c.isConfigNote && c.inTable;
+const ws = (c: App) => c.hasWorkspace;
+
+export const commands: Command[] = [
+  // ── navigation & panels
+  { id: "command_palette", title: "Command Palette", shortcut: "⌘K", menu: true, run: (c) => c.togglePalette("commands") },
+  { id: "quick_open", title: "Quick Open…", shortcut: "⌘P", menu: true, when: ws, run: (c) => c.togglePalette("quick_open") },
+  { id: "search", title: "Search All Notes…", shortcut: "⌘⇧F", menu: true, when: ws, run: (c) => c.togglePalette("search") },
+  { id: "go_to_heading", title: "Go to Heading…", shortcut: "⌘⇧R", menu: true, when: textNote, run: (c) => c.togglePalette("headings") },
+  { id: "home", title: "Go Home", shortcut: "⌘⇧H", menu: true, when: ws, run: (c) => c.goHome() },
+  { id: "show_summary", title: "Show Summary", when: ws, run: (c) => c.showHome("summary") },
+  { id: "library", title: "Show Library", shortcut: "⌘⇧Y", menu: true, when: ws, run: (c) => c.showHome("library") },
+  { id: "show_all_tasks", title: "Show All Tasks", when: ws, run: (c) => c.openTaskList() },
+  { id: "back", title: "Go Back", shortcut: "⌘[", menu: true, when: (c) => c.canGoBack, run: (c) => c.goBack() },
+  { id: "forward", title: "Go Forward", shortcut: "⌘]", menu: true, when: (c) => c.canGoForward, run: (c) => c.goForward() },
+  { id: "toggle_sidebar", title: "Toggle Sidebar", shortcut: "⌘\\", menu: true, when: ws, run: (c) => c.toggleSidebar() },
+  { id: "toggle_preview", title: "Toggle Preview", shortcut: "⌘⇧P", menu: true, when: (c) => textNote(c) && c.canTogglePreview, run: (c) => c.togglePreview() },
+  { id: "toggle_editor_width", title: "Toggle Editor Full Width", menu: true, when: (c) => textNote(c) && !c.readMode, run: (c) => c.toggleEditorWidth() },
+  { id: "toggle_preview_width", title: "Toggle Preview Full Width", menu: true, when: (c) => textNote(c) && c.previewShown, run: (c) => c.togglePreviewWidth() },
+  { id: "toggle_home_width", title: "Toggle Home Full Width", when: (c) => c.hasWorkspace && c.onHomeSummary, run: (c) => c.toggleHomeWidth() },
+  { id: "read_mode", title: "Toggle Editor (Read Mode)", shortcut: "⌘E", menu: true, when: (c) => textNote(c) && c.canToggleEditor, run: (c) => c.toggleReadMode() },
+  { id: "focus_mode", title: "Toggle Focus Mode", shortcut: "⌘⇧J", menu: true, when: ws, run: (c) => c.toggleFocusMode() },
+  { id: "focus_sidebar", title: "Focus Sidebar", shortcut: "⌘1", when: ws, run: (c) => c.focusSidebar() },
+  { id: "focus_editor", title: "Focus Editor", shortcut: "⌘2", when: note, run: (c) => c.focusEditor() },
+  { id: "zoom_in", title: "Zoom In", shortcut: "⌘+", menu: true, run: (c) => c.zoom(1) },
+  { id: "zoom_out", title: "Zoom Out", shortcut: "⌘-", menu: true, run: (c) => c.zoom(-1) },
+  { id: "zoom_reset", title: "Actual Size", shortcut: "⌘0", menu: true, run: (c) => c.zoom(0) },
+
+  // ── notes & folders
+  { id: "new_note", title: "New Note", shortcut: "⌘N", menu: true, when: ws, run: (c) => c.newNote() },
+  { id: "new_folder", title: "New Folder", shortcut: "⌘⇧N", menu: true, when: ws, run: (c) => c.newFolder() },
+  { id: "close_note", title: "Close Note", shortcut: "⌘W", menu: true, when: note, run: (c) => c.closeNote() },
+  { id: "save", title: "Save", shortcut: "⌘S", menu: true, when: note, run: (c) => c.saveNow() },
+  { id: "pin_note", title: "Pin / Unpin Note", shortcut: "⌘⇧D", when: textNote, run: (c) => c.togglePin(c.currentPath!) },
+  { id: "rename_note", title: "Rename Note…", when: textNote, run: (c) => c.startRename(c.currentPath!) },
+  { id: "move_note", title: "Move Note To…", when: textNote, run: (c) => c.togglePalette("move") },
+  { id: "duplicate_note", title: "Duplicate Note", when: textNote, run: (c) => c.duplicateEntry(c.currentPath!) },
+  { id: "trash_note", title: "Move Note to Trash", when: textNote, run: (c) => c.trashEntry(c.currentPath!) },
+  { id: "reveal_in_finder", title: "Reveal in Finder", when: textNote, run: (c) => c.revealInFinder(c.currentPath!) },
+  { id: "copy_path", title: "Copy Path", when: textNote, run: (c) => c.copyPath(c.currentPath!) },
+  { id: "undo_trash", title: "Undo Move to Trash", hidden: true, run: (c) => c.undoTrash() },
+
+  // ── workspace, appearance, settings
+  { id: "open_workspace", title: "Open Workspace…", shortcut: "⌘⇧O", menu: true, run: (c) => c.chooseWorkspace() },
+  { id: "switch_theme", title: "Switch Theme…", run: (c) => c.togglePalette("theme") },
+  { id: "switch_appearance", title: "Switch Appearance…", shortcut: "⌘⇧L", menu: true, when: (c) => !c.singleVariant, run: (c) => c.togglePalette("appearance") },
+  { id: "settings", title: "Settings…", shortcut: "⌘,", menu: true, run: (c) => c.openSettings() },
+  { id: "edit_config", title: "Edit Config as Text File", run: (c) => c.openConfigFile() },
+  { id: "check_for_updates", title: "Check for Updates…", menu: true, run: (c) => c.checkForUpdates() },
+  { id: "toggle_mcp", title: "Toggle MCP Server", run: (c) => c.toggleMcp() },
+
+  // ── images & export
+  { id: "clean_up_images", title: "Clean Up Unused Images…", when: ws, run: (c) => c.openImageCleanup() },
+  { id: "download_remote_images", title: "Download Remote Images", when: textNote, run: (c) => c.downloadRemoteImages() },
+  { id: "export", title: "Export…", when: textNote, run: (c) => c.togglePalette("export") },
+  { id: "export_html", title: "Export as HTML…", menu: true, when: textNote, run: (c) => c.exportHtml() },
+  { id: "export_pdf", title: "Export as PDF…", menu: true, when: textNote, run: (c) => c.exportPdf() },
+  { id: "export_csv", title: "Export Table as CSV…", menu: true, when: table, run: (c) => c.exportCsv() },
+
+  // ── editing (the editor owns these keys)
+  { id: "find", title: "Find", shortcut: "⌘F", menu: true, when: note, run: (c) => c.editorCommand("find") },
+  { id: "replace", title: "Replace", shortcut: "⌘⌥F", menu: true, when: note, run: (c) => c.editorCommand("replace") },
+  { id: "bold", title: "Bold", shortcut: "⌘B", editorKey: true, when: textNote, run: (c) => c.editorCommand("bold") },
+  { id: "italic", title: "Italic", shortcut: "⌘I", editorKey: true, when: textNote, run: (c) => c.editorCommand("italic") },
+  { id: "strike", title: "Strikethrough", shortcut: "⌘⇧X", editorKey: true, when: textNote, run: (c) => c.editorCommand("strike") },
+  { id: "inline_code", title: "Inline Code", shortcut: "⌘⇧C", editorKey: true, when: textNote, run: (c) => c.editorCommand("code") },
+  { id: "toggle_task", title: "Toggle Task Checkbox", shortcut: "⌘L", editorKey: true, when: textNote, run: (c) => c.editorCommand("toggle_task") },
+  { id: "insert_image", title: "Insert Image…", menu: true, when: textNote, run: (c) => c.insertImage() },
+  { id: "insert_table", title: "Insert Table", shortcut: "⌘⌥T", menu: true, when: textNote, run: (c) => c.editorCommand("insert_table") },
+  { id: "insert_chart", title: "Insert Chart", menu: true, when: textNote, run: (c) => c.editorCommand("insert_chart") },
+
+  // ── tables (cursor in a table)
+  { id: "insert_row_above", title: "Insert Row Above", when: table, run: (c) => c.editorCommand("insert_row_above") },
+  { id: "insert_row_below", title: "Insert Row Below", when: table, run: (c) => c.editorCommand("insert_row_below") },
+  { id: "insert_column_left", title: "Insert Column Left", when: table, run: (c) => c.editorCommand("insert_column_left") },
+  { id: "insert_column_right", title: "Insert Column Right", when: table, run: (c) => c.editorCommand("insert_column_right") },
+  { id: "delete_row", title: "Delete Row", when: table, run: (c) => c.editorCommand("delete_row") },
+  { id: "delete_column", title: "Delete Column", when: table, run: (c) => c.editorCommand("delete_column") },
+  { id: "format_table", title: "Format Table", when: table, run: (c) => c.editorCommand("format_table") },
+  { id: "sort_table", title: "Sort Table by Column…", when: table, run: (c) => c.togglePalette("sort_column") },
+  { id: "toggle_summary_row", title: "Toggle Summary Row", when: table, run: (c) => c.tableActionAtCursor({ kind: "toggle_summary" }) },
+  { id: "insert_table_chart", title: "Insert Chart for Table", when: table, run: (c) => c.tableActionAtCursor({ kind: "insert_chart" }) },
+  { id: "copy_table_csv", title: "Copy Table as CSV", when: table, run: (c) => c.copyTableAtCursor("csv") },
+  { id: "copy_table_markdown", title: "Copy Table as Markdown", when: table, run: (c) => c.copyTableAtCursor("markdown") },
+];
+
+const byId = new Map(commands.map((c) => [c.id, c]));
+
+export function getCommand(id: string): Command | undefined {
+  return byId.get(id);
+}
+
+export function isAvailable(cmd: Command, ctx: App): boolean {
+  return cmd.when ? cmd.when(ctx) : true;
+}
+
+/** Commands for the palette: available ones, recently used first when there's no query. */
+export function paletteCommands(ctx: App, recent: string[] = []): Command[] {
+  const list = commands.filter((c) => !c.hidden && isAvailable(c, ctx));
+  if (recent.length === 0) return list;
+  const rank = new Map(recent.map((id, i) => [id, i]));
+  return [...list].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9));
+}
+
+/**
+ * The command a keydown triggers, if any. With the native menu present (`nativeMenu`), keys of
+ * menu commands are left to the menu so they don't fire twice; editor keys are never handled.
+ */
+export function commandForKey(e: KeyboardEvent, ctx: App, nativeMenu: boolean, isMac = true): Command | null {
+  for (const c of commands) {
+    if (!c.shortcut || c.editorKey) continue;
+    if (nativeMenu && c.menu) continue;
+    if (matchesShortcut(e, c.shortcut, isMac) && isAvailable(c, ctx)) return c;
+  }
+  return null;
+}
+
+/** Remembers a used command id, most recent first, at most 8. */
+export function pushRecent(recent: string[], id: string): string[] {
+  return [id, ...recent.filter((r) => r !== id)].slice(0, 8);
+}
+
+/** Ids the native menu sends (events.menu); each must be a registry id. */
+export const MENU_IDS = [
+  "settings", "check_for_updates", "new_note", "new_folder", "open_workspace", "quick_open", "close_note", "save",
+  "export_html", "export_pdf", "export_csv", "find", "replace", "toggle_sidebar", "toggle_preview", "read_mode",
+  "focus_mode", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
+  "switch_appearance", "insert_image", "insert_table", "insert_chart", "back", "forward", "go_to_heading",
+] as const;

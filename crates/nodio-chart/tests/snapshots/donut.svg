@@ -1,0 +1,11 @@
+<svg class="nodio-chart" viewBox="0 0 640 240" width="100%" height="240" role="img" aria-label="Where the money goes" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" font-size="11">
+<text class="title" x="2" y="15" font-size="13" font-weight="600">Where the money goes</text>
+<g class="legend">
+<rect class="c1 fill" x="2" y="28" width="8" height="8" rx="2"/><text class="label" x="14" y="36">Food</text>
+<rect class="c2 fill" x="52.8" y="28" width="8" height="8" rx="2"/><text class="label" x="64.8" y="36">Rent</text>
+<rect class="c3 fill" x="103.6" y="28" width="8" height="8" rx="2"/><text class="label" x="115.6" y="36">Fun</text>
+</g>
+<path class="c1 fill slice" d="M320 54A89 89 0 0 1 371.94 70.73L351.16 99.64A53.4 53.4 0 0 0 320 89.6Z" data-tip="Food · Amount: 60 (9.9%)"/>
+<path class="c2 fill slice" d="M371.94 70.73A89 89 0 0 1 313.07 231.73L315.84 196.24A53.4 53.4 0 0 0 351.16 99.64ZM313.07 231.73A89 89 0 0 1 279.9 63.54L295.94 95.33A53.4 53.4 0 0 0 315.84 196.24Z" data-tip="Rent · Amount: 500 (82.6%)"/>
+<path class="c3 fill slice" d="M279.9 63.54A89 89 0 0 1 320 54L320 89.6A53.4 53.4 0 0 0 295.94 95.33Z" data-tip="Fun · Amount: 45 (7.4%)"/>
+</svg>
