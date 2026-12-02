@@ -1,8 +1,8 @@
 name: Release
 
-# Pushing a `vX.Y.Z` tag builds nodio for Apple Silicon, signs it with the Developer ID,
-# notarizes it and publishes `nodio-macos-aarch64.dmg` to GitHub Releases, then updates the
-# Homebrew cask (SPEC §3).
+# Pushing a `vX.Y.Z` tag sets the app version to X.Y.Z (committed to master), builds nodio
+# for Apple Silicon, signs it with the Developer ID, notarizes it and publishes
+# `nodio-macos-aarch64.dmg` to GitHub Releases, then updates the Homebrew cask (SPEC §3).
 on:
   push:
     tags:
@@ -17,11 +17,48 @@ env:
   DMG: nodio-macos-aarch64.dmg
 
 jobs:
+  # The tag names the version: unless the tagged commit already carries it
+  # (scripts/release.sh), commit the bump to master and move the tag onto that commit.
+  # Pushes made with GITHUB_TOKEN start no workflows, so this doesn't trigger itself or CI.
+  bump-version:
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.bump.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Commit the version bump to master
+        id: bump
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          scripts/set-version.sh "$version"
+          if git diff --quiet; then
+            echo "The tagged commit is already at $version"
+          else
+            master="$(git rev-parse origin/master)"
+            if [ "$master" != "$GITHUB_SHA" ]; then
+              echo "::error::$GITHUB_REF_NAME must point at the tip of master ($master) for the version bump to be committed there"
+              exit 1
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -q -a -m "Release $version"
+            git push origin HEAD:master
+            git tag -f "$GITHUB_REF_NAME"
+            git push -f origin "refs/tags/$GITHUB_REF_NAME"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: bump-version
     runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.bump-version.outputs.sha }}
 
       - name: Check the tag matches the version
         run: |
