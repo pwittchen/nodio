@@ -29,3 +29,5 @@ dist
 app/gen
 coverage
 test-results
+
+.macos-signing/
