@@ -34,6 +34,8 @@ labels or decorations. Where details differ, zora's `docs/design.md` "App Direct
 - Light and dark mode (follows the system by default), bundled themes shared with kayet / nox.
 - Git awareness: when the working directory is a git repository (and especially a GitHub one),
   it is shown in the app.
+- Built-in **MCP server** exposing notes, tasks and computed tables to AI agents (Claude Code,
+  Claude Desktop, …), turned on / off in Settings (off by default).
 - Instant startup, small footprint, no account, no network required.
 
 ### Non-Goals (v1)
@@ -63,6 +65,7 @@ labels or decorations. Where details differ, zora's `docs/design.md` "App Direct
 | Git                | `gix` (read-only: repo detection, branch, remotes, status)                   |
 | Trash              | `trash` crate (macOS Trash)                                                  |
 | Config             | `serde` + TOML in `~/.nodio/config.toml`                                     |
+| MCP server         | `rmcp` (official Rust MCP SDK), Streamable HTTP via `axum` on 127.0.0.1      |
 | Build / CI         | `cargo`, `tauri-cli`, GitHub Actions; `cargo test`, `vitest`, `playwright`   |
 
 **Platform: macOS on Apple Silicon only** (`aarch64-apple-darwin`), macOS 14 Sonoma or newer.
@@ -157,6 +160,55 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   only; nodio never runs git commands that modify anything.
 - A non-repository workspace shows nothing extra.
 
+### 4.6 MCP server
+nodio ships a built-in [Model Context Protocol](https://modelcontextprotocol.io) server so AI
+agents can read and work with the notes of the open workspace.
+
+- **Off by default.** Turned on / off in Settings → Integrations (`[mcp] enabled`), or with
+  `Toggle MCP Server` in the palette. The change applies immediately — turning it off stops the
+  server and closes connected sessions. The state is persisted.
+- **Transport:** Streamable HTTP on `127.0.0.1` only (never other interfaces), default port
+  `7339` (`[mcp] port`; the next free port is used if taken, shown in Settings), endpoint
+  `/mcp`. Every request must carry `Authorization: Bearer <token>`; the token is generated on
+  first enable, stored in the macOS Keychain, and can be regenerated in Settings (which
+  disconnects existing clients).
+- **stdio bridge** for clients that only speak stdio: `nodio mcp` (the app binary,
+  `/Applications/nodio.app/Contents/MacOS/nodio mcp`, also linked as `nodio` by the Homebrew
+  cask) proxies stdio ↔ the running app's HTTP endpoint, reading the port and token itself.
+  If nodio isn't running or the server is off, it fails with a clear error message.
+- Runs only while the app runs and only serves the **current workspace**; switching workspaces
+  switches what the server sees (clients get a `notifications/resources/list_changed`).
+- **Access level** (`[mcp] access`): `"read"` (default) or `"read_write"`. Write tools are not
+  even listed in read mode.
+- **Tools** (indicative):
+
+  | Tool | Access | Description |
+  |------|--------|-------------|
+  | `list_notes(folder?, tag?)` | read | Notes with path, title, tags, modified date, word count |
+  | `read_note(path)` | read | Raw Markdown of a note |
+  | `read_note_rendered(path)` | read | The note with formulas replaced by computed values (Markdown) |
+  | `search(query, limit?)` | read | Full-text search, same engine as 5.6 |
+  | `list_tasks(status?, folder?)` | read | Checkboxes across the workspace with note and line |
+  | `get_table(path, table)` | read | A table's computed values as JSON (headers, rows, summary rows) |
+  | `eval_formula(path, formula)` | read | Evaluate a formula in the scope of a note's tables |
+  | `workspace_info()` | read | Workspace name, note / folder counts, git branch |
+  | `create_note(folder, title, content)` | write | New `.md` file (slug rules as in 4.2) |
+  | `update_note(path, content \| patch)` | write | Replace the whole note or apply a text patch |
+  | `append_to_note(path, content)` | write | Append Markdown at the end of a note |
+  | `toggle_task(path, line, expected_text)` | write | Same safe toggle as 8.2 |
+  | `move_note(path, dest_folder)` | write | Move with images (4.4) |
+
+  Notes are also exposed as **resources** (`nodio://note/<relative path>`), with
+  subscriptions driven by the file watcher.
+- **Safety:** every path is validated to be inside the workspace; deleting is not offered over
+  MCP (no `trash` tool); writes are atomic and go through the same code as the UI — a note open
+  in the editor with unsaved edits gets the "Changed on disk" banner (4.2) rather than being
+  overwritten silently. Images are never written over MCP in v1.
+- **Visibility:** while the server is on, a small MCP icon shows in the sidebar footer (tooltip:
+  URL and number of connected clients; click opens Settings → Integrations). Each write made
+  by an agent shows a toast ("Claude updated Budget — Undo" when the note is open, using the
+  client name from the MCP `initialize` handshake).
+
 ## 5. Window & Layout
 
 ```
@@ -241,7 +293,8 @@ Three regions, left to right:
     linking them when no note is open).
   - Expanded folders persisted per workspace; live updates from the file watcher.
 - **Footer** (32px, hairline above): workspace folder name (click: recent workspaces menu +
-  `Open Workspace…`), the git indicator (see 4.5), and a settings icon (`⌘,`).
+  `Open Workspace…`), the git indicator (see 4.5), the MCP indicator when the server is on
+  (see 4.6), and a settings icon (`⌘,`).
 
 ### 5.4 Editor & preview split
 - With a note open, the main area shows the editor; the preview takes the right part when
@@ -305,6 +358,11 @@ Three regions, left to right:
   - **Editor** — spell check, smart Markdown, table auto-format, vim keys (off).
   - **Sheets** — number locale (decimal / thousands separators), default currency, date
     format, inline formulas on/off (see 8.6).
+  - **Integrations** — **MCP server** on/off switch (see 4.6), access level (read only /
+    read & write), port, status line (running at `http://127.0.0.1:7339/mcp` · n clients),
+    token (masked, Copy / Regenerate), and **Copy client config** buttons that put a ready
+    snippet on the clipboard for Claude Code (`claude mcp add …`), Claude Desktop (stdio bridge
+    JSON) and a generic HTTP client.
   - **About** — version, links, `Check for Updates…`.
 - Every change applies and is saved immediately. `Edit as Text File` opens
   `~/.nodio/config.toml` in nodio's editor (as a note outside the workspace); saving applies it.
@@ -653,6 +711,7 @@ nodio/
 │   │   ├── config.rs          # ~/.nodio/config.toml + per-workspace state
 │   │   ├── themes.rs          # bundled + user themes
 │   │   ├── export.rs          # HTML / PDF export
+│   │   ├── mcp.rs             # MCP server (rmcp, Streamable HTTP on 127.0.0.1) + stdio bridge
 │   │   └── update.rs          # update check & install (as kayet)
 │   ├── capabilities/
 │   └── tauri.conf.json
@@ -713,10 +772,13 @@ nodio/
 | `export_html / export_pdf / export_csv` | Exports |
 | `list_themes / get_theme` | Themes |
 | `check_for_updates / answer_update` | Updates (as kayet) |
+| `mcp_set_enabled(bool)` / `mcp_status() -> McpStatus` | Start / stop the MCP server; URL, port, clients |
+| `mcp_regenerate_token()` / `mcp_client_config(kind) -> String` | Token and client config snippets |
 
 ### 11.4 Events (Rust → UI)
 `fs://changed` (tree / note changed on disk), `index://updated`, `git://changed`,
-`theme://changed`, `notice` (toast), `update://…`.
+`theme://changed`, `notice` (toast), `update://…`, `mcp://status` (server started / stopped,
+clients connected).
 
 ### 11.5 Security
 - Tauri capabilities: no FS / shell access from the web view; all access through commands that
@@ -724,6 +786,9 @@ nodio/
 - Strict CSP; no remote scripts; preview HTML always sanitized (`ammonia` with an explicit SVG
   allow-list for chart output); `nodio-img://` serves only image files inside the workspace.
 - No network access except the update check and remote images referenced by notes.
+- The MCP server (when enabled) listens on `127.0.0.1` only, requires a bearer token, checks the
+  `Origin` header (rejects browser origins to prevent DNS-rebinding), uses the same path
+  validation as the Tauri commands and never exposes delete.
 
 ## 12. Configuration
 
@@ -773,6 +838,11 @@ thousands_separator = ","
 currency = ""                    # default currency suffix for the Currency format, e.g. "€"
 date_format = "YYYY-MM-DD"
 inline_formulas = true
+
+[mcp]
+enabled = false                  # MCP server on / off (Settings → Integrations)
+access = "read"                  # "read" | "read_write"
+port = 7339                      # 127.0.0.1 only; token is kept in the macOS Keychain
 
 [updates]
 check_automatically = true
@@ -851,6 +921,9 @@ open note, note history, library sort / filters, recent palette commands.
     mark when the remote is on GitHub.
 11. Light / dark mode follow the system by default and can be pinned; bundled themes work.
 12. The app runs on Apple Silicon Macs (macOS 14+) as a signed, notarized `.dmg`.
+13. The MCP server can be turned on and off in Settings; when on, an MCP client (e.g. Claude
+    Code) can list, search and read notes and get computed table values, and — with read &
+    write access — create and update notes; when off, nothing listens.
 
 ## 17. Future Ideas (post-v1)
 - Tabs / multiple windows; split view of two notes.
@@ -863,4 +936,4 @@ open note, note history, library sort / filters, recent palette commands.
 - Daily notes / templates.
 - Global capture hotkey and menu bar quick note.
 - Note encryption for selected folders.
-- An MCP server exposing notes and tables to AI agents (as in zora / nox).
+- MCP: image tools, per-folder access rules, prompts (e.g. "summarize this week's notes").
