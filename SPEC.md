@@ -450,7 +450,7 @@ Three regions, left to right:
   Above the settings of each tab: "Saved to ~/.nodio/config.toml" with **Edit as Text File**:
   - **General** — workspace (`Change…`; `Reset to Default` — shown only when another folder is
     open — switches back to `~/.nodio/workspace`, creating it if needed), home screen (see 7) and its widgets, new-note naming,
-    autosave.
+    autosave, automatic update checks with a **Check Now…** button (see 5.12).
   - **Appearance** — theme, appearance mode, UI font size, editor font (mono / system / custom)
     and size, line height, readable line width.
   - **Editor** — spell check, smart Markdown, table auto-format, vim keys (off).
@@ -461,7 +461,6 @@ Three regions, left to right:
     token (masked, Copy / Regenerate), and **Copy client config** buttons that put a ready
     snippet on the clipboard for Claude Code (`claude mcp add …`), Claude Desktop (stdio bridge
     JSON) and a generic HTTP client.
-  - **About** — version, links, `Check for Updates…`.
 - Every change applies and is saved immediately. `Edit as Text File` opens
   `~/.nodio/config.toml` in nodio's editor (as a note outside the workspace); saving applies it.
 
@@ -479,7 +478,7 @@ Three regions, left to right:
 - nodio looks for a newer release on GitHub (the latest non-draft, non-prerelease release of
   `pwittchen/nodio`) ~10s after launch and once a day while running, unless
   `[updates] check_automatically = false`. Development builds never check on their own.
-- `nodio → Check for Updates…` (or the palette, About or Settings) checks right away and also
+- `nodio → Check for Updates…` (or the palette, About or Settings → General) checks right away and also
   reports when nodio is up to date (toast) or the check failed.
 - A newer version is offered in a dialog (5.9): **Update**, **Skip This Version** (stored as
   `[updates] skipped_version`; automatic checks don't offer it again, a manual check still

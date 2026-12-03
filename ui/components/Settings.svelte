@@ -1,5 +1,4 @@
 <script lang="ts">
-  import appIcon from "../assets/app-icon.png";
   import { onMount } from "svelte";
   import { api, type Config, type HomeWidget, type Mode } from "../lib/api";
   import type { IconName } from "../lib/icons";
@@ -14,7 +13,6 @@
     { id: "editor", label: "Editor", icon: "pencil" },
     { id: "sheets", label: "Sheets", icon: "table" },
     { id: "integrations", label: "MCP", icon: "plug" },
-    { id: "about", label: "About", icon: "info" },
   ];
 
   const WIDGETS: { id: HomeWidget; label: string }[] = [
@@ -286,6 +284,13 @@
           <label for="autosave">Autosave</label>
           <input id="autosave" type="checkbox" class="switch" checked={c.notes.autosave} onchange={(e) => set("notes", "autosave", (e.currentTarget as HTMLInputElement).checked)} />
         </div>
+        <div class="row">
+          <label for="auto-upd">Check for updates automatically</label>
+          <span class="value">
+            <button class="btn small" onclick={() => app.checkForUpdates()}>Check Now…</button>
+            <input id="auto-upd" type="checkbox" class="switch" checked={c.updates.check_automatically} onchange={(e) => set("updates", "check_automatically", (e.currentTarget as HTMLInputElement).checked)} />
+          </span>
+        </div>
       {:else if app.settingsTab === "appearance"}
         <div class="row">
           <label for="theme">Theme</label>
@@ -445,25 +450,6 @@
             </span>
           </div>
         {/if}
-      {:else if app.settingsTab === "about"}
-        <div class="about">
-          <img class="logo" src={appIcon} width="72" height="72" alt="" draggable="false" />
-          <h2>nodio</h2>
-          <p class="muted">Version {app.version}</p>
-          <p class="tagline">Your knowledge. Your files. Your rules.</p>
-          <div class="about-actions">
-            <button class="btn" onclick={() => app.checkForUpdates()}>Check for Updates…</button>
-          </div>
-          <div class="row compact">
-            <label for="auto-upd">Check for updates automatically</label>
-            <input id="auto-upd" type="checkbox" class="switch" checked={c.updates.check_automatically} onchange={(e) => set("updates", "check_automatically", (e.currentTarget as HTMLInputElement).checked)} />
-          </div>
-          <p class="links">
-            <button class="link-btn" onclick={() => api.openUrl("https://github.com/pwittchen/nodio")}>GitHub</button>
-            ·
-            <button class="link-btn" onclick={() => api.openUrl("https://github.com/pwittchen/nodio/releases")}>Release notes</button>
-          </p>
-        </div>
       {/if}
     </div>
   </div>
@@ -471,7 +457,7 @@
 
 <style>
   .settings {
-    width: min(560px, 100%);
+    width: min(480px, 100%);
     max-height: min(640px, 82vh);
     display: flex;
     flex-direction: column;
@@ -499,13 +485,13 @@
   .tabs {
     flex: none;
     display: flex;
-    justify-content: center;
     gap: 4px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
   }
 
   .tab {
+    flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -634,11 +620,6 @@
     align-items: stretch;
     gap: 6px;
     padding: 9px 0;
-  }
-
-  .row.compact {
-    border: none;
-    margin-top: 8px;
   }
 
   .value {
@@ -770,40 +751,5 @@
     white-space: nowrap;
     -webkit-user-select: text;
     user-select: text;
-  }
-
-  .about {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding-top: 16px;
-  }
-
-  .about .logo {
-    display: block;
-  }
-
-  .about h2 {
-    margin: 8px 0 2px;
-    font-size: 18px;
-  }
-
-  .about p {
-    margin: 2px 0;
-  }
-
-  .tagline {
-    margin-top: 8px !important;
-  }
-
-  .about-actions {
-    margin-top: 16px;
-  }
-
-  .links {
-    margin-top: 12px !important;
-    font-size: 12px;
-    color: var(--text-muted);
   }
 </style>

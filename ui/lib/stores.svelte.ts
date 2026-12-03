@@ -65,7 +65,7 @@ import { columnAlign, setCellText } from "./editor/table";
 export const CONFIG_PATH = "::config";
 
 export type HomeKind = "summary" | "library";
-export type SettingsTab = "general" | "appearance" | "editor" | "sheets" | "integrations" | "about";
+export type SettingsTab = "general" | "appearance" | "editor" | "sheets" | "integrations";
 
 export interface ToastAction {
   label: string;
