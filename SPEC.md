@@ -912,7 +912,7 @@ nodio/
   hidden dirs), then kept current from watcher events. Per note: path, title, tags, headings,
   mtime / ctime, word count, task counts and task lines, table / chart / image counts, image
   references, and a compact full-text representation (lowercased, for substring search).
-- Persisted to `~/.nodio/cache/<workspace-hash>/index.bin` (versioned, `bincode`) for instant
+- Persisted to `~/.nodio/cache/<workspace-hash>/index.json` (versioned) for instant
   start; validated against mtimes on load.
 - Feeds the sidebar titles, quick open, search, library and every home widget.
 

@@ -63,7 +63,7 @@ impl Workspace {
                 |n| n.to_string_lossy().into_owned(),
             )
         };
-        let cache = config::cache_dir(&root).join("index.bin");
+        let cache = config::cache_dir(&root).join("index.json");
         let index = Index::build(&root, Index::load(&cache));
         let _ = index.save(&cache);
         let state = config::load_state(&root);
@@ -86,7 +86,7 @@ impl Workspace {
     }
 
     pub fn save_index(&self) {
-        let cache = config::cache_dir(&self.root).join("index.bin");
+        let cache = config::cache_dir(&self.root).join("index.json");
         if let Ok(idx) = self.index.read() {
             let _ = idx.save(&cache);
         }

@@ -28,7 +28,7 @@ notify-debouncer-full = "0.6"
 trash = "5"
 percent-encoding = "2"
 base64 = "0.22"
-gix = { version = "0.77", default-features = false, features = ["status", "revision"] }
+gix = { version = "0.91", default-features = false, features = ["sha1", "status", "revision"] }
 rmcp = { version = "3.2", features = ["server", "transport-streamable-http-server", "macros"] }
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "io-std", "time"] }

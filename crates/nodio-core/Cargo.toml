@@ -15,7 +15,6 @@ pulldown-cmark = { version = "0.13", default-features = false }
 ammonia = "4"
 unicode-width = "0.2"
 percent-encoding = "2"
-bincode = { version = "2", default-features = false, features = ["std", "serde"] }
 
 [dev-dependencies]
 tempfile.workspace = true

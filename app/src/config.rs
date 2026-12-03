@@ -507,7 +507,7 @@ mod tests {
         std::fs::write(notes.path().join("a.md"), "# A\n").unwrap();
         save_state(notes.path(), &WorkspaceState::default()).unwrap();
         std::fs::create_dir_all(cache_dir(notes.path())).unwrap();
-        std::fs::write(cache_dir(notes.path()).join("index.bin"), b"x").unwrap();
+        std::fs::write(cache_dir(notes.path()).join("index.json"), b"x").unwrap();
         forget_workspace_files(notes.path());
         assert!(!state_path(notes.path()).exists());
         assert!(!cache_dir(notes.path()).exists());

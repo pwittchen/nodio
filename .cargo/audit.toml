@@ -1,0 +1,12 @@
+# `cargo audit` settings (CI runs it). Every ignore says why it can't be fixed here; recheck
+# them when bumping dependencies.
+[advisories]
+ignore = [
+    # chrono is unmaintained: no successor release yet, and rmcp and schemars depend on it too.
+    "RUSTSEC-2026-0543",
+    # zbus_names / zvariant / zvariant_derive are unmaintained: Linux-only (D-Bus) dependencies
+    # of tauri-plugin-opener, never built for macOS.
+    "RUSTSEC-2026-0370",
+    "RUSTSEC-2026-0371",
+    "RUSTSEC-2026-0372",
+]

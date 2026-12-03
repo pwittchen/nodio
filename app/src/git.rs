@@ -215,7 +215,7 @@ pub fn md_commit_dates(workspace: &Path, since_ms: i64) -> Vec<(i64, Vec<String>
                 {
                     paths.push(loc[prefix.len()..].to_string());
                 }
-                Ok::<_, std::convert::Infallible>(gix::object::tree::diff::Action::Continue)
+                Ok(std::ops::ControlFlow::Continue(()))
             },
         );
         if !paths.is_empty() {

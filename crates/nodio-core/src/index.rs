@@ -1,6 +1,6 @@
 //! The workspace index (SPEC §11.2): per-note metadata and text for the sidebar titles, quick
 //! open, search, library and home widgets. Built by walking the workspace, kept current from
-//! watcher events, persisted to `~/.nodio/cache/<hash>/index.bin`.
+//! watcher events, persisted to `~/.nodio/cache/<hash>/index.json`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -260,8 +260,7 @@ impl Index {
     }
 
     pub fn save(&self, file: &Path) -> std::io::Result<()> {
-        let bytes = bincode::serde::encode_to_vec(self, bincode::config::standard())
-            .map_err(std::io::Error::other)?;
+        let bytes = serde_json::to_vec(self)?;
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)?;
         }
@@ -272,8 +271,7 @@ impl Index {
 
     pub fn load(file: &Path) -> Option<Index> {
         let bytes = std::fs::read(file).ok()?;
-        let (idx, _): (Index, usize) =
-            bincode::serde::decode_from_slice(&bytes, bincode::config::standard()).ok()?;
+        let idx: Index = serde_json::from_slice(&bytes).ok()?;
         (idx.version == INDEX_VERSION).then_some(idx)
     }
 
@@ -548,7 +546,7 @@ mod tests {
     fn persists_and_reuses() {
         let d = ws();
         let idx = Index::build(d.path(), None);
-        let f = d.path().join("cache/index.bin");
+        let f = d.path().join("cache/index.json");
         idx.save(&f).unwrap();
         let loaded = Index::load(&f).unwrap();
         assert_eq!(loaded.notes.len(), 2);
