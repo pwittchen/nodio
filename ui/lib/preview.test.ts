@@ -14,6 +14,7 @@ function makeHost(): PreviewHost {
     onRevealLine: vi.fn(),
     sourceLines: vi.fn(() => null),
     onEditLines: vi.fn(),
+    onEditCell: vi.fn(),
     onScroll: vi.fn(),
     notify: vi.fn(),
   };
@@ -283,5 +284,79 @@ describe("editing in the preview", () => {
     preview.update(rendered(HTML_EDIT, []), "notes/a.md");
     click(container.querySelectorAll("li")[1]);
     expect(container.querySelector("textarea")).not.toBeNull();
+  });
+});
+
+describe("editing table cells in the preview", () => {
+  const SOURCE = ["| Item | Amount |", "|---|--:|", "| Coffee | 3.5 |", "| Rent | 1200 |", "| Total | =SUM([Amount]) |"];
+  const HTML_TABLE = `<div class="nodio-table" data-table="0" data-line="0"><table>
+<thead><tr><th data-col="0">Item</th><th data-col="1">Amount</th></tr></thead>
+<tbody>
+<tr data-line="2"><td data-row="0" data-col="0">Coffee</td><td data-row="0" data-col="1" class="num">3.5</td></tr>
+<tr data-line="3"><td data-row="1" data-col="0">Rent</td><td data-row="1" data-col="1" class="num">1,200</td></tr>
+<tr class="summary" data-line="4"><td data-row="2" data-col="0">Total</td><td data-row="2" data-col="1" class="num formula" title="=SUM([Amount])">1,203.5</td></tr>
+</tbody></table></div>`;
+
+  function setupCells(editable = true) {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const host = { ...makeHost(), sourceLines: vi.fn((from: number, to: number) => SOURCE.slice(from, to)), onEditCell: vi.fn() };
+    const preview = mountPreview(container, host);
+    preview.update(rendered(HTML_TABLE, []), "notes/a.md");
+    preview.setEditable(editable);
+    return { container, host, preview };
+  }
+  const td = (c: HTMLElement, row: number, col: number) => c.querySelector<HTMLElement>(`td[data-row="${row}"][data-col="${col}"]`)!;
+  const key = (el: Element, k: string, init: KeyboardEventInit = {}) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+
+  it("does nothing on click when turned off", () => {
+    const { container } = setupCells(false);
+    click(td(container, 0, 0));
+    expect(container.querySelector("input.nodio-cell-edit")).toBeNull();
+  });
+
+  it("edits a cell's source, formulas included, and writes it on Enter", () => {
+    const { container, host } = setupCells();
+    click(td(container, 2, 1));
+    const input = container.querySelector<HTMLInputElement>("input.nodio-cell-edit")!;
+    expect(input.value).toBe("=SUM([Amount])");
+    input.value = "=AVERAGE([Amount])";
+    key(input, "Enter");
+    expect(host.onEditCell).toHaveBeenCalledWith(4, 2, 1, "| Total | =SUM([Amount]) |", "=AVERAGE([Amount])");
+    expect(container.querySelector("input.nodio-cell-edit")).toBeNull();
+    expect(td(container, 2, 1).textContent).toBe("1,203.5");
+  });
+
+  it("cancels with Escape and moves to the next cell with Tab", () => {
+    const { container, host } = setupCells();
+    click(td(container, 0, 0));
+    let input = container.querySelector<HTMLInputElement>("input.nodio-cell-edit")!;
+    input.value = "Tea";
+    key(input, "Escape");
+    expect(host.onEditCell).not.toHaveBeenCalled();
+    expect(td(container, 0, 0).textContent).toBe("Coffee");
+
+    click(td(container, 0, 1));
+    input = container.querySelector<HTMLInputElement>("input.nodio-cell-edit")!;
+    input.value = "4";
+    key(input, "Tab");
+    expect(host.onEditCell).toHaveBeenCalledWith(2, 0, 1, "| Coffee | 3.5 |", "4");
+    input = container.querySelector<HTMLInputElement>("input.nodio-cell-edit")!;
+    expect(input.closest("td")).toBe(td(container, 1, 0));
+    expect(input.value).toBe("Rent");
+    key(input, "Tab", { shiftKey: true });
+    expect(container.querySelector("input.nodio-cell-edit")!.closest("td")).toBe(td(container, 0, 1));
+  });
+
+  it("keeps the cell being edited across a re-render", () => {
+    const { container, preview } = setupCells();
+    click(td(container, 1, 0));
+    const input = container.querySelector<HTMLInputElement>("input.nodio-cell-edit")!;
+    input.value = "Rent!";
+    preview.update(rendered(HTML_TABLE, []), "notes/a.md");
+    const again = container.querySelector<HTMLInputElement>("input.nodio-cell-edit")!;
+    expect(again).toBe(input);
+    expect(again.closest("td")).toBe(td(container, 1, 0));
+    expect(again.value).toBe("Rent!");
   });
 });

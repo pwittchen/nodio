@@ -5,6 +5,7 @@
 
 import type { CalcFunc, Rendered, TableAction } from "./api";
 import { icons } from "./editor/icons";
+import { cellSource } from "./editor/table";
 import type { MountPreview, PreviewHandle, PreviewHost } from "./editor/types";
 
 // ───────────────────────────── pure helpers ─────────────────────────────
@@ -238,6 +239,20 @@ function chartName(block: Element): string {
 /** Parts of the preview that keep their own click behaviour and are never edited as text. */
 const NOT_EDITABLE = "a, input, button, textarea, .nodio-table, .nodio-table-groups, .nodio-chart-block, .nodio-tools, .nodio-menu";
 
+interface CellEdit {
+  input: HTMLInputElement;
+  td: HTMLElement;
+  table: number;
+  row: number;
+  col: number;
+  /** 0-based source line of the row and its text when the edit started. */
+  line: number;
+  expected: string;
+  source: string;
+  /** The cell's rendered content, put back when the edit ends. */
+  saved: string;
+}
+
 interface BlockEdit {
   box: HTMLTextAreaElement;
   block: HTMLElement;
@@ -268,6 +283,9 @@ class Preview implements PreviewHandle {
   private editing: BlockEdit | null = null;
   /** A render that arrived while a block was being edited, shown when the edit ends. */
   private deferred: { rendered: Rendered; path: string } | null = null;
+  private cell: CellEdit | null = null;
+  /** The cell input is being moved into a fresh render (its blur must not end the edit). */
+  private moving = false;
   /** An edit was sent and its render hasn't arrived: line numbers in the DOM may be off. */
   private stale = false;
 
@@ -304,6 +322,8 @@ class Preview implements PreviewHandle {
   // ───────────────────────────── rendering ─────────────────────────────
 
   update(rendered: Rendered, notePath: string): void {
+    const cell = this.cell;
+    if (cell && this.last?.path !== notePath) this.endCellEdit(false);
     if (this.editing) {
       if (this.last?.path === notePath) {
         this.deferred = { rendered, path: notePath };
@@ -316,10 +336,14 @@ class Preview implements PreviewHandle {
     this.closeMenu();
     this.hideTip();
     this.last = { rendered, path: notePath };
+    // A cell input being re-rendered may blur on removal: it is moved into the new render below.
+    this.moving = !!cell && this.cell === cell;
     this.body.innerHTML = rendered.html;
+    this.moving = false;
     this.decorate(rendered);
     this.container.scrollTop = scrollTop;
     this.anchors = null;
+    if (cell && this.cell === cell) this.reattachCell(cell);
   }
 
   private headerSig(table: Element, index: number, rendered: Rendered): string {
@@ -510,6 +534,17 @@ class Preview implements PreviewHandle {
     }
 
     if (this.editable) {
+      const td = target.closest<HTMLElement>("td[data-row][data-col]");
+      const selected = !(window.getSelection()?.isCollapsed ?? true);
+      if (td && this.body.contains(td) && !selected) {
+        if (td.contains(this.cell?.input ?? null)) return;
+        e.preventDefault();
+        this.startCellEdit(td);
+        return;
+      }
+    }
+
+    if (this.editable) {
       const block = target.closest<HTMLElement>("[data-end]");
       // A drag that selected text (to copy it) is not a click to edit.
       const selected = !(window.getSelection()?.isCollapsed ?? true);
@@ -524,6 +559,7 @@ class Preview implements PreviewHandle {
 
   /** Replaces a block with a text box holding its Markdown source lines. */
   private startEdit(block: HTMLElement) {
+    if (this.cell) this.endCellEdit(true);
     if (this.editing) this.endEdit(true);
     if (this.stale) return;
     const from = Number(block.dataset.line);
@@ -559,6 +595,96 @@ class Preview implements PreviewHandle {
     box.focus({ preventScroll: true });
     box.setSelectionRange(box.value.length, box.value.length);
     this.anchors = null;
+  }
+
+  /** Puts a text input with the cell's source (value or `=formula`) into a table cell. */
+  private startCellEdit(td: HTMLElement) {
+    if (this.editing) this.endEdit(true);
+    if (this.cell) this.endCellEdit(true);
+    if (this.stale || !td.isConnected) return;
+    const table = Number(td.closest<HTMLElement>("[data-table]")?.dataset.table);
+    const row = Number(td.dataset.row);
+    const col = Number(td.dataset.col);
+    const line = Number(td.closest<HTMLElement>("tr[data-line]")?.dataset.line);
+    if (![table, row, col, line].every(Number.isFinite)) return;
+    const expected = this.host.sourceLines(line, line + 1)?.[0];
+    if (expected === undefined) return;
+    const source = cellSource(expected, col);
+    if (source === null) return;
+    const input = el("input", "nodio-cell-edit", { type: "text", "aria-label": "Edit cell", spellcheck: "false" });
+    input.value = source;
+    // Width comes from the column, not from the input's default size.
+    input.size = 1;
+    const edit: CellEdit = { input, td, table, row, col, line, expected, source, saved: td.innerHTML };
+    this.cell = edit;
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.endCellEdit(false);
+      } else if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.endCellEdit(true);
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.endCellEdit(true, e.shiftKey ? -1 : 1);
+      }
+    });
+    input.addEventListener("blur", () => {
+      if (this.cell === edit && !this.moving) this.endCellEdit(true);
+    });
+    this.hideTip();
+    td.classList.add("editing");
+    td.replaceChildren(input);
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  /** A render arrived while a cell is edited: move the input into the same cell of it. */
+  private reattachCell(edit: CellEdit) {
+    const td = this.cellAt(edit.table, edit.row, edit.col);
+    if (!td) {
+      this.cell = null;
+      return;
+    }
+    const { selectionStart, selectionEnd } = edit.input;
+    edit.saved = td.innerHTML;
+    edit.td = td;
+    this.moving = true;
+    td.classList.add("editing");
+    td.replaceChildren(edit.input);
+    edit.input.focus({ preventScroll: true });
+    edit.input.setSelectionRange(selectionStart, selectionEnd);
+    this.moving = false;
+  }
+
+  private cellAt(table: number, row: number, col: number): HTMLElement | null {
+    return this.body.querySelector<HTMLElement>(`[data-table="${table}"] td[data-row="${row}"][data-col="${col}"]`);
+  }
+
+  /** Ends a cell edit; `commit` writes a changed value, `move` then edits the next / previous cell. */
+  private endCellEdit(commit: boolean, move: 1 | -1 | 0 = 0) {
+    const edit = this.cell;
+    if (!edit) return;
+    this.cell = null;
+    const value = edit.input.value;
+    // The cell's place in its table, to find the neighbour after the edit.
+    const unit = edit.td.closest<HTMLElement>(TABLE_UNIT);
+    const cells = unit ? Array.from(unit.querySelectorAll<HTMLElement>("td[data-row][data-col]")).filter((x) => !x.closest("tr")?.hidden) : [];
+    const at = cells.indexOf(edit.td);
+    const next = move && at >= 0 ? cells[at + move] : undefined;
+    const target = next ? { row: Number(next.dataset.row), col: Number(next.dataset.col) } : null;
+    this.moving = true;
+    edit.td.classList.remove("editing");
+    edit.td.innerHTML = edit.saved;
+    this.moving = false;
+    if (commit && value !== edit.source) this.host.onEditCell(edit.line, edit.row, edit.col, edit.expected, value);
+    if (target) {
+      const td = this.cellAt(edit.table, target.row, target.col);
+      if (td) this.startCellEdit(td);
+    }
   }
 
   private fit(box: HTMLTextAreaElement) {
@@ -956,11 +1082,15 @@ class Preview implements PreviewHandle {
   setEditable(editable: boolean): void {
     this.editable = editable;
     this.container.classList.toggle("editable", editable);
-    if (!editable) this.endEdit(true);
+    if (!editable) {
+      this.endEdit(true);
+      this.endCellEdit(true);
+    }
   }
 
   destroy(): void {
     this.endEdit(true);
+    this.endCellEdit(true);
     this.closeMenu();
     cancelAnimationFrame(this.scrollFrame);
     for (const [t, type, fn, opts] of this.listeners) t.removeEventListener(type, fn, opts);

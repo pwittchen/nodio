@@ -248,7 +248,7 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
             return `<td class="${num.trim()}" data-row="${ri}" data-col="${c}">${inline(v, path)}</td>`;
           })
           .join("");
-        return `<tr${summary ? ' class="summary"' : ""}>${tds}</tr>`;
+        return `<tr${summary ? ' class="summary"' : ""} data-line="${table.start_line + 2 + ri}">${tds}</tr>`;
       };
       const head = `<thead><tr>${th}</tr></thead>`;
       const groupBy = groups.find(([id]) => id === table.id)?.[1];

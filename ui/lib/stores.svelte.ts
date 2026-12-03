@@ -57,6 +57,7 @@ import {
   tildePath,
 } from "./util";
 import { buildPalette, type PaletteKind, type PaletteSource } from "./palettes";
+import { columnAlign, setCellText } from "./editor/table";
 
 /** Pseudo-path of ~/.nodio/config.toml opened in the editor (Settings → Edit as Text File). */
 export const CONFIG_PATH = "::config";
@@ -786,6 +787,7 @@ export class App {
         return to <= lines.length ? lines.slice(from, to) : null;
       },
       onEditLines: (from, to, expected, lines) => this.editLinesInBuffer(from, to, expected, lines),
+      onEditCell: (line, row, column, expected, value) => this.editCellInBuffer(line, row, column, expected, value),
       onRevealLine: (line) => {
         if (this.readMode) this.toggleReadMode();
         tick().then(() => {
@@ -1459,6 +1461,23 @@ export class App {
       else {
         this.toast("That block changed — not edited");
         await this.renderNow();
+      }
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** A table cell edited in the preview (SPEC §8.9): only its row's line changes, saved. */
+  async editCellInBuffer(line: number, row: number, column: number, expected: string, value: string): Promise<void> {
+    if (!this.editor || !this.currentPath) return;
+    const lines = this.editor.getText().split("\n");
+    const updated = lines[line] === expected ? setCellText(expected, column, value, columnAlign(lines[line - row - 1] ?? "", column)) : null;
+    try {
+      if (updated === null) {
+        this.toast("That table changed — not edited");
+        await this.renderNow();
+      } else if (updated !== expected) {
+        await this.applyAndSave({ from_line: line, to_line: line + 1, lines: [updated] }, "");
       }
     } catch (e) {
       this.toast(errorMessage(e), { kind: "error" });

@@ -70,7 +70,7 @@ export function splitCells(line: string): string[] {
   return cellSpans(line).map(([a, b]) => line.slice(a, b).trim());
 }
 
-function alignOf(cell: string): Align {
+export function alignOf(cell: string): Align {
   const c = cell.trim();
   const left = c.startsWith(":");
   const right = c.endsWith(":") && c.length > 1;
@@ -317,3 +317,59 @@ export function cellContentRange(line: string, index: number): { from: number; t
 
 /** Number of cells in a row. */
 export const cellCount = (line: string): number => cellSpans(line).length;
+
+// ───────────────────────────── single cells (editing in the preview) ─────────────────────────────
+
+/** Blockquote markers in front of a table line (`> `, `> > `); indentation stays with the row. */
+function quotePrefix(line: string): string {
+  return /^(?:[ \t]*>)*/.exec(line)?.[0] ?? "";
+}
+
+/** The raw (trimmed) source of cell `column` of a row line; null when the row has no such cell. */
+export function cellSource(line: string, column: number): string | null {
+  const rest = line.slice(quotePrefix(line).length);
+  return splitCells(rest.replace(/\r$/, ""))[column] ?? null;
+}
+
+/** The alignment of `column` from the delimiter row (`| --- | --: |`). */
+export function columnAlign(delimiter: string, column: number): Align {
+  const cell = splitCells(delimiter.slice(quotePrefix(delimiter).length))[column];
+  return cell === undefined ? "none" : alignOf(cell);
+}
+
+/** Cell text as it can be written into a row: one line, trimmed, pipes escaped. */
+export function escapeCell(value: string): string {
+  const v = value.replace(/[\r\n]+/g, " ").trim();
+  let out = "";
+  for (let i = 0; i < v.length; i++) {
+    if (v[i] === "\\" && i + 1 < v.length) {
+      out += v[i] + v[i + 1];
+      i++;
+    } else out += v[i] === "|" ? "\\|" : v[i];
+  }
+  return out;
+}
+
+/**
+ * Row `line` with cell `column` set to `value` (escaped), the rest of the line byte for byte.
+ * The cell keeps its width when the value fits (padding per `align`), so an aligned table stays
+ * aligned; a longer value widens just this cell. Null when the row has no such cell.
+ */
+export function setCellText(line: string, column: number, value: string, align: Align): string | null {
+  const prefix = quotePrefix(line);
+  const rest = line.slice(prefix.length);
+  const span = cellSpans(rest.replace(/\r$/, ""))[column];
+  if (!span) return null;
+  const [a, b] = span;
+  const v = escapeCell(value);
+  if (rest.slice(a, b).trim() === v) return line;
+  const pad = Math.max(0, displayWidth(rest.slice(a, b)) - displayWidth(v) - 2);
+  let cell: string;
+  if (rest[b] !== "|") cell = ` ${v}`; // last cell without a trailing pipe: no trailing spaces
+  else if (align === "right") cell = `${" ".repeat(pad + 1)}${v} `;
+  else if (align === "center") cell = `${" ".repeat(Math.floor(pad / 2) + 1)}${v}${" ".repeat(Math.ceil(pad / 2) + 1)}`;
+  else cell = ` ${v}${" ".repeat(pad + 1)}`;
+  // First cell of a row without a leading pipe: keep the row's indentation.
+  if (rest[a - 1] !== "|") cell = cell.trimStart();
+  return prefix + rest.slice(0, a) + cell + rest.slice(b);
+}

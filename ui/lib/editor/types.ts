@@ -115,6 +115,11 @@ export interface PreviewHost {
    * edit started, with `lines` (one undoable change, saved).
    */
   onEditLines(from: number, to: number, expected: string[], lines: string[]): void;
+  /**
+   * A table cell edited in the preview: set cell `column` of the row on 0-based `line` (data
+   * row `row` of its table, summary rows included), which read `expected`, to `value`.
+   */
+  onEditCell(line: number, row: number, column: number, expected: string, value: string): void;
   /** Preview scrolled by the user: 0-based source line at the top (scroll sync). */
   onScroll(topLine: number): void;
   notify(message: string): void;

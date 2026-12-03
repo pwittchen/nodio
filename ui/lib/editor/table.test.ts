@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   cellContentRange,
+  cellSource,
+  columnAlign,
+  escapeCell,
+  setCellText,
   cellIndexAt,
   deleteColumn,
   deleteRow,
@@ -163,5 +167,36 @@ describe("cursor helpers", () => {
     expect(cellContentRange(row, 1)).toEqual({ from: 7, to: 9 });
     expect(cellContentRange(row, 2)).toEqual({ from: 12, to: 12 });
     expect(cellContentRange(row, 3)).toBeNull();
+  });
+});
+
+describe("single cells", () => {
+  it("reads a cell's raw source, also in quotes and with escaped pipes", () => {
+    expect(cellSource("| Jan | =[@A]*2 | a \\| b |", 1)).toBe("=[@A]*2");
+    expect(cellSource("| Jan | =[@A]*2 | a \\| b |", 2)).toBe("a \\| b");
+    expect(cellSource("> | x | y |", 1)).toBe("y");
+    expect(cellSource("| x |", 3)).toBeNull();
+  });
+
+  it("reads column alignment from the delimiter row", () => {
+    expect(columnAlign("|---|--:|:-:|", 1)).toBe("right");
+    expect(columnAlign("|---|--:|:-:|", 2)).toBe("center");
+    expect(columnAlign("|---|--:|:-:|", 0)).toBe("none");
+  });
+
+  it("sets a cell keeping its width when the value fits", () => {
+    expect(setCellText("| Jan   | 1200 |", 0, "Feb", "none")).toBe("| Feb   | 1200 |");
+    expect(setCellText("| Jan   | 1200 |", 1, "5", "right")).toBe("| Jan   |    5 |");
+    expect(setCellText("| Jan   | 1200 |", 1, "123456", "right")).toBe("| Jan   | 123456 |");
+    expect(setCellText("| a | b |\r", 1, "c", "none")).toBe("| a | c |\r");
+  });
+
+  it("escapes pipes, handles quotes and rows without outer pipes", () => {
+    expect(setCellText("| a | b |", 1, "x|y", "none")).toBe("| a | x\\|y |");
+    expect(setCellText("> | a | b |", 0, "z", "none")).toBe("> | z | b |");
+    expect(setCellText("a | b", 0, "zz", "none")).toBe("zz | b");
+    expect(setCellText("a | b", 1, "c", "none")).toBe("a | c");
+    expect(setCellText("| a |", 2, "c", "none")).toBeNull();
+    expect(escapeCell(" a\\|b | c\n")).toBe("a\\|b \\| c");
   });
 });

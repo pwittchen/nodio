@@ -741,8 +741,17 @@ legend: auto         # auto | top | bottom | none
 - The change replaces only that block's lines: applied to the editor buffer as one undoable
   edit and saved immediately, like checkboxes (8.2). Before writing, the lines are checked to
   still read as when the edit started; otherwise nothing is written and a toast says so.
-- Links, checkboxes, tables (8.6) and charts keep their own click behaviour; selecting text to
-  copy it doesn't start an edit; `⌥`-click still reveals the source line in the editor.
+- **Table cells** are edited in place too: clicking a data or summary cell puts a text input
+  with the cell's source (its value or `=formula`) into the cell. `Enter` or clicking elsewhere
+  applies, `Esc` cancels, `Tab` / `⇧Tab` apply and move to the next / previous cell (grouped
+  and filtered tables: the cells as shown). Only the row's line changes: the cell keeps its
+  width when the value fits (padded per the column's alignment), a longer value widens just
+  that cell; `|` is escaped and line breaks become spaces. Like block edits it is checked
+  against the line as it was when the edit started, undoable and saved immediately. Header
+  cells keep their column menu (8.6); checkboxes still toggle.
+- Links, checkboxes and charts keep their own click behaviour, as do the table toolbars and
+  column headers; selecting text to copy it doesn't start an edit; `⌥`-click still reveals the
+  source line in the editor.
 
 ## 9. Data & Metadata Policy (summary)
 1. The `.md` files are the single source of truth. Everything nodio shows can be recomputed

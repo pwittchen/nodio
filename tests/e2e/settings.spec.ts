@@ -137,3 +137,28 @@ test("editing in the preview is off by default and edits a block's Markdown when
   await expect(preview.locator("h1").first()).toHaveText("Renamed in preview");
   await expect.poll(() => mockFile(page, "work/Ideas.md")).toMatch(/^# Renamed in preview\n/);
 });
+
+test("with editing in the preview on, table cells are edited in place", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.ui.edit_in_preview = true;
+    app.configChanged();
+  });
+  await page.keyboard.press("Meta+Shift+KeyP");
+  const preview = page.locator(".nodio-preview");
+  await preview.locator('td[data-row="1"][data-col="1"]').click();
+  const input = preview.locator("input.nodio-cell-edit");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Food");
+  await input.fill("Books");
+  await page.keyboard.press("Tab");
+  await expect(input).toHaveValue("430.5");
+  await input.fill("12");
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveCount(0);
+  await expect(preview.locator('td[data-row="1"][data-col="1"]')).toHaveText("Books");
+  // Only the edited row changes; the cells keep their width.
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain("| Jan   | Books    |     12 |\n");
+});
