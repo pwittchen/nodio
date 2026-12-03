@@ -1,6 +1,7 @@
 //! nodio-core — everything about notes that doesn't need Tauri (SPEC §11): the note model,
 //! the preview render pipeline, tables as text, tasks, images and the workspace index.
 
+pub mod autolink;
 pub mod check;
 pub mod groups;
 pub mod images;

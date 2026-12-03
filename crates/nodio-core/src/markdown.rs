@@ -222,6 +222,8 @@ struct Writer<'a> {
     footnotes: HashMap<String, usize>,
     /// Whether the current list is tight (paragraphs inside items are not wrapped).
     tight: Vec<bool>,
+    /// Open links (Markdown or inline HTML `<a>`): bare URLs inside them stay text.
+    in_link: usize,
 }
 
 impl<'a> Writer<'a> {
@@ -249,6 +251,7 @@ impl<'a> Writer<'a> {
             table_counter: 0,
             footnotes: HashMap::new(),
             tight: Vec::new(),
+            in_link: 0,
         }
     }
 
@@ -287,7 +290,23 @@ impl<'a> Writer<'a> {
         if let Some(h) = &mut self.heading {
             h.2.push_str(s);
         }
-        self.out.push_str(&escape(s));
+        if self.in_link > 0 {
+            self.out.push_str(&escape(s));
+            return;
+        }
+        // Bare URLs become links (SPEC §8.1).
+        let mut at = 0;
+        for link in crate::autolink::find(s) {
+            self.out.push_str(&escape(&s[at..link.range.start]));
+            let _ = write!(
+                self.out,
+                "<a href=\"{0}\" data-href=\"{0}\">{1}</a>",
+                escape(&link.href),
+                escape(&s[link.range.clone()])
+            );
+            at = link.range.end;
+        }
+        self.out.push_str(&escape(&s[at..]));
     }
 
     fn run(&mut self) {
@@ -387,7 +406,15 @@ impl<'a> Writer<'a> {
                 Event::End(tag) => self.end(tag),
                 Event::Text(t) => self.push_text(&t),
                 Event::Code(c) => self.inline_code(&c),
-                Event::Html(h) | Event::InlineHtml(h) => self.out.push_str(&h),
+                Event::Html(h) | Event::InlineHtml(h) => {
+                    let tag = h.trim_start().to_ascii_lowercase();
+                    if tag.starts_with("<a ") || tag.starts_with("<a>") {
+                        self.in_link += 1;
+                    } else if tag.starts_with("</a") {
+                        self.in_link = self.in_link.saturating_sub(1);
+                    }
+                    self.out.push_str(&h);
+                }
                 Event::FootnoteReference(name) => {
                     let n = self.footnote_number(&name);
                     let _ = write!(
@@ -503,6 +530,7 @@ impl<'a> Writer<'a> {
             Tag::Link {
                 dest_url, title, ..
             } => {
+                self.in_link += 1;
                 let title = if title.is_empty() {
                     String::new()
                 } else {
@@ -574,7 +602,10 @@ impl<'a> Writer<'a> {
             TagEnd::Strikethrough => self.out.push_str("</del>"),
             TagEnd::Superscript => self.out.push_str("</sup>"),
             TagEnd::Subscript => self.out.push_str("</sub>"),
-            TagEnd::Link => self.out.push_str("</a>"),
+            TagEnd::Link => {
+                self.in_link = self.in_link.saturating_sub(1);
+                self.out.push_str("</a>");
+            }
             _ => {}
         }
     }
@@ -1013,5 +1044,23 @@ mod tests {
             html.contains("<pre data-line=\"9\" data-end=\"12\">"),
             "{html}"
         );
+    }
+
+    #[test]
+    fn bare_urls_become_links_outside_links_and_code() {
+        let text = "See https://example.com/a. And [x](https://b.c) or <a href=\"https://d.e\">www.f.gh</a>.\n\n`https://code.x`\n\n```\nhttps://fence.x\n```\n\n| A |\n|---|\n| www.cell.io |\n";
+        let html = render(text, &RenderOptions::default()).html;
+        assert!(
+            html.contains("See <a href=\"https://example.com/a\" data-href=\"https://example.com/a\" rel=\"noopener noreferrer\">https://example.com/a</a>."),
+            "{html}"
+        );
+        assert!(html.contains(">x</a>"), "{html}");
+        assert!(!html.contains("http://www.f.gh"), "{html}");
+        assert!(!html.contains("href=\"https://code.x"), "{html}");
+        assert!(!html.contains("href=\"https://fence.x"), "{html}");
+        assert!(html.contains("href=\"http://www.cell.io\""), "{html}");
+        // The heading text (outline, anchors) stays the plain text.
+        let r = render("# Docs at https://x.io\n", &RenderOptions::default());
+        assert_eq!(r.headings[0].text, "Docs at https://x.io");
     }
 }

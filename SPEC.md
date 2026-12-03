@@ -607,7 +607,9 @@ Default widgets: `["recent", "tasks", "stats", "activity"]`.
   engine (8.3–8.6), chart blocks rendered to SVG (8.7) → HTML → `ammonia` sanitize → injected
   into the preview container. Every block carries `data-line` (source line) for checkbox
   toggling, scroll sync and `⌥`-click.
-- Supported: CommonMark, GFM tables, task lists, strikethrough, autolinks, footnotes, fenced
+- Supported: CommonMark, GFM tables, task lists, strikethrough, autolinks (also bare `http(s)://`
+  and `www.` URLs, as on GitHub: trailing punctuation and an unbalanced `)` are left out; not in
+  code or inside links), footnotes, fenced
   code (lightweight highlighting), GitHub-style callouts (`> [!NOTE]`, `TIP`, `WARNING`…),
   relative images (via `nodio-img://`), front matter hidden, `$…$` math is shown as written
   (rendering math is post-v1).
