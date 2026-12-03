@@ -387,9 +387,10 @@
   margin: 0;
 }
 
-/* A table at the preview's full width (SPEC §8.6, toolbar toggle, remembered per note): it
-   leaves the readable column and spans the pane, less the body's side padding, centered. */
-.markdown-body .wide:is(.nodio-table, .nodio-table-groups) {
+/* A table or chart at the preview's full width (SPEC §8.6 / §8.7, toolbar toggle, remembered
+   per note): it leaves the readable column and spans the pane, less the body's side padding,
+   centered. A wide chart scales up with it (its labels too, like a zoomed image). */
+.markdown-body .wide:is(.nodio-table, .nodio-table-groups, .nodio-chart-block) {
   --wide: calc(100cqw - 96px);
   width: var(--wide);
   max-width: none;

@@ -108,6 +108,11 @@ export interface PreviewHost {
   isTableWide(table: number): boolean;
   /** The table was widened to the preview's full width or narrowed back. View state only. */
   onWideTable(table: number, wide: boolean): void;
+  /** Whether chart `chart` (its position among the note's chart blocks) is shown at the
+   *  preview's full width (remembered). */
+  isChartWide(chart: number): boolean;
+  /** The chart was widened to the preview's full width or narrowed back. View state only. */
+  onWideChart(chart: number, wide: boolean): void;
   /** A link was clicked: relative note path (resolved, workspace-relative) or external URL. */
   onOpenNote(path: string): void;
   onOpenUrl(url: string): void;

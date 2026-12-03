@@ -833,7 +833,11 @@ legend: auto         # auto | top | bottom | none
 - Invalid specs render as a small muted error box naming the problem (unknown column, no
   numeric data…), never break the rest of the preview.
 - Each chart has a hover menu: **Copy as PNG**, **Save as PNG…** (rasterised in the web view),
-  **Copy SVG**.
+  **Copy SVG**, and **Full width / Narrow chart** (arrows out / in): like a table (8.6) the
+  chart leaves the readable column and spans the preview pane (less its side padding,
+  centered), scaling up with it, or goes back. View state only: remembered per note and chart
+  position (`wide_charts` in the workspace state, `chartN` = the Nth chart block of the note),
+  follows the note when it is renamed or moved. Export renders charts in the column.
 - Sparklines inline in tables: the formula `=SPARK(B2:B13)` (or `SPARK([@Jan]:[@Dec])` across
   a row) renders a tiny line chart in the cell.
 
@@ -1094,7 +1098,8 @@ check_automatically = true       # look for a new release at launch and once a d
 
 Per-workspace state — `~/.nodio/workspaces/<hash>.toml`: table groupings of the preview
 (`[table_groups."<note path>"]` with `<table id> = "<column>"`, see 8.6), tables shown at full
-width (`wide_tables."<note path>" = [<table id>, …]`, 8.6), pinned notes, expanded folders, last
+width (`wide_tables."<note path>" = [<table id>, …]`, 8.6) and charts likewise
+(`wide_charts."<note path>" = ["chart0", …]`, 8.7), pinned notes, expanded folders, last
 open note, note history, library sort / filters, recent palette commands.
 
 ## 13. Keyboard Shortcuts (summary)

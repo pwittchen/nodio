@@ -294,6 +294,9 @@ pub struct WorkspaceState {
         std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
     /// Tables shown at the preview's full width (SPEC §8.6): note path → table ids (or `tableN`).
     pub wide_tables: std::collections::BTreeMap<String, Vec<String>>,
+    /// Charts shown at the preview's full width (SPEC §8.7): note path → `chartN` (position
+    /// among the note's charts).
+    pub wide_charts: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 impl Default for WorkspaceState {
@@ -311,6 +314,7 @@ impl Default for WorkspaceState {
             user_named: Vec::new(),
             table_groups: std::collections::BTreeMap::new(),
             wide_tables: std::collections::BTreeMap::new(),
+            wide_charts: std::collections::BTreeMap::new(),
         }
     }
 }

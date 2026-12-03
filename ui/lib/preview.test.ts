@@ -10,6 +10,8 @@ function makeHost(): PreviewHost {
     onGroupTable: vi.fn(),
     isTableWide: vi.fn(() => false),
     onWideTable: vi.fn(),
+    isChartWide: vi.fn(() => false),
+    onWideChart: vi.fn(),
     onCopyTable: vi.fn(),
     onOpenNote: vi.fn(),
     onOpenUrl: vi.fn(),
@@ -94,7 +96,7 @@ describe("preview delegation", () => {
     const { container } = setup();
     expect(container.querySelector(".markdown-body h1")?.textContent).toBe("Title");
     expect(container.querySelectorAll(".nodio-table-tools button")).toHaveLength(5);
-    expect(container.querySelectorAll(".nodio-chart-tools button")).toHaveLength(3);
+    expect(container.querySelectorAll(".nodio-chart-tools button")).toHaveLength(4);
   });
 
   it("task checkbox click toggles via the host", () => {
@@ -408,6 +410,30 @@ describe("full-width tables", () => {
     click(button());
     expect(host.onWideTable).toHaveBeenLastCalledWith(0, false);
     expect(wrap().classList.contains("wide")).toBe(false);
+  });
+});
+
+describe("full-width charts", () => {
+  it("toggles a chart to the full width and back, and restores it on render", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    let wide = false;
+    const host = { ...makeHost(), isChartWide: vi.fn(() => wide), onWideChart: vi.fn((_c: number, w: boolean) => (wide = w)) };
+    const preview = mountPreview(container, host);
+    preview.update(rendered(), "notes/a.md");
+    const block = () => container.querySelector<HTMLElement>(".nodio-chart-block")!;
+    const button = () => block().querySelector<HTMLElement>('[data-tool="wide-chart"]')!;
+    expect(block().classList.contains("wide")).toBe(false);
+    expect(button().getAttribute("aria-label")).toBe("Full width");
+    click(button());
+    expect(host.onWideChart).toHaveBeenCalledWith(0, true);
+    expect(block().classList.contains("wide")).toBe(true);
+    expect(button().getAttribute("aria-label")).toBe("Narrow chart");
+    preview.update(rendered(), "notes/a.md");
+    expect(block().classList.contains("wide")).toBe(true);
+    click(button());
+    expect(host.onWideChart).toHaveBeenLastCalledWith(0, false);
+    expect(block().classList.contains("wide")).toBe(false);
   });
 });
 

@@ -80,6 +80,8 @@ export interface WorkspaceState {
   table_groups: Record<string, Record<string, string>>;
   /** Tables shown at the preview's full width (SPEC §8.6): note path → table ids (or tableN). */
   wide_tables: Record<string, string[]>;
+  /** Charts shown at the preview's full width: note path → `chartN` (position among its charts). */
+  wide_charts: Record<string, string[]>;
 }
 
 /** `nodio open [note | folder]` from the command line (SPEC §4.7). */

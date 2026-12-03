@@ -326,6 +326,40 @@ test("a preview table widens to the full width, is remembered, and narrows back 
     .toEqual({});
 });
 
+test("a chart widens to the preview's full width, remembered per note", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  await page.keyboard.press("Meta+KeyE"); // read mode: the preview alone, wider than the chart
+  const before = await mockFile(page, "Welcome.md");
+  const preview = page.getByTestId("preview-pane");
+  const chart = preview.locator(".nodio-chart-block").first();
+  const body = preview.locator(".markdown-body");
+  const narrowWidth = (await chart.locator("svg.nodio-chart").boundingBox())!.width;
+  await chart.hover();
+  await chart.getByRole("button", { name: "Full width" }).click();
+  await expect(chart).toHaveClass(/\bwide\b/);
+  const wideWidth = (await chart.locator("svg.nodio-chart").boundingBox())!.width;
+  expect(wideWidth).toBeGreaterThanOrEqual((await body.boundingBox())!.width - 96 - 1);
+  expect(wideWidth).toBeGreaterThan(narrowWidth);
+  await expect
+    .poll(async () => ((await mockCalls(page, "set_state")).at(-1) as { state: { wide_charts: unknown } })?.state.wide_charts)
+    .toEqual({ "Welcome.md": ["chart0"] });
+  expect(await mockFile(page, "Welcome.md")).toBe(before);
+
+  // Remembered: still wide after opening another note and coming back.
+  await page.keyboard.press("Meta+KeyE");
+  await openNote(page, "Lisbon");
+  await openNote(page, "Welcome to nodio");
+  await page.keyboard.press("Meta+KeyE");
+  await expect(chart).toHaveClass(/\bwide\b/);
+  await chart.hover();
+  await chart.getByRole("button", { name: "Narrow chart" }).click();
+  await expect(chart).not.toHaveClass(/\bwide\b/);
+  await expect
+    .poll(async () => ((await mockCalls(page, "set_state")).at(-1) as { state: { wide_charts: unknown } })?.state.wide_charts)
+    .toEqual({});
+});
+
 test("emoji: :shortcode completes, :name: converts, slash and Insert open the list", async ({ page }) => {
   await openApp(page);
   await page.keyboard.press("Meta+KeyN");

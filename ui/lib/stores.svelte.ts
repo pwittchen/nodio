@@ -168,6 +168,7 @@ export function defaultState(): WorkspaceState {
     user_named: [],
     table_groups: {},
     wide_tables: {},
+    wide_charts: {},
   };
 }
 
@@ -793,6 +794,8 @@ export class App {
         return !!(this.currentPath && id && this.state.wide_tables?.[this.currentPath]?.includes(id));
       },
       onWideTable: (table, wide) => this.setTableWide(table, wide),
+      isChartWide: (chart) => !!(this.currentPath && this.state.wide_charts?.[this.currentPath]?.includes(`chart${chart}`)),
+      onWideChart: (chart, wide) => this.setChartWide(chart, wide),
       onOpenNote: (path) => this.openNote(path),
       onOpenUrl: (url) => api.openUrl(url).catch((e) => this.toast(errorMessage(e), { kind: "error" })),
       sourceLines: (from, to) => {
@@ -902,6 +905,21 @@ export class App {
     if (ids.length) all[path] = ids;
     else delete all[path];
     this.state.wide_tables = all;
+    this.stateChanged();
+  }
+
+  /** Shows chart `index` (its position among the open note's charts) at the preview's full
+   *  width or in the readable column. Remembered per note; the Markdown never changes. */
+  setChartWide(index: number, wide: boolean): void {
+    const path = this.currentPath;
+    if (!path || index < 0) return;
+    const key = `chart${index}`;
+    const keys = (this.state.wide_charts?.[path] ?? []).filter((x) => x !== key);
+    if (wide) keys.push(key);
+    const all = { ...(this.state.wide_charts ?? {}) };
+    if (keys.length) all[path] = keys;
+    else delete all[path];
+    this.state.wide_charts = all;
     this.stateChanged();
   }
 
@@ -1085,6 +1103,7 @@ export class App {
     this.state.user_named = this.state.user_named.map(map);
     this.state.table_groups = Object.fromEntries(Object.entries(this.state.table_groups ?? {}).map(([note, g]) => [map(note), g]));
     this.state.wide_tables = Object.fromEntries(Object.entries(this.state.wide_tables ?? {}).map(([note, ids]) => [map(note), ids]));
+    this.state.wide_charts = Object.fromEntries(Object.entries(this.state.wide_charts ?? {}).map(([note, keys]) => [map(note), keys]));
     if (this.state.last_note) this.state.last_note = map(this.state.last_note);
     if (this.config.home.note && remapPath(this.config.home.note, from, to) !== this.config.home.note) {
       this.config.home.note = map(this.config.home.note);

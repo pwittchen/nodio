@@ -399,25 +399,34 @@ class Preview implements PreviewHandle {
     }
     for (const index of [...this.views.keys()]) if (!seen.has(index)) this.views.delete(index);
 
-    for (const block of this.body.querySelectorAll<HTMLElement>(".nodio-chart-block")) {
-      if (!block.querySelector("svg")) continue;
+    this.chartBlocks().forEach((block, index) => {
+      if (!block.classList.contains("nodio-chart-block") || !block.querySelector("svg")) return;
       const tools = el("div", "nodio-tools nodio-chart-tools", { contenteditable: "false" });
       tools.append(
         toolButton("copy-png", "Copy as PNG", icons.image),
         toolButton("save-png", "Save as PNG…", icons.download),
         toolButton("copy-svg", "Copy SVG", icons.code),
+        toolButton("wide-chart", "", ""),
       );
       block.prepend(tools);
-    }
+      this.setWide(block, this.host.isChartWide(index));
+    });
+  }
+
+  /** The note's chart blocks (rendered or failed) in document order: a chart's position here
+   *  is its index for view state. */
+  private chartBlocks(): HTMLElement[] {
+    return Array.from(this.body.querySelectorAll<HTMLElement>(".nodio-chart-block, .nodio-chart-error"));
   }
 
   /** The table's outermost element: the table, or the container of its groups. */
-  /** A table at the preview's full width or in the readable column, and its toggle button. */
+  /** A table or chart at the preview's full width or in the readable column, and its toggle button. */
   private setWide(wrap: HTMLElement, wide: boolean) {
     wrap.classList.toggle("wide", wide);
-    const button = wrap.querySelector<HTMLElement>(':scope > .nodio-tools [data-tool="wide"]');
+    const button = wrap.querySelector<HTMLElement>(':scope > .nodio-tools :is([data-tool="wide"], [data-tool="wide-chart"])');
     if (!button) return;
-    const label = wide ? "Narrow table" : "Full width";
+    const chart = button.dataset.tool === "wide-chart";
+    const label = wide ? (chart ? "Narrow chart" : "Narrow table") : "Full width";
     button.title = label;
     button.setAttribute("aria-label", label);
     button.setAttribute("aria-pressed", String(wide));
@@ -821,6 +830,16 @@ class Preview implements PreviewHandle {
       case "copy-svg": {
         const block = tool.closest<HTMLElement>(".nodio-chart-block");
         if (block) void this.exportChart(block, name);
+        break;
+      }
+      case "wide-chart": {
+        const block = tool.closest<HTMLElement>(".nodio-chart-block");
+        if (block) {
+          const wide = !block.classList.contains("wide");
+          this.setWide(block, wide);
+          this.anchors = null;
+          this.host.onWideChart(this.chartBlocks().indexOf(block), wide);
+        }
         break;
       }
     }
