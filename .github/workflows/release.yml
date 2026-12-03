@@ -18,8 +18,9 @@ env:
 
 jobs:
   # The tag names the version: unless the tagged commit already carries it
-  # (scripts/release.sh), commit the bump to master and move the tag onto that commit.
-  # Pushes made with GITHUB_TOKEN start no workflows, so this doesn't trigger itself or CI.
+  # (scripts/release.sh), commit the bump to master and build from that commit. The workflow
+  # never creates or moves tags: the release stays on the tag you pushed.
+  # Pushes made with GITHUB_TOKEN start no workflows, so this doesn't trigger CI.
   bump-version:
     runs-on: ubuntu-24.04
     outputs:
@@ -46,8 +47,6 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -q -a -m "Release $version"
             git push origin HEAD:master
-            git tag -f "$GITHUB_REF_NAME"
-            git push -f origin "refs/tags/$GITHUB_REF_NAME"
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -143,6 +142,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
           files: ${{ env.DMG }}
           fail_on_unmatched_files: true
 
