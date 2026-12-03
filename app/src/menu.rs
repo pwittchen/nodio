@@ -24,6 +24,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             // Not `PredefinedMenuItem::about`: the UI shows its own About panel, like kayet.
             &item(app, "about", "About nodio", None)?,
             &item(app, "check_for_updates", "Check for Updates…", None)?,
+            &item(app, "install_cli", "Install Command Line Tool…", None)?,
             &sep()?,
             &item(app, "settings", "Settings…", Some("CmdOrCtrl+,"))?,
             &sep()?,

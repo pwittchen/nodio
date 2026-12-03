@@ -80,6 +80,12 @@ export interface WorkspaceState {
   wide_tables: Record<string, string[]>;
 }
 
+/** `nodio open [note | folder]` from the command line (SPEC §4.7). */
+export interface CliOpen {
+  workspace: string | null; // absolute folder
+  note: string | null; // relative to `workspace`
+}
+
 export interface WorkspaceInfo {
   path: string; // absolute
   name: string; // folder name
@@ -412,6 +418,10 @@ export const api = {
   mcpClientConfig: (kind: "claude_code" | "claude_desktop" | "http") => invoke<string>("mcp_client_config", { kind }),
 
   checkForUpdates: () => invoke<{ latest: string | null; url: string; newer: boolean }>("check_for_updates"),
+  /** What `nodio open` asked for and the UI hasn't handled yet (SPEC §4.7). */
+  cliPending: () => invoke<CliOpen | null>("cli_pending"),
+  /** Links /usr/local/bin/nodio to the app binary; resolves to a message for a toast. */
+  installCli: () => invoke<string>("install_cli"),
 };
 
 // ───────────────────────────── events (Rust → UI) ─────────────────────────────
@@ -448,6 +458,8 @@ export const events = {
   mcpWrite: (cb: (w: McpWrite) => void): Promise<UnlistenFn> => listen<McpWrite>("mcp://write", (e) => cb(e.payload)),
   /** Native menu bar item chosen: id is a palette command id (see ui/lib/commands.ts). */
   menu: (cb: (id: string) => void): Promise<UnlistenFn> => listen<string>("menu", (e) => cb(e.payload)),
+  /** `nodio open` sent a request: fetch it with `api.cliPending()`. */
+  cliOpen: (cb: () => void): Promise<UnlistenFn> => listen("cli://open", () => cb()),
   /** Files dropped from Finder onto the window (absolute paths, window position in CSS px). */
   fileDrop: (cb: (d: { paths: string[]; x: number; y: number }) => void): Promise<UnlistenFn> =>
     listen<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop", (e) =>

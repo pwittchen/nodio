@@ -232,6 +232,48 @@ agents can read and work with the notes of the open workspace.
   by an agent shows a toast ("Claude updated Budget — Undo" when the note is open, using the
   client name from the MCP `initialize` handshake).
 
+### 4.7 Command line
+The app binary doubles as the `nodio` command (`nodio.app/Contents/MacOS/nodio`). The Homebrew
+cask links it; for the DMG, `nodio → Install Command Line Tool…` (menu and palette) links
+`/usr/local/bin/nodio` to it, asking for an administrator password when that folder isn't
+writable.
+
+- **App or CLI:** any argument means the CLI, except the ones macOS passes to apps (`-psn_…`,
+  `-NS…`, `-Apple…`). Without arguments, the binary is the CLI (prints help) when started
+  through a link or `$PATH`, and the app when started by its own path (Finder, `open`).
+- **Note commands** work on the files of the workspace — the one the app has open
+  (`[workspace] path`), or `-w / --workspace <folder>` — through the same code as the MCP
+  tools (4.6). They work whether the app runs or not; the app's watcher picks up the changes (an
+  open note with unsaved edits gets the "Changed on disk" banner). The CLI is the user, so it
+  can always write (the MCP access level doesn't apply). No delete command.
+
+  | Command | Does |
+  |---------|------|
+  | `list [--folder F] [--tag T]` (`ls`) | Notes: path, title, tags |
+  | `read <note> [--rendered]` (`cat`) | Raw Markdown, or with formulas replaced by values |
+  | `search <query> [--limit N]` | Full-text search (5.6) with matching lines |
+  | `tasks [--done \| --all] [--folder F]` | Checkboxes across the workspace, `path:line` |
+  | `toggle <note> <line>` | The safe toggle of 8.2 |
+  | `new <title> [--folder F] [--open]` | New note (4.2 naming); content from stdin when piped |
+  | `append <note> [text]`, `write <note>` | Append text or stdin; replace with stdin |
+  | `move <note> <folder>` | Move with images (4.4) |
+  | `check <note \| ->` | Problems as in `check_note`; exit code 1 when there are any |
+  | `table <note> [table] [--csv]` | A table's computed values (aligned text, CSV or JSON) |
+  | `eval <note> <formula>` | A formula in the scope of the note's tables (`=` optional) |
+  | `info`, `guide` | Workspace summary; the syntax guide of 4.6 |
+  | `open [note \| folder]` | Brings the app to the front, opening a note or a folder as workspace |
+  | `mcp` | The stdio bridge of 4.6 |
+
+  A `<note>` is a workspace path (`.md` optional), a file path inside the workspace, or a note
+  title (case-insensitive; ambiguous titles are an error listing the matches). Lines are
+  1-based. `--json` gives machine-readable output everywhere. Errors go to stderr with exit
+  code 1 (2 for usage errors).
+- **`nodio open`** talks to the running app over a control socket, `~/.nodio/app.sock`
+  (owner-only; one JSON request `{workspace, note}` per connection, answered `ok` /
+  `error: …`). When nothing answers, it starts the app (`open` on the bundle) and retries for up
+  to 20s. The app keeps the request until the UI picks it up (also at startup), switches
+  workspace when needed and opens the note.
+
 ## 5. Window & Layout
 
 ```
@@ -835,6 +877,8 @@ nodio/
 │   │   ├── themes.rs          # bundled + user themes
 │   │   ├── export.rs          # HTML / PDF export
 │   │   ├── mcp.rs             # MCP server (rmcp, Streamable HTTP on 127.0.0.1) + stdio bridge
+│   │   ├── cli.rs             # `nodio <command>`: the binary as a CLI (4.7)
+│   │   ├── control.rs         # control socket for `nodio open`, Install Command Line Tool
 │   │   └── update.rs          # update check & install (as kayet)
 │   ├── capabilities/
 │   └── tauri.conf.json

@@ -5,7 +5,7 @@
 mod bridge;
 mod server;
 mod token;
-mod tools;
+pub mod tools;
 
 use std::sync::{Arc, Mutex};
 

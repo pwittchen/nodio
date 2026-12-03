@@ -51,6 +51,8 @@ y: Amount
 - Git awareness: branch, GitHub remote, uncommitted changes in the sidebar footer.
 - Built-in MCP server (off by default) so AI agents like Claude Code can read your notes,
   tasks and computed tables — and, if you allow it, write notes.
+- A `nodio` command line tool: list, read, search, create and append to notes, check tasks,
+  print computed tables, evaluate formulas, and open notes in the app.
 
 ## Install
 
@@ -61,6 +63,25 @@ brew install --cask pwittchen/tap/nodio
 ```
 
 Or download `nodio-macos-aarch64.dmg` from the [latest release](https://github.com/pwittchen/nodio/releases/latest).
+
+### Command line
+
+The Homebrew cask links the `nodio` command. With the DMG, choose **nodio → Install Command Line
+Tool…** (or the same command in the palette) to link it into `/usr/local/bin`.
+
+```sh
+nodio list --tag project            # notes with a tag
+nodio search "quarterly report"     # full-text search
+nodio tasks                         # open tasks across the workspace
+nodio toggle work/Plan.md 12        # check the task on line 12
+nodio table Budget --csv            # a table's computed values
+nodio eval Budget "SUM(expenses![Amount])"
+echo "- [ ] call Anna" | nodio append Inbox
+nodio open Budget                   # show the note in the app
+```
+
+See [docs/cli.md](docs/cli.md) for every command, and
+[docs/formulas-and-charts.md](docs/formulas-and-charts.md) for tables, formulas and charts.
 
 ## Development
 
@@ -83,7 +104,7 @@ Layout (SPEC §11):
 | `crates/nodio-sheet` | Formula engine: parser, evaluator, dependency graph, formats |
 | `crates/nodio-chart` | ` ```chart ` spec parser and SVG renderer |
 | `crates/nodio-core` | Note model, render pipeline, tables as text, tasks, images, workspace index |
-| `app/` | Tauri app: commands, watcher, git, config, themes, export, MCP server |
+| `app/` | Tauri app: commands, watcher, git, config, themes, export, MCP server, CLI |
 | `ui/` | Svelte 5 + TypeScript frontend, CodeMirror 6 editor |
 | `themes/` | Bundled themes (same format as kayet / nox) |
 

@@ -2,8 +2,10 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cli;
 mod commands;
 mod config;
+mod control;
 mod export;
 mod fs_ops;
 mod git;
@@ -21,15 +23,17 @@ use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, WindowEvent};
 use state::AppState;
 
 fn main() {
-    // `nodio mcp`: the stdio bridge for MCP clients that only speak stdio (SPEC §4.6).
-    if std::env::args().nth(1).as_deref() == Some("mcp") {
-        std::process::exit(mcp::run_stdio_bridge());
+    // `nodio <command>`: the command line (SPEC §4.7), `nodio mcp` included (§4.6).
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if cli::wanted(&args) {
+        std::process::exit(cli::main(args));
     }
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::new())
+        .manage(control::Pending::default())
         .menu(menu::build)
         .on_menu_event(|app, event| {
             let _ = app.emit("menu", event.id().0.as_str());
@@ -52,6 +56,7 @@ fn main() {
                 }
             }
             state.mcp.start_if_enabled(app.handle());
+            control::serve(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 let g = &cfg.window;
                 let _ = window.set_size(LogicalSize::new(g.width, g.height));
@@ -150,6 +155,8 @@ fn main() {
             commands::mcp_regenerate_token,
             commands::mcp_client_config,
             commands::check_for_updates,
+            control::cli_pending,
+            control::install_cli,
         ])
         .run(tauri::generate_context!())
         .expect("error while running nodio");

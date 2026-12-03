@@ -7,6 +7,7 @@ import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialo
 import {
   api,
   events,
+  type CliOpen,
   type Config,
   type FsChanged,
   type GitFileStatus,
@@ -325,6 +326,7 @@ export class App {
     this.ready = true;
     if (this.workspace) await this.loadWorkspace(true);
     if (this.config.mcp.enabled) this.refreshMcp();
+    await this.handleCliOpen();
     api.listThemes().then((t) => (this.themes = t)).catch(() => {});
   }
 
@@ -364,6 +366,7 @@ export class App {
     events.mcpStatus((s) => (this.mcp = s));
     events.mcpWrite((w) => this.onMcpWrite(w));
     events.menu((id) => this.runCommand(id));
+    events.cliOpen(() => this.handleCliOpen());
     events.fileDrop((d) => this.onFileDrop(d.paths, d.x, d.y));
 
     try {
@@ -1693,6 +1696,32 @@ export class App {
     const next = !this.config.mcp.enabled;
     await this.setMcpEnabled(next);
     if (this.config.mcp.enabled === next) this.toast(next ? "MCP server on" : "MCP server off");
+  }
+
+  // ───────────────────────────── command line ─────────────────────────────
+
+  /** `nodio open [note | folder]` (SPEC §4.7): switch workspace if needed, open the note. */
+  async handleCliOpen(): Promise<void> {
+    let req: CliOpen | null = null;
+    try {
+      req = await api.cliPending();
+    } catch {
+      return;
+    }
+    if (!req) return;
+    if (req.workspace && req.workspace !== this.workspace?.path) {
+      await this.openWorkspace(req.workspace);
+      if (req.workspace !== this.workspace?.path) return;
+    }
+    if (req.note) await this.openNote(req.note);
+  }
+
+  async installCli(): Promise<void> {
+    try {
+      this.toast(await api.installCli());
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
   }
 
   // ───────────────────────────── updates ─────────────────────────────

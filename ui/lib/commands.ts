@@ -73,6 +73,7 @@ export const commands: Command[] = [
   { id: "about", title: "About nodio", menu: true, run: (c) => c.openAbout() },
   { id: "check_for_updates", title: "Check for Updates…", menu: true, run: (c) => c.checkForUpdates() },
   { id: "toggle_mcp", title: "Toggle MCP Server", run: (c) => c.toggleMcp() },
+  { id: "install_cli", title: "Install Command Line Tool…", menu: true, run: (c) => c.installCli() },
 
   // ── images & export
   { id: "clean_up_images", title: "Clean Up Unused Images…", when: ws, run: (c) => c.openImageCleanup() },
