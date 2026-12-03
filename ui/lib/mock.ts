@@ -837,6 +837,7 @@ export function installMock(): MockBackend {
     check_for_updates: () => ({ kind: "up-to-date", current: "0.1.0" }),
     install_update: () => "download",
     restart_app: () => undefined,
+    hide_window: () => undefined,
     "plugin:dialog|open": (a) => (a.options?.directory ? "/Users/mock/Documents/other-notes" : "/Users/mock/Pictures/photo.png"),
     "plugin:dialog|save": (a) => `/Users/mock/Desktop/${a.options?.defaultPath ?? "export"}`,
   };

@@ -374,14 +374,12 @@ export class App {
     events.fileDrop((d) => this.onFileDrop(d.paths, d.x, d.y));
 
     try {
+      // The close button hides the window (like a native macOS app); ⌘Q quits. Hiding loses
+      // nothing — the open note stays in memory — but autosave still saves it now.
       getCurrentWindow().onCloseRequested(async (ev) => {
-        if (!this.dirty) return;
-        if (this.autosave || this.isConfigNote) {
-          await this.save();
-          return;
-        }
-        const ok = await this.confirmUnsaved();
-        if (!ok) ev.preventDefault();
+        ev.preventDefault();
+        if (this.dirty && (this.autosave || this.isConfigNote)) await this.save();
+        await api.hideWindow();
       });
     } catch {
       /* no window (tests) */

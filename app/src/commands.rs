@@ -1081,6 +1081,30 @@ pub fn restart_app(app: AppHandle, state: State<AppState>) {
     app.request_restart();
 }
 
+/// The window's close button hides the window instead of quitting (SPEC §5.13); the Dock icon,
+/// a menu command or `nodio open` bring it back, `⌘Q` quits. A full-screen window leaves full
+/// screen first, so no empty Space is left behind.
+#[tauri::command]
+pub fn hide_window(window: tauri::WebviewWindow, state: State<AppState>) {
+    state.save_config();
+    if !window.is_fullscreen().unwrap_or(false) {
+        let _ = window.hide();
+        return;
+    }
+    let _ = window.set_fullscreen(false);
+    std::thread::spawn(move || {
+        // The exit animation takes about half a second; hide once it has finished.
+        for _ in 0..40 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            if !window.is_fullscreen().unwrap_or(false) {
+                break;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let _ = window.hide();
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

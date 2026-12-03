@@ -424,6 +424,7 @@ export const api = {
   installUpdate: () => invoke<"installed" | "cancelled" | "download">("install_update"),
   /** Restarts into the update just installed. */
   restartApp: () => invoke<void>("restart_app"),
+  hideWindow: () => invoke<void>("hide_window"),
   /** What `nodio open` asked for and the UI hasn't handled yet (SPEC §4.7). */
   cliPending: () => invoke<CliOpen | null>("cli_pending"),
   /** Links /usr/local/bin/nodio to the app binary; resolves to a message for a toast. */

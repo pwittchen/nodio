@@ -80,7 +80,7 @@ fn handle(app: &AppHandle, stream: &UnixStream) {
     let _ = writeln!(w, "{reply}");
 }
 
-fn bring_to_front(app: &AppHandle) {
+pub(crate) fn bring_to_front(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     let _ = app.show();
     if let Some(w) = app.get_webview_window("main") {

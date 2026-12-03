@@ -36,6 +36,13 @@ fn main() {
         .manage(control::Pending::default())
         .menu(menu::build)
         .on_menu_event(|app, event| {
+            // A command chosen while the window is hidden (closed) brings it back first.
+            let hidden = app
+                .get_webview_window("main")
+                .is_some_and(|w| !w.is_visible().unwrap_or(true));
+            if hidden {
+                control::bring_to_front(app);
+            }
             let _ = app.emit("menu", event.id().0.as_str());
         })
         .register_asynchronous_uri_scheme_protocol("nodio-img", |ctx, request, responder| {
@@ -158,11 +165,21 @@ fn main() {
             commands::check_for_updates,
             commands::install_update,
             commands::restart_app,
+            commands::hide_window,
             control::cli_pending,
             control::install_cli,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running nodio");
+        .build(tauri::generate_context!())
+        .expect("error while building nodio")
+        .run(|app, event| {
+            // Clicking the Dock icon shows the window again after it was closed (hidden).
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                control::bring_to_front(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }
 
 fn remember_geometry(window: &tauri::Window, state: &AppState) {

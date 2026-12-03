@@ -494,6 +494,15 @@ Three regions, left to right:
 - The `hdiutil`, `codesign`, `ditto` and `osascript` system tools do the disk-image, signature
   and privileged work; downloads use the app's existing HTTP client.
 
+### 5.13 Closing the window
+
+- Like a native macOS app (e.g. zora), the window's close button (and `Window → Close Window`)
+  hides the window; nodio keeps running in the Dock with the open note, the MCP server and
+  the watcher. A full-screen window leaves full screen first. With autosave on, the open note
+  is saved; with it off, unsaved edits simply stay in the editor.
+- Clicking the Dock icon, choosing a menu command or `nodio open` shows the window again where
+  it was. `⌘Q` (`nodio → Quit`) quits.
+
 ## 6. Editor
 
 - CodeMirror 6, Markdown mode, no gutter / line numbers by default (`[editor] line_numbers`).
