@@ -13,7 +13,7 @@
     { id: "appearance", label: "Appearance", icon: "palette" },
     { id: "editor", label: "Editor", icon: "pencil" },
     { id: "sheets", label: "Sheets", icon: "table" },
-    { id: "integrations", label: "Integrations", icon: "plug" },
+    { id: "integrations", label: "MCP", icon: "plug" },
     { id: "about", label: "About", icon: "info" },
   ];
 

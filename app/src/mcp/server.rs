@@ -385,7 +385,7 @@ pub fn check_request(headers: &HeaderMap, token: &str) -> Result<(), (StatusCode
     if given.is_empty() || !ct_eq(given.as_bytes(), token.as_bytes()) {
         return Err((
             StatusCode::UNAUTHORIZED,
-            "Unauthorized: a valid Authorization: Bearer <token> header is required (nodio Settings → Integrations)",
+            "Unauthorized: a valid Authorization: Bearer <token> header is required (nodio Settings → MCP)",
         ));
     }
     Ok(())

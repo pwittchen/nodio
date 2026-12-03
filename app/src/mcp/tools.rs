@@ -251,7 +251,7 @@ pub fn call(ctx: &Ctx, name: &str, a: Json) -> Result<(Output, Option<WriteInfo>
         .find(|d| d.name == name)
         .ok_or_else(|| format!("unknown tool: {name}"))?;
     if def.write && ctx.access != Access::ReadWrite {
-        return Err("nodio's MCP server is read-only: allow \"Read & write\" in nodio Settings → Integrations to change notes".into());
+        return Err("nodio's MCP server is read-only: allow \"Read & write\" in nodio Settings → MCP to change notes".into());
     }
     let ws = ctx.ws;
     let read = |o: Output| Ok((o, None));

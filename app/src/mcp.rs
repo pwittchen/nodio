@@ -265,7 +265,7 @@ fn note_of(store: &token::Store) -> Option<String> {
     }
 }
 
-/// Snippets for Settings → Integrations → Copy client config.
+/// Snippets for Settings → MCP → Copy client config.
 fn client_snippet(kind: &str, port: u16, token: Option<&str>) -> Result<String, String> {
     let url = format!("http://127.0.0.1:{port}/mcp");
     let need_token =

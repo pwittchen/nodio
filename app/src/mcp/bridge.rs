@@ -13,7 +13,7 @@ use serde_json::{Value as Json, json};
 use super::token::{self, Endpoint};
 
 pub const NOT_RUNNING: &str =
-    "nodio is not running or its MCP server is off — turn it on in Settings → Integrations";
+    "nodio is not running or its MCP server is off — turn it on in Settings → MCP";
 
 type Out = Arc<Mutex<Box<dyn Write + Send>>>;
 

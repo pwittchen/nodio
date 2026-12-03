@@ -92,7 +92,7 @@ your notes folder except notes, folders and `.img/` folders.
 
 ### MCP
 
-Turn the server on in Settings → Integrations, then use **Copy client config**, e.g. for
+Turn the server on in Settings → MCP, then use **Copy client config**, e.g. for
 Claude Code:
 
 ```sh

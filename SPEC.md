@@ -178,7 +178,7 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
 nodio ships a built-in [Model Context Protocol](https://modelcontextprotocol.io) server so AI
 agents can read and work with the notes of the open workspace.
 
-- **Off by default.** Turned on / off in Settings → Integrations (`[mcp] enabled`), or with
+- **Off by default.** Turned on / off in Settings → MCP (`[mcp] enabled`), or with
   `Toggle MCP Server` in the palette. The change applies immediately — turning it off stops the
   server and closes connected sessions. The state is persisted.
 - **Transport:** Streamable HTTP on `127.0.0.1` only (never other interfaces), default port
@@ -228,7 +228,7 @@ agents can read and work with the notes of the open workspace.
   in the editor with unsaved edits gets the "Changed on disk" banner (4.2) rather than being
   overwritten silently. Images are never written over MCP in v1.
 - **Visibility:** while the server is on, a small MCP icon shows in the sidebar footer (tooltip:
-  URL and number of connected clients; click opens Settings → Integrations). Each write made
+  URL and number of connected clients; click opens Settings → MCP). Each write made
   by an agent shows a toast ("Claude updated Budget — Undo" when the note is open, using the
   client name from the MCP `initialize` handshake).
 
@@ -414,7 +414,7 @@ Three regions, left to right:
   - **Editor** — spell check, smart Markdown, table auto-format, vim keys (off).
   - **Sheets** — number locale (decimal / thousands separators), default currency, date
     format, inline formulas on/off (see 8.6).
-  - **Integrations** — **MCP server** on/off switch (see 4.6), access level (read only /
+  - **MCP** — **MCP server** on/off switch (see 4.6), access level (read only /
     read & write), port, status line (running at `http://127.0.0.1:7339/mcp` · n clients),
     token (masked, Copy / Regenerate), and **Copy client config** buttons that put a ready
     snippet on the clipboard for Claude Code (`claude mcp add …`), Claude Desktop (stdio bridge
@@ -968,7 +968,7 @@ date_format = "YYYY-MM-DD"
 inline_formulas = true
 
 [mcp]
-enabled = false                  # MCP server on / off (Settings → Integrations)
+enabled = false                  # MCP server on / off (Settings → MCP)
 access = "read"                  # "read" | "read_write"
 port = 7339                      # 127.0.0.1 only; token is kept in the macOS Keychain
 

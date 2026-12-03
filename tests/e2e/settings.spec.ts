@@ -6,7 +6,7 @@ test("settings switch the MCP server on and off", async ({ page }) => {
   await page.keyboard.press("Meta+Comma");
   const settings = page.getByRole("dialog", { name: "Settings" });
   await expect(settings).toBeVisible();
-  await settings.getByRole("tab", { name: "Integrations" }).click();
+  await settings.getByRole("tab", { name: "MCP" }).click();
   await expect(settings.getByTestId("mcp-status")).toHaveText(/Off/);
   await settings.getByTestId("mcp-switch").check();
   await expect(settings.getByTestId("mcp-status")).toContainText("Running at http://127.0.0.1:7339/mcp");
@@ -16,7 +16,7 @@ test("settings switch the MCP server on and off", async ({ page }) => {
   const indicator = page.getByTestId("mcp-indicator");
   await expect(indicator).toBeVisible();
   await indicator.click();
-  await expect(settings.getByRole("tab", { name: "Integrations" })).toHaveAttribute("aria-selected", "true");
+  await expect(settings.getByRole("tab", { name: "MCP" })).toHaveAttribute("aria-selected", "true");
   await settings.getByTestId("mcp-switch").uncheck();
   await expect(settings.getByTestId("mcp-status")).toHaveText(/Off/);
   await expect(indicator).toBeHidden();
