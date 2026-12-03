@@ -58,7 +58,8 @@ export interface Config {
     inline_formulas: boolean;
   };
   mcp: { enabled: boolean; access: "read" | "read_write"; port: number };
-  updates: { check_automatically: boolean };
+  /** `skipped_version`: a release Skip This Version hid from automatic checks (absent when none). */
+  updates: { check_automatically: boolean; skipped_version?: string };
 }
 
 /** Per-workspace UI state, stored in ~/.nodio/workspaces/<hash>.toml. */
@@ -417,7 +418,12 @@ export const api = {
   mcpRegenerateToken: () => invoke<McpStatus>("mcp_regenerate_token"),
   mcpClientConfig: (kind: "claude_code" | "claude_desktop" | "http") => invoke<string>("mcp_client_config", { kind }),
 
-  checkForUpdates: () => invoke<{ latest: string | null; url: string; newer: boolean }>("check_for_updates"),
+  /** Looks for a newer release on GitHub (SPEC §5.12). */
+  checkForUpdates: () => invoke<UpdateChecked>("check_for_updates"),
+  /** Installs the release the last check found; `download`: nodio can't replace itself, open its page. */
+  installUpdate: () => invoke<"installed" | "cancelled" | "download">("install_update"),
+  /** Restarts into the update just installed. */
+  restartApp: () => invoke<void>("restart_app"),
   /** What `nodio open` asked for and the UI hasn't handled yet (SPEC §4.7). */
   cliPending: () => invoke<CliOpen | null>("cli_pending"),
   /** Links /usr/local/bin/nodio to the app binary; resolves to a message for a toast. */
@@ -440,6 +446,11 @@ export interface Notice {
   action: { label: string; command: string } | null;
 }
 
+/** What an update check found (also emitted as `update://checked` by background checks). */
+export type UpdateChecked =
+  | { kind: "available"; version: string; current: string; page: string }
+  | { kind: "up-to-date"; current: string };
+
 /** An MCP client changed a note (SPEC §4.6 "Visibility"). */
 export interface McpWrite {
   client: string;
@@ -458,6 +469,8 @@ export const events = {
   mcpWrite: (cb: (w: McpWrite) => void): Promise<UnlistenFn> => listen<McpWrite>("mcp://write", (e) => cb(e.payload)),
   /** Native menu bar item chosen: id is a palette command id (see ui/lib/commands.ts). */
   menu: (cb: (id: string) => void): Promise<UnlistenFn> => listen<string>("menu", (e) => cb(e.payload)),
+  /** A background check found a newer release that wasn't skipped. */
+  updateAvailable: (cb: (u: UpdateChecked) => void): Promise<UnlistenFn> => listen<UpdateChecked>("update://checked", (e) => cb(e.payload)),
   /** `nodio open` sent a request: fetch it with `api.cliPending()`. */
   cliOpen: (cb: () => void): Promise<UnlistenFn> => listen("cli://open", () => cb()),
   /** Files dropped from Finder onto the window (absolute paths, window position in CSS px). */

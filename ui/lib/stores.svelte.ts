@@ -26,6 +26,7 @@ import {
   type TaskItem,
   type Theme,
   type TreeNode,
+  type UpdateChecked,
   type WorkspaceInfo,
   type WorkspaceState,
   type FunctionInfo,
@@ -367,6 +368,9 @@ export class App {
     events.mcpWrite((w) => this.onMcpWrite(w));
     events.menu((id) => this.runCommand(id));
     events.cliOpen(() => this.handleCliOpen());
+    events.updateAvailable((u) => {
+      if (u.kind === "available") void this.offerUpdate(u, false);
+    });
     events.fileDrop((d) => this.onFileDrop(d.paths, d.x, d.y));
 
     try {
@@ -1726,25 +1730,69 @@ export class App {
 
   // ───────────────────────────── updates ─────────────────────────────
 
+  /** Check for Updates… (menu, palette, About, Settings): also reports "up to date" and failures. */
   async checkForUpdates(): Promise<void> {
     try {
       const r = await api.checkForUpdates();
-      if (!r.newer) {
-        this.toast(`You're up to date — nodio ${this.version}`);
-        return;
-      }
-      const a = await this.ask({
-        title: `nodio ${r.latest ?? ""} is available`,
-        message: `You have ${this.version}.`,
-        buttons: [
-          { id: "later", label: "Later" },
-          { id: "download", label: "Download", primary: true },
-        ],
-      });
-      if (a.button === "download") await api.openUrl(r.url);
+      if (r.kind === "up-to-date") this.toast(`You're up to date — nodio ${r.current}`);
+      else await this.offerUpdate(r, true);
     } catch (e) {
       this.toast(errorMessage(e), { kind: "error" });
     }
+  }
+
+  private updating = false;
+
+  /**
+   * Offers a newer release: Update installs it and restarts, Skip This Version keeps automatic
+   * checks from offering it again, Later does nothing (SPEC §5.12).
+   */
+  async offerUpdate(u: Extract<UpdateChecked, { kind: "available" }>, manual: boolean): Promise<void> {
+    // An automatic offer never replaces a dialog that is open; the next check offers it again.
+    if (this.updating || (!manual && this.dialog)) return;
+    const a = await this.ask({
+      title: `nodio ${u.version} is available`,
+      message: `You have ${u.current}. nodio restarts to finish updating.`,
+      buttons: [
+        { id: "skip", label: "Skip This Version" },
+        { id: "later", label: "Later" },
+        { id: "update", label: "Update", primary: true },
+      ],
+    });
+    if (a.button === "skip") {
+      this.config.updates.skipped_version = u.version;
+      this.configChanged();
+      return;
+    }
+    if (a.button !== "update") return;
+    this.updating = true;
+    this.toast(`Downloading nodio ${u.version}…`);
+    try {
+      const r = await api.installUpdate();
+      if (r === "download") await api.openUrl(u.page);
+      else if (r === "installed") await this.restartAfterUpdate(u.version);
+    } catch (e) {
+      const b = await this.ask({
+        title: "Couldn't install the update",
+        message: `${errorMessage(e)}\n\nYou can download nodio ${u.version} instead.`,
+        buttons: [
+          { id: "cancel", label: "Cancel" },
+          { id: "download", label: "Download", primary: true },
+        ],
+      });
+      if (b.button === "download") await api.openUrl(u.page);
+    } finally {
+      this.updating = false;
+    }
+  }
+
+  /** Saves (or asks about) the open note, then restarts into the new version. */
+  private async restartAfterUpdate(version: string): Promise<void> {
+    if (!(await this.leaveCurrent())) {
+      this.toast(`nodio ${version} starts the next time you open nodio`);
+      return;
+    }
+    await api.restartApp();
   }
 
   // ───────────────────────────── panels ─────────────────────────────

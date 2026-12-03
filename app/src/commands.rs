@@ -1058,11 +1058,27 @@ pub fn mcp_client_config(app: AppHandle, state: State<AppState>, kind: String) -
     state.mcp.client_config(&app, &kind)
 }
 
+/// Manual check (Check for Updates…); background checks emit `update://checked` instead.
 #[tauri::command]
-pub async fn check_for_updates() -> Res<crate::update::UpdateInfo> {
-    tauri::async_runtime::spawn_blocking(crate::update::check)
+pub async fn check_for_updates(app: AppHandle) -> Res<crate::update::Checked> {
+    tauri::async_runtime::spawn_blocking(move || crate::update::check(&app))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Installs the release the last check found in place of the running app.
+#[tauri::command]
+pub async fn install_update() -> Res<crate::update::InstallOutcome> {
+    tauri::async_runtime::spawn_blocking(crate::update::install)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Restarts into the update just installed (the UI has saved the open note).
+#[tauri::command]
+pub fn restart_app(app: AppHandle, state: State<AppState>) {
+    state.save_config();
+    app.request_restart();
 }
 
 #[cfg(test)]

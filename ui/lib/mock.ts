@@ -834,7 +834,9 @@ export function installMock(): MockBackend {
         : JSON.stringify({ mcpServers: { nodio: { command: "/Applications/nodio.app/Contents/MacOS/nodio", args: ["mcp"] } } }, null, 2),
     cli_pending: () => null,
     install_cli: () => "Installed the nodio command in /usr/local/bin/nodio — run `nodio help` in a terminal",
-    check_for_updates: () => ({ latest: "0.1.0", url: "https://github.com/pwittchen/nodio/releases", newer: false }),
+    check_for_updates: () => ({ kind: "up-to-date", current: "0.1.0" }),
+    install_update: () => "download",
+    restart_app: () => undefined,
     "plugin:dialog|open": (a) => (a.options?.directory ? "/Users/mock/Documents/other-notes" : "/Users/mock/Pictures/photo.png"),
     "plugin:dialog|save": (a) => `/Users/mock/Desktop/${a.options?.defaultPath ?? "export"}`,
   };

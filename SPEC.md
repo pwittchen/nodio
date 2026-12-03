@@ -475,6 +475,26 @@ Three regions, left to right:
 - It closes with `Esc`, its close button or a click outside and never touches the open note;
   links open in the default browser. Update check results appear over the panel.
 
+### 5.12 App updates
+- nodio looks for a newer release on GitHub (the latest non-draft, non-prerelease release of
+  `pwittchen/nodio`) ~10s after launch and once a day while running, unless
+  `[updates] check_automatically = false`. Development builds never check on their own.
+- `nodio → Check for Updates…` (or the palette, About or Settings) checks right away and also
+  reports when nodio is up to date (toast) or the check failed.
+- A newer version is offered in a dialog (5.9): **Update**, **Skip This Version** (stored as
+  `[updates] skipped_version`; automatic checks don't offer it again, a manual check still
+  does) or **Later**. An automatic offer never replaces a dialog that is already open.
+- **Update** downloads the release's `nodio-macos-<arch>.dmg`, verifies that the app inside has
+  a valid signature from the same Developer ID team as the running app and replaces the running
+  `nodio.app` with it (asking for an administrator password if its folder isn't writable; the
+  old app is restored if that fails). nodio then saves the open note (or asks, with autosave
+  off) and restarts; if that is cancelled, the new version starts next time.
+- When nodio can't update itself (unsigned build, run from a disk image or a translocated copy,
+  no `.dmg` for its architecture) the release page opens in the browser instead; when the
+  install fails, a dialog offers the release page.
+- The `hdiutil`, `codesign`, `ditto` and `osascript` system tools do the disk-image, signature
+  and privileged work; downloads use the app's existing HTTP client.
+
 ## 6. Editor
 
 - CodeMirror 6, Markdown mode, no gutter / line numbers by default (`[editor] line_numbers`).
@@ -940,13 +960,13 @@ nodio/
 | `git_status() -> Option<GitInfo>` | Repo, branch, remote kind, dirty count, ahead / behind, last commit |
 | `export_html / export_pdf / export_csv` | Exports |
 | `list_themes / get_theme` | Themes |
-| `check_for_updates / answer_update` | Updates (as kayet) |
+| `check_for_updates / install_update / restart_app` | Updates (5.12) |
 | `mcp_set_enabled(bool)` / `mcp_status() -> McpStatus` | Start / stop the MCP server; URL, port, clients |
 | `mcp_regenerate_token()` / `mcp_client_config(kind) -> String` | Token and client config snippets |
 
 ### 11.4 Events (Rust → UI)
 `fs://changed` (tree / note changed on disk), `index://updated`, `git://changed`,
-`theme://changed`, `notice` (toast), `update://…`, `mcp://status` (server started / stopped,
+`theme://changed`, `notice` (toast), `update://checked` (a background check found a newer release), `mcp://status` (server started / stopped,
 clients connected).
 
 ### 11.5 Security
@@ -1017,7 +1037,8 @@ access = "read"                  # "read" | "read_write"
 port = 7339                      # 127.0.0.1 only; token is kept in the macOS Keychain
 
 [updates]
-check_automatically = true
+check_automatically = true       # look for a new release at launch and once a day (see 5.12)
+# skipped_version = "0.3.0"      # written by Skip This Version
 ```
 
 Per-workspace state — `~/.nodio/workspaces/<hash>.toml`: table groupings of the preview

@@ -57,6 +57,7 @@ fn main() {
             }
             state.mcp.start_if_enabled(app.handle());
             control::serve(app.handle());
+            update::start_background_checks(app.handle());
             if let Some(window) = app.get_webview_window("main") {
                 let g = &cfg.window;
                 let _ = window.set_size(LogicalSize::new(g.width, g.height));
@@ -155,6 +156,8 @@ fn main() {
             commands::mcp_regenerate_token,
             commands::mcp_client_config,
             commands::check_for_updates,
+            commands::install_update,
+            commands::restart_app,
             control::cli_pending,
             control::install_cli,
         ])

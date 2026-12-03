@@ -217,12 +217,16 @@ impl Default for McpCfg {
 #[serde(default)]
 pub struct UpdatesCfg {
     pub check_automatically: bool,
+    /// A release the user chose to skip: background checks don't offer it again.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub skipped_version: String,
 }
 
 impl Default for UpdatesCfg {
     fn default() -> Self {
         UpdatesCfg {
             check_automatically: true,
+            skipped_version: String::new(),
         }
     }
 }
