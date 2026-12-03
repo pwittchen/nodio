@@ -14,6 +14,14 @@ export async function openApp(page: Page, query = ""): Promise<void> {
   await expect(page.locator(".shell")).toBeVisible();
 }
 
+/** Switches to the side-by-side layout (editor and preview at once; the default is one at a time). */
+export async function sideBySide(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.ui.side_by_side = true;
+  });
+}
+
 export async function openNote(page: Page, title: string): Promise<void> {
   await page.keyboard.press("Meta+KeyP");
   const palette = page.getByRole("dialog", { name: "Command palette" });

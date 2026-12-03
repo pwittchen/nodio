@@ -57,6 +57,8 @@ pub struct UiCfg {
     pub sidebar_visible: bool,
     pub sidebar_width: u32,
     pub preview_visible: bool,
+    /// Editor and preview side by side; off: one of the two at a time.
+    pub side_by_side: bool,
     pub preview_split: f64,
     pub library_view: String,
     pub strike_done_tasks: bool,
@@ -77,6 +79,7 @@ impl Default for UiCfg {
             sidebar_visible: true,
             sidebar_width: 248,
             preview_visible: true,
+            side_by_side: false,
             preview_split: 0.5,
             library_view: "list".into(),
             strike_done_tasks: true,

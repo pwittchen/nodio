@@ -22,6 +22,8 @@ export interface Config {
     sidebar_visible: boolean;
     sidebar_width: number;
     preview_visible: boolean;
+    /** Editor and preview side by side; off (default): one of the two at a time. */
+    side_by_side: boolean;
     preview_split: number;
     library_view: "list" | "grid";
     strike_done_tasks: boolean;

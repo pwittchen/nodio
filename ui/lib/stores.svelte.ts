@@ -120,6 +120,7 @@ export function defaultConfig(): Config {
       sidebar_visible: true,
       sidebar_width: 248,
       preview_visible: true,
+      side_by_side: false,
       preview_split: 0.5,
       library_view: "list",
       strike_done_tasks: true,
@@ -268,8 +269,12 @@ export class App {
   get readMode(): boolean {
     return !!this.currentPath && !this.isConfigNote && this.readModes.includes(this.currentPath);
   }
+  /** Editor and preview may show side by side (SPEC §5.4); off: one of the two at a time. */
+  get sideBySide(): boolean {
+    return this.config.ui.side_by_side;
+  }
   get previewShown(): boolean {
-    return !this.isConfigNote && (this.readMode || this.config.ui.preview_visible);
+    return !this.isConfigNote && (this.readMode || (this.sideBySide && this.config.ui.preview_visible));
   }
   get autosave(): boolean {
     return this.config.notes.autosave;
@@ -655,18 +660,20 @@ export class App {
     this.configChanged();
   }
 
-  /** The editor can be hidden only while the preview shows, so one of the two always does. */
+  /** The editor can be hidden only while the preview shows, so one of the two always does
+   *  (one at a time: always — hiding one shows the other). */
   get canToggleEditor(): boolean {
-    return this.readMode || this.config.ui.preview_visible;
+    return !this.sideBySide || this.readMode || this.config.ui.preview_visible;
   }
 
-  /** The preview can be hidden only while the editor shows (not in read mode). */
+  /** The preview can be hidden only while the editor shows (not in read mode); one at a time: always. */
   get canTogglePreview(): boolean {
-    return !this.readMode;
+    return !this.sideBySide || !this.readMode;
   }
 
   togglePreview(): void {
     if (!this.canTogglePreview) return;
+    if (!this.sideBySide) return this.toggleReadMode();
     this.config.ui.preview_visible = !this.config.ui.preview_visible;
     this.configChanged();
     if (this.previewShown) this.renderNow();
@@ -677,8 +684,20 @@ export class App {
     const p = this.currentPath;
     if (!p || this.isConfigNote || !this.canToggleEditor) return;
     this.readModes = this.readModes.includes(p) ? this.readModes.filter((x) => x !== p) : [...this.readModes, p];
-    if (this.readMode) this.renderNow();
-    else tick().then(() => this.editor?.focus());
+    // One at a time: the shown pane picks up where the hidden one was.
+    const swap = !this.sideBySide;
+    if (this.readMode) {
+      const line = this.editorTopLine;
+      this.renderNow().then(() => {
+        if (swap && p === this.currentPath && this.readMode) this.preview?.scrollToLine(line);
+      });
+    } else {
+      const line = this.previewTopLine;
+      tick().then(() => {
+        if (swap && p === this.currentPath) this.editor?.scrollToLine(line);
+        this.editor?.focus();
+      });
+    }
   }
 
   toggleFocusMode(): void {
@@ -716,6 +735,9 @@ export class App {
   }
 
   private scrollLock = 0;
+  /** The first visible source line of each pane, to carry the position over when they swap. */
+  private editorTopLine = 0;
+  private previewTopLine = 0;
 
   editorHost(): EditorHost {
     return {
@@ -725,6 +747,7 @@ export class App {
         if (this.cursor.table !== table) this.cursor.table = table;
       },
       onScroll: (topLine) => {
+        this.editorTopLine = topLine;
         if (!this.previewShown || this.readMode || Date.now() < this.scrollLock) return;
         this.scrollLock = Date.now() + 120;
         this.preview?.scrollToLine(topLine);
@@ -761,6 +784,7 @@ export class App {
         });
       },
       onScroll: (topLine) => {
+        this.previewTopLine = topLine;
         if (this.readMode || Date.now() < this.scrollLock) return;
         this.scrollLock = Date.now() + 120;
         this.editor?.scrollToLine(topLine);

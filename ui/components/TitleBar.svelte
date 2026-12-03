@@ -51,6 +51,17 @@
   }
 </script>
 
+{#snippet previewWidth()}
+  <button
+    class="icon-btn"
+    title={app.config.ui.preview_full_width ? "Narrow Preview" : "Expand Preview to Full Width"}
+    aria-label={app.config.ui.preview_full_width ? "Narrow Preview" : "Expand Preview"}
+    onclick={() => app.togglePreviewWidth()}
+  >
+    <Icon name={app.config.ui.preview_full_width ? "narrow" : "widen"} />
+  </button>
+{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="titlebar" class:hide={app.focusMode} data-tauri-drag-region ondblclick={onDouble}>
   <div class="left" class:aligned={sidebarShown} data-tauri-drag-region>
@@ -124,11 +135,14 @@
         >
           <Icon name={app.config.ui.editor_full_width ? "narrow" : "widen"} />
         </button>
+      {:else if !app.sideBySide}
+        <!-- One at a time: the preview's width toggle takes the editor's slot, so it never moves. -->
+        {@render previewWidth()}
       {/if}
       <button
         class="icon-btn"
         class:on={!app.readMode}
-        title={app.readMode ? "Show Editor (⌘E)" : app.canToggleEditor ? "Hide Editor (⌘E)" : "Show the preview to hide the editor"}
+        title={app.readMode ? "Show Editor (⌘E)" : !app.sideBySide ? "Show Preview (⌘E)" : app.canToggleEditor ? "Hide Editor (⌘E)" : "Show the preview to hide the editor"}
         aria-label="Toggle Editor"
         aria-pressed={!app.readMode}
         disabled={!app.canToggleEditor}
@@ -136,20 +150,13 @@
       >
         <Icon name={app.readMode ? "pencilOff" : "pencil"} />
       </button>
-      {#if app.previewShown}
-        <button
-          class="icon-btn"
-          title={app.config.ui.preview_full_width ? "Narrow Preview" : "Expand Preview to Full Width"}
-          aria-label={app.config.ui.preview_full_width ? "Narrow Preview" : "Expand Preview"}
-          onclick={() => app.togglePreviewWidth()}
-        >
-          <Icon name={app.config.ui.preview_full_width ? "narrow" : "widen"} />
-        </button>
+      {#if app.previewShown && app.sideBySide}
+        {@render previewWidth()}
       {/if}
       <button
         class="icon-btn"
         class:on={app.previewShown}
-        title={app.canTogglePreview ? "Toggle Preview (⌘⇧P)" : "Show the editor to hide the preview"}
+        title={!app.sideBySide ? (app.previewShown ? "Show Editor (⌘⇧P)" : "Show Preview (⌘⇧P)") : app.canTogglePreview ? "Toggle Preview (⌘⇧P)" : "Show the editor to hide the preview"}
         aria-label="Toggle Preview"
         aria-pressed={app.previewShown}
         disabled={!app.canTogglePreview}

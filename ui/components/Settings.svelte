@@ -348,6 +348,13 @@
           <input id="strike" type="checkbox" class="switch" checked={c.ui.strike_done_tasks} onchange={(e) => set("ui", "strike_done_tasks", (e.currentTarget as HTMLInputElement).checked)} />
         </div>
       {:else if app.settingsTab === "editor"}
+        <div class="row">
+          <label for="side-by-side">Editor and preview side by side <span class="muted small">— off: one at a time</span></label>
+          <input id="side-by-side" type="checkbox" class="switch" checked={c.ui.side_by_side} onchange={(e) => {
+            set("ui", "side_by_side", (e.currentTarget as HTMLInputElement).checked);
+            if (app.previewShown) app.renderNow();
+          }} />
+        </div>
         {#each [["spell_check", "Check spelling"], ["smart_markdown", "Smart Markdown (lists, quotes, pairs)"], ["table_autoformat", "Align tables automatically"], ["line_numbers", "Line numbers"], ["vim", "Vim keys"]] as const as [key, label] (key)}
           <div class="row">
             <label for="ed-{key}">{label}</label>

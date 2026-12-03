@@ -374,7 +374,7 @@ export function installMock(): MockBackend {
     workspace: { path: "/Users/mock/Documents/nodio", recent: ["/Users/mock/Documents/nodio", "/Users/mock/work-notes"] },
     home: { screen: "summary", note: "", widgets: ["recent", "tasks", "stats", "activity"] },
     ui: {
-      theme: "nodio", mode: "system", sidebar_visible: true, sidebar_width: 248, preview_visible: true, preview_split: 0.5,
+      theme: "nodio", mode: "system", sidebar_visible: true, sidebar_width: 248, preview_visible: true, side_by_side: false, preview_split: 0.5,
       library_view: "list", strike_done_tasks: true, ui_font_size: 13, editor_full_width: false, preview_full_width: false, home_full_width: false,
     },
     sidebar: { sort: "name", show_other_files: false },

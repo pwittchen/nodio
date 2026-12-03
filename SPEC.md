@@ -339,9 +339,16 @@ Three regions, left to right:
   (see 4.6).
 
 ### 5.4 Editor & preview split
-- With a note open, the main area shows the editor; the preview takes the right part when
-  shown. Split 50/50 by default, resizable via the 1px divider (min 30% each), persisted.
-- **Preview is shown by default** for new users; its visibility is a global, persisted toggle
+- **One at a time (default):** with a note open, the main area shows either the editor or the
+  preview, never both. Showing the preview (eye icon, `⌘⇧P`, `View → Preview`, palette) hides
+  the editor; showing the editor (pencil icon, `⌘E`) hides the preview — both shortcuts swap the
+  two. The editor shows when a note opens; which one shows is per note for the session (it is
+  read mode, below). The shown pane picks up the scroll position of the hidden one.
+  The width arrows (§5.2) stay in one place, before the pencil, and act on the pane that shows.
+- **Side by side** (`[ui] side_by_side = true`, Settings → Editor): the main area shows the
+  editor; the preview takes the right part when shown. Split 50/50 by default, resizable via the
+  1px divider (min 30% each), persisted. The rest of this section describes this layout.
+- **Preview is shown by default** (side by side); its visibility is a global, persisted toggle
   (`⌘⇧P`, eye icon, `View → Preview`, palette). When the window is narrower than 900px the
   preview overlays instead of splitting.
 - `⌘E` (or the pencil icon in the title bar, `View → Toggle Editor`) toggles **Read mode**: the
@@ -897,6 +904,7 @@ mode = "system"                  # "system" | "light" | "dark"
 sidebar_visible = true
 sidebar_width = 248
 preview_visible = true
+side_by_side = false             # editor and preview side by side; false: one at a time
 preview_split = 0.5
 library_view = "list"            # "list" | "grid"
 strike_done_tasks = true

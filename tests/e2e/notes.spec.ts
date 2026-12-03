@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockCalls, mockFile, openApp, openNote } from "./helpers";
+import { mockCalls, mockFile, openApp, openNote, sideBySide } from "./helpers";
 
 test("⌘N creates a note named from its first heading", async ({ page }) => {
   await openApp(page);
@@ -31,6 +31,7 @@ test("autosave writes edits after a pause", async ({ page }) => {
 
 test("preview toggles with ⌘⇧P and the eye button", async ({ page }) => {
   await openApp(page);
+  await sideBySide(page);
   await openNote(page, "Welcome to nodio");
   const preview = page.getByTestId("preview-pane");
   await expect(preview).toBeVisible();
@@ -51,8 +52,41 @@ test("read mode shows only the preview", async ({ page }) => {
   await expect(page.locator(".editor-pane")).toBeVisible();
 });
 
-test("the editor hides only while the preview shows, and vice versa", async ({ page }) => {
+test("by default the editor and the preview show one at a time", async ({ page }) => {
   await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const editorBtn = page.getByRole("button", { name: "Toggle Editor" });
+  const previewBtn = page.getByRole("button", { name: "Toggle Preview" });
+  const editor = page.locator(".editor-pane");
+  const preview = page.getByTestId("preview-pane");
+
+  await expect(editor).toBeVisible();
+  await expect(preview).toBeHidden();
+  // Showing the preview hides the editor…
+  await previewBtn.click();
+  await expect(preview.getByRole("heading", { name: "Welcome to nodio" })).toBeVisible();
+  await expect(editor).toBeHidden();
+  // …and showing the editor hides the preview.
+  await editorBtn.click();
+  await expect(editor).toBeVisible();
+  await expect(preview).toBeHidden();
+  // Both shortcuts swap the two.
+  await page.keyboard.press("Meta+Shift+KeyP");
+  await expect(preview).toBeVisible();
+  await expect(editor).toBeHidden();
+  await page.keyboard.press("Meta+Shift+KeyP");
+  await expect(editor).toBeVisible();
+  await page.keyboard.press("Meta+KeyE");
+  await expect(preview).toBeVisible();
+  await expect(editor).toBeHidden();
+  await page.keyboard.press("Meta+KeyE");
+  await expect(editor).toBeVisible();
+  await expect(preview).toBeHidden();
+});
+
+test("side by side: the editor hides only while the preview shows, and vice versa", async ({ page }) => {
+  await openApp(page);
+  await sideBySide(page);
   await openNote(page, "Welcome to nodio");
   const editorBtn = page.getByRole("button", { name: "Toggle Editor" });
   const previewBtn = page.getByRole("button", { name: "Toggle Preview" });
@@ -91,6 +125,7 @@ test("sidebar hides and shows", async ({ page }) => {
 
 test("clicking a checkbox in the preview updates the file", async ({ page }) => {
   await openApp(page);
+  await sideBySide(page);
   await openNote(page, "Welcome to nodio");
   const box = page.getByTestId("preview-pane").locator("li.task", { hasText: "Write the first note" }).locator("input.task-box");
   await box.click();
@@ -100,6 +135,7 @@ test("clicking a checkbox in the preview updates the file", async ({ page }) => 
 
 test("Σ in the table toolbar adds a summary row", async ({ page }) => {
   await openApp(page);
+  await sideBySide(page);
   await openNote(page, "Welcome to nodio");
   const table = page.getByTestId("preview-pane").locator(".nodio-table").first();
   await table.hover();
@@ -136,6 +172,7 @@ test("external change reloads a clean buffer and offers a banner for a dirty one
 
 test("preview expands to the full width and narrows back", async ({ page }) => {
   await openApp(page);
+  await sideBySide(page);
   await openNote(page, "Welcome to nodio");
   await page.keyboard.press("Meta+KeyE"); // the preview alone, wider than the readable column
   const body = page.getByTestId("preview-pane").locator(".markdown-body");
@@ -153,6 +190,7 @@ test("preview expands to the full width and narrows back", async ({ page }) => {
 
 test("the editor widens to the pane and narrows back, staying the same editor", async ({ page }) => {
   await openApp(page);
+  await sideBySide(page);
   await openNote(page, "Welcome to nodio");
   await page.keyboard.press("Meta+Shift+KeyP"); // the editor alone, wider than the readable column
   const content = page.locator(".cm-content");
@@ -179,6 +217,7 @@ test("the title-bar image button inserts a picked image", async ({ page }) => {
 
 test("a preview table groups by a column, is remembered, and ungroups — the Markdown never changes", async ({ page }) => {
   await openApp(page);
+  await sideBySide(page);
   await openNote(page, "Welcome to nodio");
   const before = await mockFile(page, "Welcome.md");
   const preview = page.getByTestId("preview-pane");
@@ -208,4 +247,16 @@ test("a preview table groups by a column, is remembered, and ungroups — the Ma
   await expect(preview.locator(".nodio-table-groups")).toHaveCount(0);
   await expect(preview.locator('.nodio-table[data-table="0"] tbody tr')).toHaveCount(3);
   expect(await mockFile(page, "Welcome.md")).toBe(before);
+});
+
+test("one at a time: the width arrows stay in one place when the editor and the preview swap", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const x = (name: string) => page.getByRole("button", { name }).evaluate((el) => el.getBoundingClientRect().x);
+  const editorX = await x("Expand Editor");
+  await page.keyboard.press("Meta+Shift+KeyP");
+  await expect(page.getByRole("button", { name: "Expand Editor" })).toBeHidden();
+  expect(await x("Expand Preview")).toBe(editorX);
+  await page.getByRole("button", { name: "Expand Preview" }).click();
+  await expect.poll(() => page.getByTestId("preview-pane").locator(".markdown-body").evaluate((el) => getComputedStyle(el).maxWidth)).toBe("none");
 });

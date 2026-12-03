@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockCalls, openApp } from "./helpers";
+import { mockCalls, openApp, openNote } from "./helpers";
 
 test("settings switch the MCP server on and off", async ({ page }) => {
   await openApp(page);
@@ -79,4 +79,21 @@ test("about panel shows the version and links, and closes with Esc", async ({ pa
   await expect(about).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(about).toBeHidden();
+});
+
+test("the side-by-side setting brings back the editor and the preview at once", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const preview = page.getByTestId("preview-pane");
+  await expect(preview).toBeHidden();
+  await page.keyboard.press("Meta+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("tab", { name: "Editor" }).click();
+  const toggle = settings.getByLabel("Editor and preview side by side");
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect.poll(() => page.evaluate(() => (window.__nodioMock as any).config.ui.side_by_side)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".editor-pane")).toBeVisible();
+  await expect(preview.getByRole("heading", { name: "Welcome to nodio" })).toBeVisible();
 });
