@@ -514,10 +514,12 @@ fn stdio_bridge_proxies_json_rpc_lines() {
     );
     assert_eq!(by_id(Json::Null)["error"]["code"], -32700);
     running.stop();
-    // Nothing listens any more: a clear failure.
+    // Nothing listens: a clear failure. Not the freed port: servers of tests running in
+    // parallel may get it again. Port 1 is privileged and outside the ephemeral range.
+    let down = token::Endpoint { port: 1, ..ep };
     assert_eq!(
         super::bridge::run_with(
-            &ep,
+            &down,
             std::io::Cursor::new(String::new()),
             Box::new(Buf::default())
         ),
