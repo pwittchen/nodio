@@ -64,6 +64,8 @@ pub struct UiCfg {
     pub preview_split: f64,
     pub library_view: String,
     pub strike_done_tasks: bool,
+    /// Clicking a link in the preview opens it (SPEC §8.1); off: links are plain text to click.
+    pub clickable_links: bool,
     pub ui_font_size: u32,
     /// The editor's text spans the pane instead of the readable column.
     pub editor_full_width: bool,
@@ -86,6 +88,7 @@ impl Default for UiCfg {
             preview_split: 0.5,
             library_view: "list".into(),
             strike_done_tasks: true,
+            clickable_links: true,
             ui_font_size: 13,
             editor_full_width: false,
             preview_full_width: false,

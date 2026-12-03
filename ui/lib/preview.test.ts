@@ -118,6 +118,22 @@ describe("preview delegation", () => {
     expect(host.onOpenUrl).toHaveBeenCalledWith("https://example.com");
   });
 
+  it("leaves links inert when clickable links are off, and back on", () => {
+    const { container, host, preview } = setup();
+    preview.setClickableLinks(false);
+    const [note, web] = container.querySelectorAll("a");
+    const ev = new MouseEvent("click", { bubbles: true, cancelable: true });
+    web.dispatchEvent(ev);
+    click(note);
+    expect(ev.defaultPrevented).toBe(true); // never navigates the web view
+    expect(host.onOpenUrl).not.toHaveBeenCalled();
+    expect(host.onOpenNote).not.toHaveBeenCalled();
+    expect(container.classList.contains("links-off")).toBe(true);
+    preview.setClickableLinks(true);
+    click(web);
+    expect(host.onOpenUrl).toHaveBeenCalledWith("https://example.com");
+  });
+
   it("⌥-click reveals the source line", () => {
     const { container, host } = setup();
     click(container.querySelector("h1")!, { altKey: true });
@@ -268,6 +284,14 @@ describe("editing in the preview", () => {
     click(container.querySelectorAll("li")[1]);
     container.querySelector<HTMLTextAreaElement>("textarea")!.blur();
     expect(host.onEditLines).not.toHaveBeenCalled();
+  });
+
+  it("edits the block on a link click when clickable links are off", () => {
+    const { container, host, preview } = setupEdit();
+    preview.setClickableLinks(false);
+    click(container.querySelector("a")!);
+    expect(host.onOpenUrl).not.toHaveBeenCalled();
+    expect(container.querySelector("textarea")).not.toBeNull();
   });
 
   it("keeps links clickable and waits for the next render after an edit", () => {

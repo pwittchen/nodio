@@ -93,6 +93,15 @@
   text-underline-offset: 2px;
 }
 
+/* `[ui] clickable_links = false`: links look and act as the text around them. */
+.links-off .markdown-body a,
+.links-off .markdown-body a:hover {
+  color: inherit;
+  text-decoration: inherit;
+  /* Not `inherit`: the text's `auto` would let the web view show the hand over an href. */
+  cursor: text;
+}
+
 .markdown-body strong {
   font-weight: 600;
 }

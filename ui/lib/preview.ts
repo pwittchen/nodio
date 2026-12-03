@@ -237,7 +237,9 @@ function chartName(block: Element): string {
 // ───────────────────────────── the preview ─────────────────────────────
 
 /** Parts of the preview that keep their own click behaviour and are never edited as text. */
-const NOT_EDITABLE = "a, input, button, textarea, .nodio-table, .nodio-table-groups, .nodio-chart-block, .nodio-tools, .nodio-menu";
+const NOT_EDITABLE_TEXT = "input, button, textarea, .nodio-table, .nodio-table-groups, .nodio-chart-block, .nodio-tools, .nodio-menu";
+/** With clickable links, a click on a link opens it instead of editing. */
+const NOT_EDITABLE = `a, ${NOT_EDITABLE_TEXT}`;
 
 interface CellEdit {
   input: HTMLInputElement;
@@ -278,6 +280,8 @@ class Preview implements PreviewHandle {
   private scrollFrame = 0;
   private resize: ResizeObserver | null = null;
 
+  /** Clicking a link opens it (`[ui] clickable_links`). */
+  private links = true;
   /** Editing in the preview (SPEC §8.9): the block whose source is open in a text box. */
   private editable = false;
   private editing: BlockEdit | null = null;
@@ -532,9 +536,11 @@ class Preview implements PreviewHandle {
 
     const link = target.closest<HTMLAnchorElement>("a");
     if (link && this.body.contains(link)) {
-      e.preventDefault();
-      this.openLink(link);
-      return;
+      e.preventDefault(); // never navigates the web view
+      if (this.links) {
+        this.openLink(link);
+        return;
+      }
     }
 
     const th = target.closest<HTMLElement>("th[data-col]");
@@ -562,7 +568,7 @@ class Preview implements PreviewHandle {
       const block = target.closest<HTMLElement>("[data-end]");
       // A drag that selected text (to copy it) is not a click to edit.
       const selected = !(window.getSelection()?.isCollapsed ?? true);
-      if (block && this.body.contains(block) && !selected && !target.closest(NOT_EDITABLE)) {
+      if (block && this.body.contains(block) && !selected && !target.closest(this.links ? NOT_EDITABLE : NOT_EDITABLE_TEXT)) {
         e.preventDefault();
         this.startEdit(block);
       }
@@ -1101,6 +1107,11 @@ class Preview implements PreviewHandle {
     this.container.classList.toggle("strike-done", strike);
   }
 
+  setClickableLinks(clickable: boolean): void {
+    this.links = clickable;
+    this.container.classList.toggle("links-off", !clickable);
+  }
+
   setEditable(editable: boolean): void {
     this.editable = editable;
     this.container.classList.toggle("editable", editable);
@@ -1120,7 +1131,7 @@ class Preview implements PreviewHandle {
     this.resize?.disconnect();
     this.body.remove();
     this.tip.remove();
-    this.container.classList.remove("nodio-preview", "strike-done", "editable");
+    this.container.classList.remove("nodio-preview", "strike-done", "editable", "links-off");
   }
 }
 

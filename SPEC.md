@@ -113,8 +113,12 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
 - **Rename** inline in the sidebar (double click or `Enter` on a selected item) or via the
   palette; **move** by drag and drop in the sidebar; **delete** moves to the macOS Trash
   (asking first, see 5.9).
-- Links: relative links to other `.md` files open them in nodio; `http(s)` links open in the
-  default browser.
+- Links: clicking a link in the preview follows it — relative links to other `.md` files open
+  them in nodio, `http(s)` / `mailto:` links open in the default browser, `#` links scroll to the
+  heading or footnote. Bare URLs (`https://…`, `www.…`) are links too (8.1). On by default; off
+  (`[ui] clickable_links = false`, Settings → Appearance "Clickable links in the preview") links
+  show as normal text — the text color, no underline or pointer cursor on hover — and clicking
+  them does nothing (with edit in preview on, a click edits the block).
 - Front matter (`---` YAML block at the top) is optional, preserved untouched, hidden from the
   preview, and only `title` and `tags` are read (tags show in the library and are searchable).
 
@@ -452,7 +456,7 @@ Three regions, left to right:
     open — switches back to `~/.nodio/workspace`, creating it if needed), home screen (see 7) and its widgets, new-note naming,
     autosave, automatic update checks with a **Check Now…** button (see 5.12).
   - **Appearance** — theme, appearance mode, UI font size, editor font (mono / system / custom)
-    and size, line height, readable line width.
+    and size, line height, readable line width, clickable links in the preview (on).
   - **Editor** — spell check, smart Markdown, table auto-format, vim keys (off).
   - **Sheets** — number locale (decimal / thousands separators), default currency, date
     format, inline formulas on/off (see 8.6).
@@ -834,9 +838,9 @@ legend: auto         # auto | top | bottom | none
   that cell; `|` is escaped and line breaks become spaces. Like block edits it is checked
   against the line as it was when the edit started, undoable and saved immediately. Header
   cells keep their column menu (8.6); checkboxes still toggle.
-- Links, checkboxes and charts keep their own click behaviour, as do the table toolbars and
-  column headers; selecting text to copy it doesn't start an edit; `⌥`-click still reveals the
-  source line in the editor.
+- Links (while clickable, 4.2), checkboxes and charts keep their own click behaviour, as do the
+  table toolbars and column headers; selecting text to copy it doesn't start an edit; `⌥`-click
+  still reveals the source line in the editor.
 
 ## 9. Data & Metadata Policy (summary)
 1. The `.md` files are the single source of truth. Everything nodio shows can be recomputed
@@ -1022,6 +1026,7 @@ edit_in_preview = false          # click a block in the preview to edit its Mark
 preview_split = 0.5
 library_view = "list"            # "list" | "grid"
 strike_done_tasks = true
+clickable_links = true           # clicking a link in the preview opens it (4.2)
 
 [sidebar]
 sort = "name"                    # "name" | "modified"

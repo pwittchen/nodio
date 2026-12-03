@@ -141,6 +141,8 @@ export interface PreviewHandle {
   setStrikeDone(strike: boolean): void;
   /** Clicking a block edits its Markdown source in place (`[ui] edit_in_preview`). */
   setEditable(editable: boolean): void;
+  /** Clicking a link opens it (`[ui] clickable_links`); off: a link is text to click. */
+  setClickableLinks(clickable: boolean): void;
   destroy(): void;
 }
 

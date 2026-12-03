@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockCalls, mockFile, openApp, openNote } from "./helpers";
+import { mockCalls, mockFile, openApp, openNote, sideBySide } from "./helpers";
 
 test("settings switch the MCP server on and off", async ({ page }) => {
   await openApp(page);
@@ -161,4 +161,34 @@ test("with editing in the preview on, table cells are edited in place", async ({
   await expect(preview.locator('td[data-row="1"][data-col="1"]')).toHaveText("Books");
   // Only the edited row changes; the cells keep their width.
   await expect.poll(() => mockFile(page, "Welcome.md")).toContain("| Jan   | Books    |     12 |\n");
+});
+
+test("preview links are clickable by default and can be turned off in Settings → Appearance", async ({ page }) => {
+  await openApp(page);
+  await sideBySide(page);
+  await openNote(page, "Welcome to nodio");
+  const link = page.getByTestId("preview-pane").getByRole("link", { name: "Lisbon" });
+  await page.keyboard.press("Meta+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("tab", { name: "Appearance" }).click();
+  await expect(settings.getByLabel("Clickable links in the preview")).toBeChecked();
+  await settings.getByLabel("Clickable links in the preview").uncheck();
+  await expect.poll(() => page.evaluate(() => (window.__nodioMock as any).config.ui.clickable_links)).toBe(false);
+  await page.keyboard.press("Escape");
+  // Shown as the text around it: same color, no pointer cursor or underline on hover.
+  const style = () =>
+    link.evaluate((a) => {
+      const s = getComputedStyle(a);
+      return { same: s.color === getComputedStyle(a.parentElement!).color, cursor: s.cursor, line: s.textDecorationLine };
+    });
+  await link.hover();
+  expect(await style()).toEqual({ same: true, cursor: "text", line: "none" });
+  await link.click();
+  await expect(page.getByTestId("breadcrumb-title")).toHaveText("Welcome to nodio");
+  await page.keyboard.press("Meta+Comma");
+  await settings.getByRole("tab", { name: "Appearance" }).click();
+  await settings.getByLabel("Clickable links in the preview").check();
+  await page.keyboard.press("Escape");
+  await link.click();
+  await expect(page.getByTestId("breadcrumb-title")).toHaveText("Lisbon");
 });

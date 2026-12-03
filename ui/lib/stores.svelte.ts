@@ -128,6 +128,7 @@ export function defaultConfig(): Config {
       preview_split: 0.5,
       library_view: "list",
       strike_done_tasks: true,
+      clickable_links: true,
       ui_font_size: 13,
       editor_full_width: false,
       preview_full_width: false,
@@ -598,6 +599,7 @@ export class App {
     this.editor?.setConfig(this.editorConfig());
     this.preview?.setStrikeDone(this.config.ui.strike_done_tasks);
     this.preview?.setEditable(this.config.ui.edit_in_preview);
+    this.preview?.setClickableLinks(this.config.ui.clickable_links);
   }
 
   private persistState = debounce(async () => {
@@ -736,6 +738,7 @@ export class App {
     this.preview = preview;
     preview?.setStrikeDone(this.config.ui.strike_done_tasks);
     preview?.setEditable(this.config.ui.edit_in_preview);
+    preview?.setClickableLinks(this.config.ui.clickable_links);
     this.editorReadyResolve();
   }
 

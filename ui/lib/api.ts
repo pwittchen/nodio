@@ -28,6 +28,7 @@ export interface Config {
     preview_split: number;
     library_view: "list" | "grid";
     strike_done_tasks: boolean;
+    clickable_links: boolean;
     ui_font_size: number;
     /** The editor's text spans the pane instead of the readable column. */
     editor_full_width: boolean;

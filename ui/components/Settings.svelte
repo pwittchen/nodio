@@ -352,6 +352,10 @@
           <label for="strike">Strike through done tasks</label>
           <input id="strike" type="checkbox" class="switch" checked={c.ui.strike_done_tasks} onchange={(e) => set("ui", "strike_done_tasks", (e.currentTarget as HTMLInputElement).checked)} />
         </div>
+        <div class="row">
+          <label for="clickable-links">Clickable links in the preview</label>
+          <input id="clickable-links" type="checkbox" class="switch" checked={c.ui.clickable_links} onchange={(e) => set("ui", "clickable_links", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
       {:else if app.settingsTab === "editor"}
         <div class="row">
           <label for="side-by-side">Editor and preview side by side <span class="muted small">— off: one at a time</span></label>
