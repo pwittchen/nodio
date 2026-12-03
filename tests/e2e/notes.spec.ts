@@ -260,3 +260,36 @@ test("one at a time: the width arrows stay in one place when the editor and the 
   await page.getByRole("button", { name: "Expand Preview" }).click();
   await expect.poll(() => page.getByTestId("preview-pane").locator(".markdown-body").evaluate((el) => getComputedStyle(el).maxWidth)).toBe("none");
 });
+
+test("a preview table widens to the full width, is remembered, and narrows back — the Markdown never changes", async ({ page }) => {
+  await openApp(page);
+  await sideBySide(page);
+  await openNote(page, "Welcome to nodio");
+  const before = await mockFile(page, "Welcome.md");
+  const preview = page.getByTestId("preview-pane");
+  const table = preview.locator('.nodio-table[data-table="0"]');
+  const body = preview.locator(".markdown-body");
+  const narrowWidth = (await table.locator("table").boundingBox())!.width;
+  await table.hover();
+  await table.getByRole("button", { name: "Full width" }).click();
+  await expect(table).toHaveClass(/\bwide\b/);
+  const wideWidth = (await table.locator("table").boundingBox())!.width;
+  // Spans the pane: wider than the readable column, less the side padding.
+  expect(wideWidth).toBeGreaterThanOrEqual((await body.boundingBox())!.width - 96 - 1);
+  expect(wideWidth).toBeGreaterThan(narrowWidth);
+  await expect
+    .poll(async () => ((await mockCalls(page, "set_state")).at(-1) as { state: { wide_tables: unknown } })?.state.wide_tables)
+    .toEqual({ "Welcome.md": ["expenses"] });
+  expect(await mockFile(page, "Welcome.md")).toBe(before);
+
+  // Remembered: still wide after opening another note and coming back.
+  await openNote(page, "Lisbon");
+  await openNote(page, "Welcome to nodio");
+  await expect(table).toHaveClass(/\bwide\b/);
+  await table.hover();
+  await table.getByRole("button", { name: "Narrow table" }).click();
+  await expect(table).not.toHaveClass(/\bwide\b/);
+  await expect
+    .poll(async () => ((await mockCalls(page, "set_state")).at(-1) as { state: { wide_tables: unknown } })?.state.wide_tables)
+    .toEqual({});
+});

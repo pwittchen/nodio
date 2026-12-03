@@ -390,7 +390,7 @@ export function installMock(): MockBackend {
   };
   let state: WorkspaceState = {
     pinned: [], expanded: [], last_note: null, history: [], library_sort: "modified", library_desc: true,
-    library_folder: null, library_tag: null, recent_commands: [], user_named: [], table_groups: {},
+    library_folder: null, library_tag: null, recent_commands: [], user_named: [], table_groups: {}, wide_tables: {},
   };
   let workspace: { path: string; name: string } | null = params.has("welcome") ? null : { path: config.workspace.path, name: "nodio" };
   let token = "nodio_mock_token_0123456789";

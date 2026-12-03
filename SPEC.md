@@ -654,6 +654,11 @@ Hovering a table shows a small, muted toolbar at its top-right corner:
 - **Chart** — inserts a ` ```chart ` block below the table with defaults (x = first text
   column, y = numeric columns, type = bar) and gives the table an `id` if it has none.
 - **Copy as CSV** (computed values) and **Copy as Markdown** (computed values baked in).
+- **Full width / Narrow table** (arrows out / in): the table leaves the readable column and
+  spans the preview pane (less its side padding, centered; columns share the width and text
+  wraps in cells), or goes back. View state only, never written to the Markdown: remembered per
+  note and table (`wide_tables` in the workspace state, see 12), follows the note when it is
+  renamed or moved; grouped tables widen as a whole. Export renders tables in the column.
 
 Clicking a column header opens a small menu:
 - **Calculate** → None / Sum / Average / Min / Max / Count / Count non-empty / Median /
@@ -972,7 +977,8 @@ check_automatically = true
 ```
 
 Per-workspace state — `~/.nodio/workspaces/<hash>.toml`: table groupings of the preview
-(`[table_groups."<note path>"]` with `<table id> = "<column>"`, see 8.6), pinned notes, expanded folders, last
+(`[table_groups."<note path>"]` with `<table id> = "<column>"`, see 8.6), tables shown at full
+width (`wide_tables."<note path>" = [<table id>, …]`, 8.6), pinned notes, expanded folders, last
 open note, note history, library sort / filters, recent palette commands.
 
 ## 13. Keyboard Shortcuts (summary)

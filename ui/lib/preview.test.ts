@@ -8,6 +8,8 @@ function makeHost(): PreviewHost {
     onToggleTask: vi.fn(),
     onTableAction: vi.fn(),
     onGroupTable: vi.fn(),
+    isTableWide: vi.fn(() => false),
+    onWideTable: vi.fn(),
     onCopyTable: vi.fn(),
     onOpenNote: vi.fn(),
     onOpenUrl: vi.fn(),
@@ -91,7 +93,7 @@ describe("preview delegation", () => {
   it("renders into .markdown-body and adds toolbars", () => {
     const { container } = setup();
     expect(container.querySelector(".markdown-body h1")?.textContent).toBe("Title");
-    expect(container.querySelectorAll(".nodio-table-tools button")).toHaveLength(4);
+    expect(container.querySelectorAll(".nodio-table-tools button")).toHaveLength(5);
     expect(container.querySelectorAll(".nodio-chart-tools button")).toHaveLength(3);
   });
 
@@ -358,5 +360,29 @@ describe("editing table cells in the preview", () => {
     expect(again).toBe(input);
     expect(again.closest("td")).toBe(td(container, 1, 0));
     expect(again.value).toBe("Rent!");
+  });
+});
+
+describe("full-width tables", () => {
+  it("toggles a table to the full width and back, and restores it on render", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    let wide = false;
+    const host = { ...makeHost(), isTableWide: vi.fn(() => wide), onWideTable: vi.fn((_t: number, w: boolean) => (wide = w)) };
+    const preview = mountPreview(container, host);
+    preview.update(rendered(), "notes/a.md");
+    const wrap = () => container.querySelector<HTMLElement>(".nodio-table")!;
+    const button = () => wrap().querySelector<HTMLElement>('[data-tool="wide"]')!;
+    expect(wrap().classList.contains("wide")).toBe(false);
+    expect(button().getAttribute("aria-label")).toBe("Full width");
+    click(button());
+    expect(host.onWideTable).toHaveBeenCalledWith(0, true);
+    expect(wrap().classList.contains("wide")).toBe(true);
+    expect(button().getAttribute("aria-label")).toBe("Narrow table");
+    preview.update(rendered(), "notes/a.md");
+    expect(wrap().classList.contains("wide")).toBe(true);
+    click(button());
+    expect(host.onWideTable).toHaveBeenLastCalledWith(0, false);
+    expect(wrap().classList.contains("wide")).toBe(false);
   });
 });

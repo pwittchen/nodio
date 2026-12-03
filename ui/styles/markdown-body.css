@@ -5,6 +5,8 @@
 
 .nodio-preview {
   position: relative;
+  /* Wide tables size against the pane (cqw). */
+  container-type: inline-size;
   height: 100%;
   min-height: 0;
   overflow-y: auto;
@@ -374,6 +376,22 @@
 
 .markdown-body .nodio-table > table {
   margin: 0;
+}
+
+/* A table at the preview's full width (SPEC §8.6, toolbar toggle, remembered per note): it
+   leaves the readable column and spans the pane, less the body's side padding, centered. */
+.markdown-body .wide:is(.nodio-table, .nodio-table-groups) {
+  --wide: calc(100cqw - 96px);
+  width: var(--wide);
+  max-width: none;
+  margin-left: calc(50% - var(--wide) / 2);
+}
+
+/* Columns share the width (text wraps in cells) instead of scrolling sideways. */
+.markdown-body .wide table {
+  display: table;
+  width: 100%;
+  max-width: none;
 }
 
 .markdown-body th,

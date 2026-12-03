@@ -164,6 +164,7 @@ export function defaultState(): WorkspaceState {
     recent_commands: [],
     user_named: [],
     table_groups: {},
+    wide_tables: {},
   };
 }
 
@@ -779,6 +780,11 @@ export class App {
       onTableAction: (table, action) => this.tableAction(table, action),
       onCopyTable: (table, as) => this.copyTable(table, as),
       onGroupTable: (table, column) => this.setTableGroup(table, column),
+      isTableWide: (table) => {
+        const id = this.rendered?.tables.find((t) => t.index === table)?.id;
+        return !!(this.currentPath && id && this.state.wide_tables?.[this.currentPath]?.includes(id));
+      },
+      onWideTable: (table, wide) => this.setTableWide(table, wide),
       onOpenNote: (path) => this.openNote(path),
       onOpenUrl: (url) => api.openUrl(url).catch((e) => this.toast(errorMessage(e), { kind: "error" })),
       sourceLines: (from, to) => {
@@ -874,6 +880,21 @@ export class App {
     this.state.table_groups = all;
     this.stateChanged();
     void this.renderNow();
+  }
+
+  /** Shows table `index` of the open note at the preview's full width or in the readable column.
+   *  Remembered per note in the workspace state; the Markdown never changes. */
+  setTableWide(index: number, wide: boolean): void {
+    const path = this.currentPath;
+    const id = this.rendered?.tables.find((t) => t.index === index)?.id;
+    if (!path || !id) return;
+    const ids = (this.state.wide_tables?.[path] ?? []).filter((x) => x !== id);
+    if (wide) ids.push(id);
+    const all = { ...(this.state.wide_tables ?? {}) };
+    if (ids.length) all[path] = ids;
+    else delete all[path];
+    this.state.wide_tables = all;
+    this.stateChanged();
   }
 
   // ───────────────────────────── notes ─────────────────────────────
@@ -1055,6 +1076,7 @@ export class App {
     this.state.history = this.state.history.map(map);
     this.state.user_named = this.state.user_named.map(map);
     this.state.table_groups = Object.fromEntries(Object.entries(this.state.table_groups ?? {}).map(([note, g]) => [map(note), g]));
+    this.state.wide_tables = Object.fromEntries(Object.entries(this.state.wide_tables ?? {}).map(([note, ids]) => [map(note), ids]));
     if (this.state.last_note) this.state.last_note = map(this.state.last_note);
     if (this.config.home.note && remapPath(this.config.home.note, from, to) !== this.config.home.note) {
       this.config.home.note = map(this.config.home.note);

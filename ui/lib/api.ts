@@ -76,6 +76,8 @@ export interface WorkspaceState {
   user_named: string[];
   /** Preview-only table grouping (SPEC §8.6): note path → table id (or tableN) → column header. */
   table_groups: Record<string, Record<string, string>>;
+  /** Tables shown at the preview's full width (SPEC §8.6): note path → table ids (or tableN). */
+  wide_tables: Record<string, string[]>;
 }
 
 export interface WorkspaceInfo {

@@ -9,6 +9,9 @@ export const icons = {
   chevronDown: svg(`<path d="M4 6l4 4 4-4"/>`),
   chevronRight: svg(`<path d="M6 4l4 4-4 4"/>`),
   chevronLeft: svg(`<path d="M10 4 6 8l4 4"/>`),
+  // Arrows out / in: a table at the preview's full width, or back in the readable column.
+  widen: svg(`<path d="M1.75 8h4.5M14.25 8h-4.5M3.75 6 1.75 8l2 2M12.25 6l2 2-2 2"/><path d="M8 3.5v9" opacity=".5"/>`),
+  narrow: svg(`<path d="M1.75 8h4.5M14.25 8h-4.5M4.25 6l2 2-2 2M11.75 6l-2 2 2 2"/><path d="M8 3.5v9" opacity=".5"/>`),
   sigma: svg(`<path d="M12 3.25H4.25L8.5 8l-4.25 4.75H12"/>`),
   chart: svg(`<path d="M2.25 13.75h11.5"/><path d="M4.5 11V7.5M8 11V4M11.5 11V8.75"/>`),
   csv: svg(`<rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5"/><path d="M2.25 6.25h11.5M2.25 9.75h11.5M6.25 2.75v10.5"/>`),

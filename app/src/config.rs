@@ -285,6 +285,8 @@ pub struct WorkspaceState {
     /// Preview-only table grouping (SPEC §8.6): note path → table id (or `tableN`) → column.
     pub table_groups:
         std::collections::BTreeMap<String, std::collections::BTreeMap<String, String>>,
+    /// Tables shown at the preview's full width (SPEC §8.6): note path → table ids (or `tableN`).
+    pub wide_tables: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 impl Default for WorkspaceState {
@@ -301,6 +303,7 @@ impl Default for WorkspaceState {
             recent_commands: Vec::new(),
             user_named: Vec::new(),
             table_groups: std::collections::BTreeMap::new(),
+            wide_tables: std::collections::BTreeMap::new(),
         }
     }
 }

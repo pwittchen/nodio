@@ -364,8 +364,10 @@ class Preview implements PreviewHandle {
         toolButton("chart", "Insert chart", icons.chart),
         toolButton("csv", "Copy as CSV", icons.csv),
         toolButton("markdown", "Copy as Markdown", icons.markdown),
+        toolButton("wide", "", ""),
       );
       wrap.prepend(tools);
+      this.setWide(wrap, this.host.isTableWide(index));
       for (const th of wrap.querySelectorAll<HTMLElement>("th[data-col]")) {
         th.tabIndex = 0;
         th.setAttribute("aria-haspopup", "menu");
@@ -392,6 +394,18 @@ class Preview implements PreviewHandle {
   }
 
   /** The table's outermost element: the table, or the container of its groups. */
+  /** A table at the preview's full width or in the readable column, and its toggle button. */
+  private setWide(wrap: HTMLElement, wide: boolean) {
+    wrap.classList.toggle("wide", wide);
+    const button = wrap.querySelector<HTMLElement>(':scope > .nodio-tools [data-tool="wide"]');
+    if (!button) return;
+    const label = wide ? "Narrow table" : "Full width";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", String(wide));
+    button.innerHTML = wide ? icons.narrow : icons.widen;
+  }
+
   private tableWrap(index: number): HTMLElement | null {
     return Array.from(this.body.querySelectorAll<HTMLElement>(TABLE_UNIT)).find((w) => w.dataset.table === String(index)) ?? null;
   }
@@ -753,6 +767,14 @@ class Preview implements PreviewHandle {
         break;
       case "csv":
         this.host.onCopyTable(index, "csv");
+        break;
+      case "wide":
+        if (wrap) {
+          const wide = !wrap.classList.contains("wide");
+          this.setWide(wrap, wide);
+          this.anchors = null;
+          this.host.onWideTable(index, wide);
+        }
         break;
       case "markdown":
         this.host.onCopyTable(index, "markdown");

@@ -103,6 +103,10 @@ export interface PreviewHost {
   onCopyTable(table: number, as: "csv" | "markdown"): void;
   /** Group the table by a column header in the preview (null: ungroup). View state only. */
   onGroupTable(table: number, column: string | null): void;
+  /** Whether table `table` of the open note is shown at the preview's full width (remembered). */
+  isTableWide(table: number): boolean;
+  /** The table was widened to the preview's full width or narrowed back. View state only. */
+  onWideTable(table: number, wide: boolean): void;
   /** A link was clicked: relative note path (resolved, workspace-relative) or external URL. */
   onOpenNote(path: string): void;
   onOpenUrl(url: string): void;
