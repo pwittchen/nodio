@@ -472,7 +472,6 @@ impl<'a> Writer<'a> {
                     );
                 }
             },
-            Tag::HtmlBlock => {}
             Tag::List(start) => {
                 let tight = self.is_tight_list(line);
                 self.tight.push(tight);
@@ -510,7 +509,7 @@ impl<'a> Writer<'a> {
                     format!(" title=\"{}\"", escape(&title))
                 };
                 let note = resolve_relative(self.opts.note_path, &dest_url)
-                    .filter(|p| p.ends_with(".md") || p.ends_with(".markdown"))
+                    .filter(|p| crate::index::is_note_path(std::path::Path::new(p)))
                     .map(|p| format!(" data-note=\"{}\"", escape(&p)))
                     .unwrap_or_default();
                 let _ = write!(
@@ -519,8 +518,11 @@ impl<'a> Writer<'a> {
                     escape(&dest_url)
                 );
             }
-            Tag::DefinitionList | Tag::DefinitionListTitle | Tag::DefinitionListDefinition => {}
-            Tag::Table(_)
+            Tag::HtmlBlock
+            | Tag::DefinitionList
+            | Tag::DefinitionListTitle
+            | Tag::DefinitionListDefinition
+            | Tag::Table(_)
             | Tag::TableHead
             | Tag::TableRow
             | Tag::TableCell

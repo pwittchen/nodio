@@ -1,6 +1,7 @@
 //! The MCP bearer token (SPEC §4.6): 32 random bytes as hex, kept in the macOS Keychain, plus
 //! `~/.nodio/mcp.json` (0600) that tells the stdio bridge where the running server is.
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use rand::RngCore as _;
@@ -13,7 +14,10 @@ const ACCOUNT: &str = "token";
 pub fn generate() -> String {
     let mut bytes = [0u8; 32];
     rand::rng().fill_bytes(&mut bytes);
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    bytes.iter().fold(String::with_capacity(64), |mut s, b| {
+        let _ = write!(s, "{b:02x}");
+        s
+    })
 }
 
 /// Constant-time comparison (no early exit on the first differing byte).

@@ -99,7 +99,7 @@ pub fn check(text: &str, locale: &Locale) -> Report {
                 };
                 formulas += 1;
                 if let Some(error) = error_text(&cell.value) {
-                    let header = t.headers.get(c).map(String::as_str).unwrap_or("");
+                    let header = t.headers.get(c).map_or("", String::as_str);
                     problems.push(Problem {
                         line: b.start_line + 3 + r,
                         kind: "formula",

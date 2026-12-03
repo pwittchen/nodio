@@ -121,11 +121,11 @@ pub fn parent_dir(path: &str) -> &str {
 /// Rewrites the image destinations of a note moved from `old_path` to `new_path`; `moved`
 /// maps old workspace-relative image paths to their new location (images that didn't move
 /// keep pointing to where they are). Only destinations whose target changes are touched.
-pub fn rewrite_for_move(
+pub fn rewrite_for_move<S: std::hash::BuildHasher>(
     text: &str,
     old_path: &str,
     new_path: &str,
-    moved: &HashMap<String, String>,
+    moved: &HashMap<String, String, S>,
 ) -> String {
     let new_dir = parent_dir(new_path);
     let mut out = text.to_string();

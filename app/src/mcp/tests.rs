@@ -183,11 +183,9 @@ impl Client {
 
     /// The JSON-RPC response with `id` from a JSON or SSE body.
     fn rpc(&mut self, id: u64, method: &str, params: Json) -> Json {
-        let (status, session, body) = self.post(
-            &json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }),
-            Some(&self.token.clone()),
-            None,
-        );
+        let mut request = json!({ "jsonrpc": "2.0", "id": id, "method": method });
+        request["params"] = params;
+        let (status, session, body) = self.post(&request, Some(&self.token.clone()), None);
         assert_eq!(status, 200, "{method}: {body}");
         if session.is_some() {
             self.session = session;
@@ -491,10 +489,9 @@ fn stdio_bridge_proxies_json_rpc_lines() {
         json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
         json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "read_note", "arguments": { "path": "Note.md" } } }),
     ]
-    .iter()
-    .map(|m| format!("{m}\n"))
-    .collect::<String>()
-        + "not json\n";
+    .map(|m| m.to_string())
+    .join("\n")
+        + "\nnot json\n";
     let buf = Buf::default();
     assert_eq!(
         super::bridge::run_with(&ep, std::io::Cursor::new(input), Box::new(buf.clone())),

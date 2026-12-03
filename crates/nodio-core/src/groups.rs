@@ -35,22 +35,21 @@ pub fn group(sheets: &Sheets, table: usize, col: usize) -> Option<Vec<Group>> {
     for r in 0..t.summary_start {
         let cell = &t.rows[r][col];
         let label = group_label(&cell.value, &cell.display);
-        match groups.iter_mut().find(|(_, g)| g.label == label) {
-            Some((_, g)) => g.rows.push(r),
-            None => {
-                if groups.len() == MAX_GROUPS {
-                    return None;
-                }
-                groups.push((
-                    Key::of(&cell.value, &label),
-                    Group {
-                        label,
-                        rows: vec![r],
-                        summary: None,
-                    },
-                ));
-            }
+        if let Some((_, g)) = groups.iter_mut().find(|(_, g)| g.label == label) {
+            g.rows.push(r);
+            continue;
         }
+        if groups.len() == MAX_GROUPS {
+            return None;
+        }
+        groups.push((
+            Key::of(&cell.value, &label),
+            Group {
+                label,
+                rows: vec![r],
+                summary: None,
+            },
+        ));
     }
     groups.sort_by(|(a, _), (b, _)| a.cmp(b));
     let has_summary = t.summary_start < t.rows.len();
@@ -102,10 +101,9 @@ impl Key {
             (Key::Number(a), Key::Number(b)) => a.total_cmp(b),
             (Key::Text(a), Key::Text(b)) => natural_cmp(a, b),
             (Key::Blank, Key::Blank) => std::cmp::Ordering::Equal,
-            (Key::Blank, _) => Greater,
-            (_, Key::Blank) => Less,
-            (Key::Number(_), Key::Text(_)) => Less,
-            (Key::Text(_), Key::Number(_)) => Greater,
+            // Blanks last, numbers before text.
+            (Key::Blank, _) | (Key::Text(_), Key::Number(_)) => Greater,
+            (_, Key::Blank) | (Key::Number(_), Key::Text(_)) => Less,
         }
     }
 }
@@ -115,7 +113,11 @@ impl Key {
 /// summary rows after them. Other tables of the note stay in scope.
 fn summary_for(sheets: &Sheets, table: usize, rows: &[usize]) -> Option<EvaluatedTable> {
     let t = &sheets.tables[table];
-    let mut sources: Vec<_> = sheets.blocks.iter().map(|b| b.source()).collect();
+    let mut sources: Vec<_> = sheets
+        .blocks
+        .iter()
+        .map(super::tables::TableBlock::source)
+        .collect();
     let source = sources.get_mut(table)?;
     let summary_raw: Vec<Vec<String>> = source.rows[t.summary_start..].to_vec();
     source.rows = rows

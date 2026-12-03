@@ -26,7 +26,7 @@ fn main() {
     // `nodio <command>`: the command line (SPEC §4.7), `nodio mcp` included (§4.6).
     let args: Vec<String> = std::env::args().skip(1).collect();
     if cli::wanted(&args) {
-        std::process::exit(cli::main(args));
+        std::process::exit(cli::main(&args));
     }
 
     tauri::Builder::default()
@@ -77,7 +77,7 @@ fn main() {
             let state = app.state::<AppState>();
             match event {
                 WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
-                    remember_geometry(window, &state)
+                    remember_geometry(window, &state);
                 }
                 WindowEvent::Focused(true) => {
                     if let Ok(ws) = state.ws() {

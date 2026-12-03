@@ -33,9 +33,10 @@ npm run build              # svelte-check + vite build into dist/ (needed before
 npm test                   # vitest
 npm run test:e2e           # playwright against the mock backend
 cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
+cargo lint                 # clippy --workspace --all-targets, pedantic (Cargo.toml [workspace.lints]), -D warnings
+cargo audit                # RustSec advisories; documented ignores in .cargo/audit.toml
 cargo fmt --all --check
-scripts/test.sh            # all of the above except e2e
+scripts/test.sh            # all of the above except e2e and audit
 npx tauri dev              # run the app
 ```
 

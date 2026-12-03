@@ -193,10 +193,12 @@ impl Workspace {
                 continue;
             }
             // Temp files of atomic writes.
-            if parts
-                .last()
-                .is_some_and(|l| l.ends_with(".tmp") && l.starts_with('.'))
-            {
+            if parts.last().is_some_and(|l| {
+                l.starts_with('.')
+                    && Path::new(l)
+                        .extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case("tmp"))
+            }) {
                 continue;
             }
             let in_img = parts.iter().any(|c| c == ".img");
@@ -317,12 +319,6 @@ fn mtime(p: &Path) -> i64 {
 /// The sidebar tree (SPEC §5.3): folders first (by name or last modified), then notes by title,
 /// natural order, case-insensitive.
 pub fn tree(ws: &Workspace, sort_modified: bool, show_other: bool) -> TreeNode {
-    let idx = ws.index.read().ok();
-    let title_of = |rel: &str, fallback: &str| {
-        idx.as_ref()
-            .and_then(|i| i.notes.get(rel).map(|n| n.title.clone()))
-            .unwrap_or_else(|| fallback.to_string())
-    };
     fn build(
         dir: &Path,
         root: &Path,
@@ -390,6 +386,12 @@ pub fn tree(ws: &Workspace, sort_modified: bool, show_other: bool) -> TreeNode {
         folders.extend(files);
         folders
     }
+    let idx = ws.index.read().ok();
+    let title_of = |rel: &str, fallback: &str| {
+        idx.as_ref()
+            .and_then(|i| i.notes.get(rel).map(|n| n.title.clone()))
+            .unwrap_or_else(|| fallback.to_string())
+    };
     let children = build(&ws.root, &ws.root, sort_modified, show_other, &title_of);
     TreeNode {
         name: ws.name.clone(),
@@ -597,7 +599,7 @@ mod tests {
     /// The sample note must show off every chart type and its formulas without a single error.
     #[test]
     fn welcome_note_renders_every_chart_and_formula_cleanly() {
-        let r = nodio_core::markdown::render(WELCOME, &Default::default());
+        let r = nodio_core::markdown::render(WELCOME, &nodio_core::RenderOptions::default());
         assert!(
             !r.html.contains("sheet-error"),
             "formula error in Welcome.md: {}",

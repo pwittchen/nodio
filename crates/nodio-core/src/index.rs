@@ -259,6 +259,10 @@ impl Index {
         *self = Index::build(root, Some(old));
     }
 
+    /// Writes the index atomically (temp file + rename).
+    ///
+    /// # Errors
+    /// When it can't be serialized or written.
     pub fn save(&self, file: &Path) -> std::io::Result<()> {
         let bytes = serde_json::to_vec(self)?;
         if let Some(dir) = file.parent() {

@@ -95,7 +95,7 @@ fn invoked_via_link() -> bool {
 }
 
 /// Runs the CLI with the process's arguments, stdin and stdout; returns the exit code.
-pub fn main(args: Vec<String>) -> i32 {
+pub fn main(args: &[String]) -> i32 {
     if args.first().map(String::as_str) == Some("mcp") {
         return crate::mcp::run_stdio_bridge();
     }
@@ -107,7 +107,7 @@ pub fn main(args: Vec<String>) -> i32 {
     };
     let mut out = std::io::stdout().lock();
     let mut err = std::io::stderr().lock();
-    run(&args, stdin, &mut out, &mut err)
+    run(args, stdin, &mut out, &mut err)
 }
 
 // ───────────────────────────── arguments ─────────────────────────────
@@ -245,18 +245,17 @@ fn run_inner(args: &[String], stdin: Option<String>, out: &mut dyn Write) -> Res
 
 /// The workspace: `--workspace`, else the one the app has open (config.toml).
 fn workspace(a: &Args) -> Result<Arc<Workspace>, Fail> {
-    let path = match a.value("--workspace") {
-        Some(p) => config::expand_tilde(p),
-        None => {
-            let (cfg, _) = config::load_from(&config::config_path());
-            if cfg.workspace.path.is_empty() {
-                return Err(Fail(
-                    "no workspace: open one in nodio first, or pass --workspace <folder>".into(),
-                    1,
-                ));
-            }
-            config::expand_tilde(&cfg.workspace.path)
+    let path = if let Some(p) = a.value("--workspace") {
+        config::expand_tilde(p)
+    } else {
+        let (cfg, _) = config::load_from(&config::config_path());
+        if cfg.workspace.path.is_empty() {
+            return Err(Fail(
+                "no workspace: open one in nodio first, or pass --workspace <folder>".into(),
+                1,
+            ));
         }
+        config::expand_tilde(&cfg.workspace.path)
     };
     Ok(Workspace::open(&path)?)
 }
@@ -307,8 +306,7 @@ fn note_command(
                 let v = json_of(o);
                 let s = |k: &str| {
                     v[k].as_str()
-                        .map(str::to_string)
-                        .unwrap_or_else(|| v[k].to_string())
+                        .map_or_else(|| v[k].to_string(), str::to_string)
                 };
                 print(out, &format!("{}  {}", s("name"), s("root")));
                 print(
@@ -573,7 +571,7 @@ fn note_command(
                     print(out, &problem_line(p));
                 }
             }
-            Ok(if ok { 0 } else { 1 })
+            Ok(i32::from(!ok))
         }
         "table" => {
             let rel = resolve_note(ws, a.arg(0, "note")?)?;
@@ -617,7 +615,7 @@ fn note_command(
             } else {
                 print(out, v["display"].as_str().unwrap_or(""));
             }
-            Ok(if v.get("error").is_some() { 1 } else { 0 })
+            Ok(i32::from(v.get("error").is_some()))
         }
         other => Err(usage(format!("unknown command: {other}"))),
     }

@@ -2,6 +2,7 @@
 //! embedded as `data:` URIs, light theme, no app chrome. PDF goes through the web view's print
 //! operation (the UI puts the export HTML into its print container first).
 
+use std::fmt::Write as _;
 use std::path::Path;
 
 use base64::Engine as _;
@@ -51,9 +52,13 @@ tr.summary td { font-weight: 500; border-top: 2px solid var(--border); }
 "#;
 
 fn series_css() -> String {
-    (1..=8)
-        .map(|i| format!(".c{i}.fill{{fill:var(--chart-{i})}} .c{i}.stroke{{stroke:var(--chart-{i});fill:none}}\n"))
-        .collect()
+    (1..=8).fold(String::new(), |mut css, i| {
+        let _ = writeln!(
+            css,
+            ".c{i}.fill{{fill:var(--chart-{i})}} .c{i}.stroke{{stroke:var(--chart-{i});fill:none}}"
+        );
+        css
+    })
 }
 
 fn mime(path: &str) -> &'static str {

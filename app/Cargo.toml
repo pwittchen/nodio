@@ -45,3 +45,6 @@ objc2-web-kit = { version = "0.3", default-features = false, features = ["std", 
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[lints]
+workspace = true

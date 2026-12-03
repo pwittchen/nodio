@@ -1,5 +1,10 @@
 //! Tauri commands (SPEC §11.3). The contract with the UI is `ui/lib/api.ts`.
 
+#![allow(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take their arguments and `State` by value"
+)]
+
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 

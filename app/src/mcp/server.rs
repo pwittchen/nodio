@@ -187,6 +187,10 @@ Notes can hold computed tables, inline formulas and charts, all as plain Markdow
 - A ```chart fenced block draws a table: type: bar|hbar|line|area|pie|donut|scatter, data: <table id>, x: <column>, y: <columns>, title: ….
 After writing, fix every problem the write tool reports, or call check_note; read computed values with get_table, read_note_rendered or eval_formula.";
 
+#[allow(
+    clippy::unused_async_trait_impl,
+    reason = "rmcp's handler methods are async; most of ours answer from memory"
+)]
 impl ServerHandler for Handler {
     fn get_info(&self) -> ServerConfig {
         let caps = ServerCapabilities::builder()

@@ -1,4 +1,4 @@
-//! Line-based text patches sent to the UI and applied as CodeMirror transactions (SPEC §11.1).
+//! Line-based text patches sent to the UI and applied as `CodeMirror` transactions (SPEC §11.1).
 
 use serde::{Deserialize, Serialize};
 
@@ -11,7 +11,7 @@ pub struct Patch {
     pub lines: Vec<String>,
 }
 
-/// The lines of a text, as the UI (CodeMirror) counts them: split on `\n`; a trailing newline
+/// The lines of a text, as the UI (`CodeMirror`) counts them: split on `\n`; a trailing newline
 /// gives a final empty line. `\r` stays part of the line.
 pub fn lines(text: &str) -> Vec<&str> {
     text.split('\n').collect()

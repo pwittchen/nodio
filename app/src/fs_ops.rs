@@ -85,7 +85,7 @@ pub fn unique_name(dir: &Path, base: &str, ext: &str) -> String {
     if !exists_ci(dir, &first) {
         return first;
     }
-    (2..)
+    (2..=u32::MAX)
         .map(|i| with_ext(&format!("{base} {i}")))
         .find(|n| !exists_ci(dir, n))
         .unwrap_or(first)

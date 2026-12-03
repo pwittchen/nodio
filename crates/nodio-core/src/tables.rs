@@ -647,26 +647,24 @@ pub fn table_action(
             new.directive = (!d.attrs.is_empty()).then_some(d);
         }
         TableAction::InsertChart => {
-            let id = match block.id() {
-                Some(id) => id.to_string(),
-                None => {
-                    let taken: Vec<&str> =
-                        sheets.blocks.iter().filter_map(TableBlock::id).collect();
-                    let mut n = table + 1;
-                    while taken.contains(&format!("table{n}").as_str())
-                        || (n != table + 1 && n <= sheets.blocks.len())
-                    {
-                        n += 1;
-                    }
-                    let id = format!("table{n}");
-                    let mut d = new.directive.clone().unwrap_or(Directive {
-                        line: block.start_line,
-                        attrs: Vec::new(),
-                    });
-                    d.set("id", Some(id.clone()));
-                    new.directive = Some(d);
-                    id
+            let id = if let Some(id) = block.id() {
+                id.to_string()
+            } else {
+                let taken: Vec<&str> = sheets.blocks.iter().filter_map(TableBlock::id).collect();
+                let mut n = table + 1;
+                while taken.contains(&format!("table{n}").as_str())
+                    || (n != table + 1 && n <= sheets.blocks.len())
+                {
+                    n += 1;
                 }
+                let id = format!("table{n}");
+                let mut d = new.directive.clone().unwrap_or(Directive {
+                    line: block.start_line,
+                    attrs: Vec::new(),
+                });
+                d.set("id", Some(id.clone()));
+                new.directive = Some(d);
+                id
             };
             let kinds = sheets.column_kinds(table);
             let x = kinds.iter().position(|k| *k == "text").unwrap_or(0);
@@ -832,9 +830,9 @@ fn compare_values(a: &Value, b: &Value) -> std::cmp::Ordering {
 }
 
 /// Natural order: `note 2` < `note 10`.
-pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
-    let mut ai = a.chars().peekable();
-    let mut bi = b.chars().peekable();
+pub fn natural_cmp(left: &str, right: &str) -> std::cmp::Ordering {
+    let mut ai = left.chars().peekable();
+    let mut bi = right.chars().peekable();
     loop {
         match (ai.peek().copied(), bi.peek().copied()) {
             (None, None) => return std::cmp::Ordering::Equal,

@@ -53,15 +53,15 @@ pub fn serve(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            handle(&app, stream);
+            handle(&app, &stream);
         }
     });
 }
 
-fn handle(app: &AppHandle, stream: UnixStream) {
+fn handle(app: &AppHandle, stream: &UnixStream) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let mut line = String::new();
-    let mut reader = BufReader::new(&stream);
+    let mut reader = BufReader::new(stream);
     let reply = match reader.read_line(&mut line) {
         Ok(_) => match serde_json::from_str::<OpenRequest>(line.trim()) {
             Ok(req) => {
@@ -76,7 +76,7 @@ fn handle(app: &AppHandle, stream: UnixStream) {
         },
         Err(e) => format!("error: {e}"),
     };
-    let mut w = &stream;
+    let mut w = stream;
     let _ = writeln!(w, "{reply}");
 }
 
@@ -92,6 +92,10 @@ fn bring_to_front(app: &AppHandle) {
 
 /// The UI takes the pending request (at startup and on `cli://open`).
 #[tauri::command]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "Tauri commands take `State` by value"
+)]
 pub fn cli_pending(pending: tauri::State<'_, Pending>) -> Option<OpenRequest> {
     pending.0.lock().ok()?.take()
 }

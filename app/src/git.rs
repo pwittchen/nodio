@@ -117,7 +117,7 @@ fn ahead_behind(
     }
     let count = |tip: gix::ObjectId, hidden: gix::ObjectId| -> Option<usize> {
         let walk = repo.rev_walk([tip]).with_hidden([hidden]).all().ok()?;
-        Some(walk.take(10_000).filter(Result::is_ok).count())
+        Some(walk.take(10_000).flatten().count())
     };
     Some((count(head, up)?, count(up, head)?))
 }
@@ -183,7 +183,7 @@ pub fn md_commit_dates(workspace: &Path, since_ms: i64) -> Vec<(i64, Vec<String>
     let Ok(walk) = repo
         .rev_walk([head.detach()])
         .sorting(gix::revision::walk::Sorting::ByCommitTime(
-            Default::default(),
+            gix::revision::walk::CommitTimeOrder::default(),
         ))
         .all()
     else {
@@ -211,7 +211,8 @@ pub fn md_commit_dates(workspace: &Path, since_ms: i64) -> Vec<(i64, Vec<String>
             &parent_tree.unwrap_or_else(|| repo.empty_tree()),
             |change| {
                 let loc = change.location().to_string();
-                if (loc.ends_with(".md") || loc.ends_with(".markdown")) && loc.starts_with(&prefix)
+                if loc.starts_with(&prefix)
+                    && nodio_core::index::is_note_path(std::path::Path::new(&loc))
                 {
                     paths.push(loc[prefix.len()..].to_string());
                 }

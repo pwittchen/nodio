@@ -412,27 +412,25 @@ pub fn parse(text: &str) -> Result<Config, toml::de::Error> {
 /// Loads the config, writing it back when keys were missing; an unreadable / invalid file is
 /// left alone and defaults are used.
 pub fn load_from(path: &Path) -> (Config, Option<String>) {
-    match std::fs::read_to_string(path) {
-        Ok(text) => match parse(&text) {
-            Ok(cfg) => {
-                if toml::to_string_pretty(&cfg).is_ok_and(|t| t != text) {
-                    let _ = save_to(path, &cfg);
-                }
-                (cfg, None)
+    let Ok(text) = std::fs::read_to_string(path) else {
+        let cfg = Config::default();
+        let _ = save_to(path, &cfg);
+        return (cfg, None);
+    };
+    match parse(&text) {
+        Ok(cfg) => {
+            if toml::to_string_pretty(&cfg).is_ok_and(|t| t != text) {
+                let _ = save_to(path, &cfg);
             }
-            Err(e) => (
-                Config::default(),
-                Some(format!(
-                    "config.toml has an error and was not applied: {}",
-                    e.message()
-                )),
-            ),
-        },
-        Err(_) => {
-            let cfg = Config::default();
-            let _ = save_to(path, &cfg);
             (cfg, None)
         }
+        Err(e) => (
+            Config::default(),
+            Some(format!(
+                "config.toml has an error and was not applied: {}",
+                e.message()
+            )),
+        ),
     }
 }
 

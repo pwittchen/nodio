@@ -1,6 +1,7 @@
 //! The MCP tools (SPEC §4.6): definitions (names, descriptions, JSON schemas) and their
 //! implementation on top of the same workspace code the UI uses. Independent of rmcp and Tauri.
 
+use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -40,7 +41,10 @@ pub struct ToolDef {
 }
 
 fn obj(props: Json, required: &[&str]) -> Json {
-    json!({ "type": "object", "properties": props, "required": required, "additionalProperties": false })
+    let mut schema =
+        json!({ "type": "object", "required": required, "additionalProperties": false });
+    schema["properties"] = props;
+    schema
 }
 
 /// Every tool; write tools are only listed with read & write access.
@@ -551,14 +555,11 @@ fn check_suffix(text: &str, locale: &Locale) -> String {
     if !r.ok {
         out.push_str(" Fix them:");
         for p in &r.problems {
-            out.push_str(&format!(
-                "\n- line {}: {} — {}",
-                p.line, p.location, p.error
-            ));
+            let _ = write!(out, "\n- line {}: {} — {}", p.line, p.location, p.error);
             if let Some(src) = &p.source
                 && !src.contains('\n')
             {
-                out.push_str(&format!(" (in `{src}`)"));
+                let _ = write!(out, " (in `{src}`)");
             }
         }
     }

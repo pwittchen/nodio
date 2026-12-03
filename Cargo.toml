@@ -24,3 +24,14 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# `cargo lint` (.cargo/config.toml) runs clippy with these and `-D warnings`; CI runs it too.
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Noise on a binary-first codebase: most public fns would carry `#[must_use]`.
+must_use_candidate = "allow"
+# Renderers, parsers and command dispatchers read best as one match.
+too_many_lines = "allow"
+# Config structs mirror config.toml, one flag per setting.
+struct_excessive_bools = "allow"
+similar_names = "allow"
