@@ -256,6 +256,26 @@ impl<'a> Writer<'a> {
         self.line_starts.partition_point(|&s| s <= off) - 1
     }
 
+    /// Exclusive end line of a block's source range (for `data-end`), without trailing blank
+    /// lines (a list item's range runs up to the next item).
+    fn end_line_of(&self, range: &std::ops::Range<usize>) -> usize {
+        let start = self.line_of(range.start);
+        let mut end = self.line_of(range.end.saturating_sub(1).max(range.start)) + 1;
+        while end > start + 1 && self.line_text(end - 1).trim().is_empty() {
+            end -= 1;
+        }
+        end
+    }
+
+    fn line_text(&self, line: usize) -> &str {
+        let from = self.line_starts[line];
+        let to = self
+            .line_starts
+            .get(line + 1)
+            .map_or(self.text.len(), |&n| n - 1);
+        &self.text[from..to.max(from)]
+    }
+
     fn slot(&mut self, svg: String) -> String {
         let key = format!("{}-{}", self.nonce, self.slots.len());
         let tag = slot_tag(&key);
@@ -275,6 +295,7 @@ impl<'a> Writer<'a> {
         let mut events = parser.into_offset_iter().peekable();
         while let Some((ev, range)) = events.next() {
             let line = self.line_of(range.start);
+            let end = self.end_line_of(&range);
             match ev {
                 Event::Start(Tag::MetadataBlock(_)) => {
                     for (e, _) in events.by_ref() {
@@ -326,7 +347,7 @@ impl<'a> Writer<'a> {
                         };
                         let _ = writeln!(
                             self.out,
-                            "<pre data-line=\"{line}\"><code{class}>{}</code></pre>",
+                            "<pre data-line=\"{line}\" data-end=\"{end}\"><code{class}>{}</code></pre>",
                             escape(&body)
                         );
                     }
@@ -362,7 +383,7 @@ impl<'a> Writer<'a> {
                         escape(&alt)
                     );
                 }
-                Event::Start(tag) => self.start(tag, line),
+                Event::Start(tag) => self.start(tag, line, end),
                 Event::End(tag) => self.end(tag),
                 Event::Text(t) => self.push_text(&t),
                 Event::Code(c) => self.inline_code(&c),
@@ -414,18 +435,20 @@ impl<'a> Writer<'a> {
         *self.footnotes.entry(name.to_string()).or_insert(n)
     }
 
-    fn start(&mut self, tag: Tag, line: usize) {
+    /// Opens a block; `end` is its exclusive end line. Blocks whose source lines can be edited
+    /// from the preview (SPEC §8.9) carry it as `data-end`.
+    fn start(&mut self, tag: Tag, line: usize, end: usize) {
         let in_tight_item =
             self.tight.last().copied().unwrap_or(false) && !self.li_stack.is_empty();
         match tag {
             Tag::Paragraph => {
                 if !in_tight_item {
-                    let _ = write!(self.out, "<p data-line=\"{line}\">");
+                    let _ = write!(self.out, "<p data-line=\"{line}\" data-end=\"{end}\">");
                 }
             }
             Tag::Heading { level, .. } => {
                 let n = heading_level(level);
-                let _ = write!(self.out, "<h{n} data-line=\"{line}\">");
+                let _ = write!(self.out, "<h{n} data-line=\"{line}\" data-end=\"{end}\">");
                 self.heading = Some((n, line, String::new()));
             }
             Tag::BlockQuote(kind) => match kind {
@@ -439,11 +462,14 @@ impl<'a> Writer<'a> {
                     };
                     let _ = writeln!(
                         self.out,
-                        "<div class=\"callout callout-{class}\" data-line=\"{line}\"><p class=\"callout-title\">{title}</p>"
+                        "<div class=\"callout callout-{class}\" data-line=\"{line}\" data-end=\"{end}\"><p class=\"callout-title\">{title}</p>"
                     );
                 }
                 None => {
-                    let _ = writeln!(self.out, "<blockquote data-line=\"{line}\">");
+                    let _ = writeln!(
+                        self.out,
+                        "<blockquote data-line=\"{line}\" data-end=\"{end}\">"
+                    );
                 }
             },
             Tag::HtmlBlock => {}
@@ -460,13 +486,13 @@ impl<'a> Writer<'a> {
             }
             Tag::Item => {
                 self.li_stack.push(self.out.len());
-                let _ = write!(self.out, "<li data-line=\"{line}\">");
+                let _ = write!(self.out, "<li data-line=\"{line}\" data-end=\"{end}\">");
             }
             Tag::FootnoteDefinition(name) => {
                 let n = self.footnote_number(&name);
                 let _ = write!(
                     self.out,
-                    "<div class=\"footnote-definition\" id=\"fn-{}\" data-line=\"{line}\"><sup class=\"footnote-label\">{n}</sup>",
+                    "<div class=\"footnote-definition\" id=\"fn-{}\" data-line=\"{line}\" data-end=\"{end}\"><sup class=\"footnote-label\">{n}</sup>",
                     escape(&name)
                 );
             }
@@ -809,7 +835,8 @@ impl<'a> Writer<'a> {
         self.heading = saved_heading;
         let s = child.out.trim_start_matches("<li>").trim().to_string();
         // Cells can't contain block elements other than what inline parsing yields.
-        s.replace(" data-line=\"0\"", "")
+        s.replace(" data-line=\"0\" data-end=\"1\"", "")
+            .replace(" data-line=\"0\"", "")
     }
 
     fn chart(&mut self, body: &str, line: usize) {
@@ -957,6 +984,32 @@ mod tests {
         assert_eq!(
             image_url("trips/.img/a b.png"),
             "nodio-img://localhost/trips/.img/a%20b.png"
+        );
+    }
+
+    #[test]
+    fn blocks_carry_their_source_line_range() {
+        let text = "# Title\n\nOne\ntwo\n\n- a\n  b\n- c\n\n```js\nx\n```\n";
+        let html = render(text, &RenderOptions::default()).html;
+        assert!(
+            html.contains("<h1 data-line=\"0\" data-end=\"1\">"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<p data-line=\"2\" data-end=\"4\">"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<li data-line=\"5\" data-end=\"7\">"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<li data-line=\"7\" data-end=\"8\">"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<pre data-line=\"9\" data-end=\"12\">"),
+            "{html}"
         );
     }
 }

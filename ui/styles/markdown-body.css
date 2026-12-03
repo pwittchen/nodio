@@ -790,3 +790,44 @@
     animation: none;
   }
 }
+
+/* Editing in the preview (SPEC §8.9, `[ui] edit_in_preview`): text blocks show a text cursor;
+   a clicked block is replaced by a text box with its Markdown source. */
+.nodio-preview.editable [data-end] {
+  cursor: text;
+}
+
+.nodio-preview.editable :is(.nodio-table, .nodio-table-groups, .nodio-chart-block) {
+  cursor: auto;
+}
+
+.markdown-body .nodio-block-edit {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0.5em 0;
+  padding: 8px 10px;
+  resize: none;
+  overflow: hidden;
+  font-family: var(--font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+  font-size: 0.92em;
+  line-height: 1.55;
+  color: var(--text);
+  caret-color: var(--caret);
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+}
+
+.markdown-body .nodio-block-edit:focus {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+
+.markdown-body .nodio-block-edit::selection {
+  background: var(--selection);
+}
+
+.markdown-body [data-end][hidden] {
+  display: none !important;
+}

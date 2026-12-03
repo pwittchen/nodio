@@ -730,6 +730,20 @@ legend: auto         # auto | top | bottom | none
   view's print operation (light theme, 0.75in margins), as in kayet.
 - `Export Table as CSV…` for the table under the cursor (computed values).
 
+### 8.9 Editing in the preview
+- **Off by default**; turned on in Settings → Editor (`[ui] edit_in_preview`).
+- When on, clicking a text block in the preview — paragraph, heading, list item, quote, callout,
+  code block, footnote — replaces it in place with a text box holding **its Markdown source
+  lines** (as written, markers included). Every block carries `data-end` (its exclusive end
+  line, trailing blank lines excluded) next to `data-line`.
+- `⌘Enter` or clicking elsewhere applies the change, `Esc` cancels; emptying the box removes
+  the block. Unchanged text writes nothing.
+- The change replaces only that block's lines: applied to the editor buffer as one undoable
+  edit and saved immediately, like checkboxes (8.2). Before writing, the lines are checked to
+  still read as when the edit started; otherwise nothing is written and a toast says so.
+- Links, checkboxes, tables (8.6) and charts keep their own click behaviour; selecting text to
+  copy it doesn't start an edit; `⌥`-click still reveals the source line in the editor.
+
 ## 9. Data & Metadata Policy (summary)
 1. The `.md` files are the single source of truth. Everything nodio shows can be recomputed
    from them alone.
@@ -831,7 +845,9 @@ nodio/
 - **UI** owns editing (CodeMirror buffer is the live source while a note is open), layout and
   interaction. Edits that originate in the preview (checkboxes, Σ row, formats, chart insert)
   are computed in Rust as text patches (`range → replacement`) for the current buffer text,
-  applied by the UI as CodeMirror transactions (undoable), then saved.
+  applied by the UI as CodeMirror transactions (undoable), then saved. Block edits in the
+  preview (8.9) are the same line patches, built by the UI from the block's `data-line` /
+  `data-end`.
 
 ### 11.2 Workspace index
 - Built at workspace open on a background thread (parallel walk, `ignore` crate rules for
@@ -906,6 +922,7 @@ sidebar_visible = true
 sidebar_width = 248
 preview_visible = true
 side_by_side = false             # editor and preview side by side; false: one at a time
+edit_in_preview = false          # click a block in the preview to edit its Markdown (8.9)
 preview_split = 0.5
 library_view = "list"            # "list" | "grid"
 strike_done_tasks = true

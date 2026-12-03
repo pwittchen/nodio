@@ -14,6 +14,7 @@ static SANITIZER: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {
         "class",
         "title",
         "data-line",
+        "data-end",
         "data-table",
         "data-row",
         "data-col",

@@ -12,6 +12,8 @@ function makeHost(): PreviewHost {
     onOpenNote: vi.fn(),
     onOpenUrl: vi.fn(),
     onRevealLine: vi.fn(),
+    sourceLines: vi.fn(() => null),
+    onEditLines: vi.fn(),
     onScroll: vi.fn(),
     notify: vi.fn(),
   };
@@ -212,5 +214,74 @@ describe("preview delegation", () => {
     expect(container.classList.contains("strike-done")).toBe(true);
     preview.destroy();
     expect(container.querySelector(".markdown-body")).toBeNull();
+  });
+});
+
+describe("editing in the preview", () => {
+  const SOURCE = ["# Title", "", "Some **bold** text", "", "- a", "- b"];
+  const HTML_EDIT = `<h1 data-line="0" data-end="1">Title</h1>
+<p data-line="2" data-end="3">Some <strong>bold</strong> text <a href="https://example.com" data-href="https://example.com">web</a></p>
+<ul><li data-line="4" data-end="5">a</li><li data-line="5" data-end="6">b</li></ul>`;
+
+  function setupEdit(editable = true) {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const host = { ...makeHost(), sourceLines: vi.fn((from: number, to: number) => SOURCE.slice(from, to)), onEditLines: vi.fn() };
+    const preview = mountPreview(container, host);
+    preview.update(rendered(HTML_EDIT, []), "notes/a.md");
+    preview.setEditable(editable);
+    return { container, host, preview };
+  }
+
+  it("does nothing on click when turned off", () => {
+    const { container, host } = setupEdit(false);
+    click(container.querySelector("p")!);
+    expect(container.querySelector("textarea")).toBeNull();
+    expect(host.sourceLines).not.toHaveBeenCalled();
+  });
+
+  it("opens a block's Markdown source and sends the changed lines on ⌘Enter", () => {
+    const { container, host } = setupEdit();
+    const p = container.querySelector("p")!;
+    click(p);
+    const box = container.querySelector<HTMLTextAreaElement>("textarea.nodio-block-edit")!;
+    expect(box.value).toBe("Some **bold** text");
+    expect(p.hidden).toBe(true);
+    box.value = "Some **bold** text\nand more";
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+    expect(host.onEditLines).toHaveBeenCalledWith(2, 3, ["Some **bold** text"], ["Some **bold** text", "and more"]);
+    expect(container.querySelector("textarea")).toBeNull();
+    expect(p.hidden).toBe(false);
+  });
+
+  it("cancels with Escape and sends nothing when unchanged", () => {
+    const { container, host } = setupEdit();
+    click(container.querySelector("h1")!);
+    const box = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    expect(box.value).toBe("# Title");
+    box.value = "# Changed";
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(host.onEditLines).not.toHaveBeenCalled();
+    click(container.querySelectorAll("li")[1]);
+    container.querySelector<HTMLTextAreaElement>("textarea")!.blur();
+    expect(host.onEditLines).not.toHaveBeenCalled();
+  });
+
+  it("keeps links clickable and waits for the next render after an edit", () => {
+    const { container, host, preview } = setupEdit();
+    click(container.querySelector("a")!);
+    expect(host.onOpenUrl).toHaveBeenCalled();
+    expect(container.querySelector("textarea")).toBeNull();
+    click(container.querySelectorAll("li")[0]);
+    const box = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    box.value = "- a\n- new";
+    box.blur();
+    expect(host.onEditLines).toHaveBeenCalledWith(4, 5, ["- a"], ["- a", "- new"]);
+    // Line numbers in the DOM are stale until the edit is rendered.
+    click(container.querySelectorAll("li")[1]);
+    expect(container.querySelector("textarea")).toBeNull();
+    preview.update(rendered(HTML_EDIT, []), "notes/a.md");
+    click(container.querySelectorAll("li")[1]);
+    expect(container.querySelector("textarea")).not.toBeNull();
   });
 });

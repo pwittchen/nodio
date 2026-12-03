@@ -108,6 +108,13 @@ export interface PreviewHost {
   onOpenUrl(url: string): void;
   /** ⌥-click on a block: move the editor cursor to its source line. */
   onRevealLine(line: number): void;
+  /** Source lines [from, to) of the open note's buffer (editing in the preview); null: none. */
+  sourceLines(from: number, to: number): string[] | null;
+  /**
+   * A block edited in the preview: replace lines [from, to), which read `expected` when the
+   * edit started, with `lines` (one undoable change, saved).
+   */
+  onEditLines(from: number, to: number, expected: string[], lines: string[]): void;
   /** Preview scrolled by the user: 0-based source line at the top (scroll sync). */
   onScroll(topLine: number): void;
   notify(message: string): void;
@@ -122,6 +129,8 @@ export interface PreviewHandle {
   /** Scroll so that the block of 0-based source `line` is at the top (scroll sync). */
   scrollToLine(line: number): void;
   setStrikeDone(strike: boolean): void;
+  /** Clicking a block edits its Markdown source in place (`[ui] edit_in_preview`). */
+  setEditable(editable: boolean): void;
   destroy(): void;
 }
 

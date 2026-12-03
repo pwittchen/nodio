@@ -41,7 +41,14 @@ fn renders_the_whole_pipeline() {
     assert!(!h.contains("tags:"));
     assert!(!h.contains("nodio:table"));
     // Tasks.
-    assert!(h.contains("<li class=\"task\" data-line=\"8\"><input type=\"checkbox\" class=\"task-box\" data-line=\"8\">"), "{h}");
+    assert!(h.contains("<li class=\"task\" data-line=\"8\" data-end=\"9\"><input type=\"checkbox\" class=\"task-box\" data-line=\"8\">"), "{h}");
+    // Editable blocks carry their source line range (SPEC §8.9).
+    assert!(h.contains("<h1 data-line=\"4\" data-end=\"5\">"), "{h}");
+    assert!(h.contains("<p data-line=\"6\" data-end=\"7\">"), "{h}");
+    assert!(
+        h.contains("callout-tip\" data-line=\"27\" data-end=\"29\">"),
+        "{h}"
+    );
     assert!(h.contains("class=\"task done\" data-line=\"9\""));
     // Table with computed, formatted values and the summary-free rows.
     assert!(h.contains("<div class=\"nodio-table\" data-table=\"0\" data-line=\"12\">"));

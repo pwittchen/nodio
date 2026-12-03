@@ -121,6 +121,7 @@ export function defaultConfig(): Config {
       sidebar_width: 248,
       preview_visible: true,
       side_by_side: false,
+      edit_in_preview: false,
       preview_split: 0.5,
       library_view: "list",
       strike_done_tasks: true,
@@ -589,6 +590,7 @@ export class App {
     this.applyUiFont();
     this.editor?.setConfig(this.editorConfig());
     this.preview?.setStrikeDone(this.config.ui.strike_done_tasks);
+    this.preview?.setEditable(this.config.ui.edit_in_preview);
   }
 
   private persistState = debounce(async () => {
@@ -726,6 +728,7 @@ export class App {
     this.editor = editor;
     this.preview = preview;
     preview?.setStrikeDone(this.config.ui.strike_done_tasks);
+    preview?.setEditable(this.config.ui.edit_in_preview);
     this.editorReadyResolve();
   }
 
@@ -777,6 +780,12 @@ export class App {
       onGroupTable: (table, column) => this.setTableGroup(table, column),
       onOpenNote: (path) => this.openNote(path),
       onOpenUrl: (url) => api.openUrl(url).catch((e) => this.toast(errorMessage(e), { kind: "error" })),
+      sourceLines: (from, to) => {
+        if (!this.editor || !this.currentPath || this.isConfigNote) return null;
+        const lines = this.editor.getText().split("\n");
+        return to <= lines.length ? lines.slice(from, to) : null;
+      },
+      onEditLines: (from, to, expected, lines) => this.editLinesInBuffer(from, to, expected, lines),
       onRevealLine: (line) => {
         if (this.readMode) this.toggleReadMode();
         tick().then(() => {
@@ -1435,6 +1444,22 @@ export class App {
     try {
       const patch = await api.toggleTask(this.editor.getText(), line);
       await this.applyAndSave(patch, "That task changed — not toggled");
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** A block edited in the preview (SPEC §8.9): one undoable edit of its lines, saved. */
+  async editLinesInBuffer(from: number, to: number, expected: string[], lines: string[]): Promise<void> {
+    if (!this.editor || !this.currentPath) return;
+    const current = this.editor.getText().split("\n").slice(from, to);
+    const same = current.length === expected.length && current.every((l, i) => l === expected[i]);
+    try {
+      if (same) await this.applyAndSave({ from_line: from, to_line: to, lines }, "");
+      else {
+        this.toast("That block changed — not edited");
+        await this.renderNow();
+      }
     } catch (e) {
       this.toast(errorMessage(e), { kind: "error" });
     }

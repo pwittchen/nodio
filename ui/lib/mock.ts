@@ -221,7 +221,7 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
   let para: { line: number; text: string[] } | null = null;
   let list: string[] | null = null;
   const flushPara = () => {
-    if (para) html.push(`<p data-line="${para.line}">${inline(para.text.join(" "), path)}</p>`);
+    if (para) html.push(`<p data-line="${para.line}" data-end="${para.line + para.text.length}">${inline(para.text.join(" "), path)}</p>`);
     para = null;
   };
   const flushList = () => {
@@ -292,7 +292,7 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
             `<rect x="20" y="40" width="60" height="70" fill="var(--chart-1)" data-tip="Jan: 1630.5"/>` +
             `<rect x="120" y="60" width="60" height="50" fill="var(--chart-1)" data-tip="Feb: 1200"/></svg></div>`,
         );
-      } else html.push(`<pre data-line="${start}"><code>${escapeHtml(body.join("\n"))}</code></pre>`);
+      } else html.push(`<pre data-line="${start}" data-end="${i}"><code>${escapeHtml(body.join("\n"))}</code></pre>`);
       continue;
     }
     const h = /^(#{1,6})\s+(.*)$/.exec(line);
@@ -300,7 +300,7 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
       flushPara();
       flushList();
       headings.push({ level: h[1].length, text: h[2].trim(), line: i });
-      html.push(`<h${h[1].length} data-line="${i}">${inline(h[2], path)}</h${h[1].length}>`);
+      html.push(`<h${h[1].length} data-line="${i}" data-end="${i + 1}">${inline(h[2], path)}</h${h[1].length}>`);
       i++;
       continue;
     }
@@ -312,9 +312,9 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
       if (task) {
         const done = task[2] !== " ";
         (list as string[]).push(
-          `<li class="task${done ? " done" : ""}" data-line="${i}"><input type="checkbox" class="task-box" data-line="${i}"${done ? " checked" : ""}> ${inline((task[3] ?? "").trim(), path)}</li>`,
+          `<li class="task${done ? " done" : ""}" data-line="${i}" data-end="${i + 1}"><input type="checkbox" class="task-box" data-line="${i}"${done ? " checked" : ""}> ${inline((task[3] ?? "").trim(), path)}</li>`,
         );
-      } else (list as string[]).push(`<li data-line="${i}">${inline(bullet![1], path)}</li>`);
+      } else (list as string[]).push(`<li data-line="${i}" data-end="${i + 1}">${inline(bullet![1], path)}</li>`);
       i++;
       continue;
     }
@@ -374,7 +374,7 @@ export function installMock(): MockBackend {
     workspace: { path: "/Users/mock/Documents/nodio", recent: ["/Users/mock/Documents/nodio", "/Users/mock/work-notes"] },
     home: { screen: "summary", note: "", widgets: ["recent", "tasks", "stats", "activity"] },
     ui: {
-      theme: "nodio", mode: "system", sidebar_visible: true, sidebar_width: 248, preview_visible: true, side_by_side: false, preview_split: 0.5,
+      theme: "nodio", mode: "system", sidebar_visible: true, sidebar_width: 248, preview_visible: true, side_by_side: false, edit_in_preview: false, preview_split: 0.5,
       library_view: "list", strike_done_tasks: true, ui_font_size: 13, editor_full_width: false, preview_full_width: false, home_full_width: false,
     },
     sidebar: { sort: "name", show_other_files: false },

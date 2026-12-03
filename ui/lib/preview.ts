@@ -235,6 +235,21 @@ function chartName(block: Element): string {
 
 // ───────────────────────────── the preview ─────────────────────────────
 
+/** Parts of the preview that keep their own click behaviour and are never edited as text. */
+const NOT_EDITABLE = "a, input, button, textarea, .nodio-table, .nodio-table-groups, .nodio-chart-block, .nodio-tools, .nodio-menu";
+
+interface BlockEdit {
+  box: HTMLTextAreaElement;
+  block: HTMLElement;
+  from: number;
+  to: number;
+  /** The source lines when the edit started (checked before applying). */
+  expected: string[];
+  crlf: boolean;
+  /** The text shown in the box at the start. */
+  source: string;
+}
+
 class Preview implements PreviewHandle {
   private readonly body: HTMLElement;
   private readonly tip: HTMLElement;
@@ -247,6 +262,14 @@ class Preview implements PreviewHandle {
   private ignoreScrollUntil = 0;
   private scrollFrame = 0;
   private resize: ResizeObserver | null = null;
+
+  /** Editing in the preview (SPEC §8.9): the block whose source is open in a text box. */
+  private editable = false;
+  private editing: BlockEdit | null = null;
+  /** A render that arrived while a block was being edited, shown when the edit ends. */
+  private deferred: { rendered: Rendered; path: string } | null = null;
+  /** An edit was sent and its render hasn't arrived: line numbers in the DOM may be off. */
+  private stale = false;
 
   private readonly listeners: [EventTarget, string, EventListener, AddEventListenerOptions | boolean | undefined][] = [];
 
@@ -281,6 +304,14 @@ class Preview implements PreviewHandle {
   // ───────────────────────────── rendering ─────────────────────────────
 
   update(rendered: Rendered, notePath: string): void {
+    if (this.editing) {
+      if (this.last?.path === notePath) {
+        this.deferred = { rendered, path: notePath };
+        return;
+      }
+      this.endEdit(false);
+    }
+    this.stale = false;
     const scrollTop = this.container.scrollTop;
     this.closeMenu();
     this.hideTip();
@@ -475,6 +506,82 @@ class Preview implements PreviewHandle {
         e.preventDefault();
         this.openColumnMenu(th, Number(wrap.dataset.table), Number(th.dataset.col));
       }
+      return;
+    }
+
+    if (this.editable) {
+      const block = target.closest<HTMLElement>("[data-end]");
+      // A drag that selected text (to copy it) is not a click to edit.
+      const selected = !(window.getSelection()?.isCollapsed ?? true);
+      if (block && this.body.contains(block) && !selected && !target.closest(NOT_EDITABLE)) {
+        e.preventDefault();
+        this.startEdit(block);
+      }
+    }
+  }
+
+  // ───────────────────────────── editing in the preview ─────────────────────────────
+
+  /** Replaces a block with a text box holding its Markdown source lines. */
+  private startEdit(block: HTMLElement) {
+    if (this.editing) this.endEdit(true);
+    if (this.stale) return;
+    const from = Number(block.dataset.line);
+    const to = Number(block.dataset.end);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return;
+    const expected = this.host.sourceLines(from, to);
+    if (!expected) return;
+    const crlf = expected.length > 0 && expected.every((l) => l.endsWith("\r"));
+    const source = (crlf ? expected.map((l) => l.slice(0, -1)) : expected).join("\n");
+    const box = el("textarea", "nodio-block-edit", { "aria-label": "Edit block", spellcheck: "true" });
+    box.value = source;
+    box.rows = 1;
+    const edit: BlockEdit = { box, block, from, to, expected, crlf, source };
+    this.editing = edit;
+    box.addEventListener("input", () => this.fit(box));
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.endEdit(false);
+      } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.endEdit(true);
+      }
+    });
+    box.addEventListener("blur", () => {
+      if (this.editing === edit) this.endEdit(true);
+    });
+    block.hidden = true;
+    block.before(box);
+    this.fit(box);
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(box.value.length, box.value.length);
+    this.anchors = null;
+  }
+
+  private fit(box: HTMLTextAreaElement) {
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight}px`;
+  }
+
+  /** Closes the text box; `commit` sends the changed source as an edit of the block's lines. */
+  private endEdit(commit: boolean) {
+    const edit = this.editing;
+    if (!edit) return;
+    this.editing = null;
+    const value = edit.box.value;
+    edit.box.remove();
+    edit.block.hidden = false;
+    this.anchors = null;
+    const deferred = this.deferred;
+    this.deferred = null;
+    if (deferred) this.update(deferred.rendered, deferred.path);
+    if (commit && value !== edit.source) {
+      const lines = value === "" ? [] : value.split("\n").map((l) => (edit.crlf ? `${l}\r` : l));
+      this.stale = true;
+      this.host.onEditLines(edit.from, edit.to, edit.expected, lines);
     }
   }
 
@@ -846,7 +953,14 @@ class Preview implements PreviewHandle {
     this.container.classList.toggle("strike-done", strike);
   }
 
+  setEditable(editable: boolean): void {
+    this.editable = editable;
+    this.container.classList.toggle("editable", editable);
+    if (!editable) this.endEdit(true);
+  }
+
   destroy(): void {
+    this.endEdit(true);
     this.closeMenu();
     cancelAnimationFrame(this.scrollFrame);
     for (const [t, type, fn, opts] of this.listeners) t.removeEventListener(type, fn, opts);
@@ -854,7 +968,7 @@ class Preview implements PreviewHandle {
     this.resize?.disconnect();
     this.body.remove();
     this.tip.remove();
-    this.container.classList.remove("nodio-preview", "strike-done");
+    this.container.classList.remove("nodio-preview", "strike-done", "editable");
   }
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mockCalls, openApp, openNote } from "./helpers";
+import { mockCalls, mockFile, openApp, openNote } from "./helpers";
 
 test("settings switch the MCP server on and off", async ({ page }) => {
   await openApp(page);
@@ -109,4 +109,31 @@ test("the side-by-side setting brings back the editor and the preview at once", 
   await page.keyboard.press("Escape");
   await expect(page.locator(".editor-pane")).toBeVisible();
   await expect(preview.getByRole("heading", { name: "Welcome to nodio" })).toBeVisible();
+});
+
+test("editing in the preview is off by default and edits a block's Markdown when turned on", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Ideas");
+  await page.keyboard.press("Meta+Shift+KeyP");
+  const preview = page.locator(".nodio-preview");
+  const heading = preview.locator("h1").first();
+  await expect(heading).toBeVisible();
+  await heading.click();
+  await expect(preview.locator("textarea.nodio-block-edit")).toHaveCount(0);
+
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.ui.edit_in_preview = true;
+    app.configChanged();
+  });
+  await heading.click();
+  const box = preview.locator("textarea.nodio-block-edit");
+  await expect(box).toBeFocused();
+  const source = await box.inputValue();
+  expect(source.startsWith("# ")).toBe(true);
+  await box.fill("# Renamed in preview");
+  await page.keyboard.press("Meta+Enter");
+  await expect(box).toHaveCount(0);
+  await expect(preview.locator("h1").first()).toHaveText("Renamed in preview");
+  await expect.poll(() => mockFile(page, "work/Ideas.md")).toMatch(/^# Renamed in preview\n/);
 });
