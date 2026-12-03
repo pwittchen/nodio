@@ -35,6 +35,19 @@ test("settings tabs switch with arrow keys and persist changes", async ({ page }
   await expect.poll(() => page.evaluate(() => (window.__nodioMock as any).config.editor.line_numbers)).toBe(true);
 });
 
+test("line wrapping is on by default and can be turned off in Settings → Editor", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Ideas");
+  await expect(page.locator(".cm-content.cm-lineWrapping")).toHaveCount(1);
+  await page.keyboard.press("Meta+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("tab", { name: "Editor" }).click();
+  await expect(settings.getByLabel("Wrap lines")).toBeChecked();
+  await settings.getByLabel("Wrap lines").uncheck();
+  await expect.poll(() => page.evaluate(() => (window.__nodioMock as any).config.editor.line_wrapping)).toBe(false);
+  await expect(page.locator(".cm-content.cm-lineWrapping")).toHaveCount(0);
+});
+
 test("settings close with the × button and reset to the default workspace", async ({ page }) => {
   await openApp(page);
   await page.keyboard.press("Meta+Comma");

@@ -79,6 +79,7 @@ class NodioEditor implements EditorHandle {
   private readonly vimC = new Compartment();
   private readonly lookC = new Compartment();
   private readonly numbersC = new Compartment();
+  private readonly wrapC = new Compartment();
   private readonly spellC = new Compartment();
   private readonly smartC = new Compartment();
   private vimModule: VimModule | null = null;
@@ -114,6 +115,7 @@ class NodioEditor implements EditorHandle {
       vim: c.vim && this.vimModule ? this.vimModule.vim() : [],
       look: lookTheme(c),
       numbers: c.line_numbers ? lineNumbers() : [],
+      wrap: c.line_wrapping ? EditorView.lineWrapping : [],
       spell: spellCheck(c.spell_check && !large),
       smart: c.smart_markdown && !large ? smartMarkdown() : [],
     };
@@ -125,6 +127,7 @@ class NodioEditor implements EditorHandle {
       this.vimC.reconfigure(d.vim),
       this.lookC.reconfigure(d.look),
       this.numbersC.reconfigure(d.numbers),
+      this.wrapC.reconfigure(d.wrap),
       this.spellC.reconfigure(d.spell),
       this.smartC.reconfigure(d.smart),
     ];
@@ -137,7 +140,7 @@ class NodioEditor implements EditorHandle {
       history(),
       drawSelection(),
       highlightSpecialChars(),
-      EditorView.lineWrapping,
+      this.wrapC.of(d.wrap),
       findBar(),
       this.numbersC.of(d.numbers),
       this.lookC.of(d.look),

@@ -137,6 +137,7 @@ export function defaultConfig(): Config {
       line_height: 1.6,
       max_line_width: 72,
       line_numbers: false,
+      line_wrapping: true,
       spell_check: true,
       smart_markdown: true,
       table_autoformat: true,

@@ -380,7 +380,8 @@ export function installMock(): MockBackend {
     sidebar: { sort: "name", show_other_files: false },
     notes: { autosave: true, rename_from_title: true },
     editor: {
-      font_family: "mono", font_size: 15, line_height: 1.6, max_line_width: 72, line_numbers: false, spell_check: true,
+      font_family: "mono", font_size: 15, line_height: 1.6, max_line_width: 72, line_numbers: false, line_wrapping: true,
+      spell_check: true,
       smart_markdown: true, table_autoformat: true, vim: false,
     },
     sheets: { decimal_separator: ".", thousands_separator: ",", currency: "", date_format: "YYYY-MM-DD", inline_formulas: true },

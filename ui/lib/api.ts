@@ -43,6 +43,7 @@ export interface Config {
     line_height: number;
     max_line_width: number;
     line_numbers: boolean;
+    line_wrapping: boolean;
     spell_check: boolean;
     smart_markdown: boolean;
     table_autoformat: boolean;

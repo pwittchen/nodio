@@ -436,7 +436,8 @@ Three regions, left to right:
 ## 6. Editor
 
 - CodeMirror 6, Markdown mode, no gutter / line numbers by default (`[editor] line_numbers`).
-- Soft wrap, readable max line width (~72ch, configurable) centered in the editor pane.
+- Soft wrap by default (`[editor] line_wrapping`, Settings → Editor; off: long lines scroll
+  horizontally), readable max line width (~72ch, configurable) centered in the editor pane.
 - Font: monospace (SF Mono) by default, optional system font; 15px, line height 1.6.
 - Subtle Markdown highlighting (weights and opacity; accent only for links, inline code muted).
 - **Editor width** (the arrows icon before the pencil, `View → Editor Full Width`, palette,
@@ -923,6 +924,7 @@ font_size = 15
 line_height = 1.6
 max_line_width = 72
 line_numbers = false
+line_wrapping = true
 spell_check = true
 table_autoformat = true
 vim = false

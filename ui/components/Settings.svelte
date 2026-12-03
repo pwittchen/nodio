@@ -355,7 +355,7 @@
             if (app.previewShown) app.renderNow();
           }} />
         </div>
-        {#each [["spell_check", "Check spelling"], ["smart_markdown", "Smart Markdown (lists, quotes, pairs)"], ["table_autoformat", "Align tables automatically"], ["line_numbers", "Line numbers"], ["vim", "Vim keys"]] as const as [key, label] (key)}
+        {#each [["spell_check", "Check spelling"], ["smart_markdown", "Smart Markdown (lists, quotes, pairs)"], ["table_autoformat", "Align tables automatically"], ["line_numbers", "Line numbers"], ["line_wrapping", "Wrap lines"], ["vim", "Vim keys"]] as const as [key, label] (key)}
           <div class="row">
             <label for="ed-{key}">{label}</label>
             <input id="ed-{key}" type="checkbox" class="switch" checked={c.editor[key]} onchange={(e) => set("editor", key, (e.currentTarget as HTMLInputElement).checked)} />
