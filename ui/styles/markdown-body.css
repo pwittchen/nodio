@@ -601,12 +601,17 @@
 
 /* ---- charts ---- */
 
+/* Charts are drawn in a 640-unit viewBox with 11px labels and scale with the column. Capping
+   the block at 640/15 em keeps them in proportion to the text (labels never larger than
+   11/15 of the body font) instead of growing with a wide preview pane. */
 .markdown-body .nodio-chart-block {
   position: relative;
+  max-width: calc(640em / 15);
 }
 
 .markdown-body .nodio-chart {
   display: block;
+  width: 100%;
   max-width: 100%;
   height: auto;
   overflow: visible;
