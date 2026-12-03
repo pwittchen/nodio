@@ -1,5 +1,5 @@
 <script lang="ts">
-  // About (SPEC §5.11): the app icon, name, version, update actions and project links in a
+  // About (SPEC §5.11): the app icon, name, version, update action and project links in a
   // floating panel centred over the dimmed window, like kayet. Links open in the default browser.
   import appIcon from "../assets/app-icon.png";
   import { onMount } from "svelte";
@@ -49,16 +49,13 @@
       <h3 class="name">nodio</h3>
       <p class="version">{app.version ? `version ${app.version}` : ""}</p>
       <p class="links actions">
-        <a href="{REPO}/releases" onclick={(e) => open(e, `${REPO}/releases`)}>Release Notes</a>
-        <span aria-hidden="true">·</span>
         <a href="#check" onclick={checkUpdates}>Check for Updates…</a>
       </p>
-      <p class="tagline">A minimalistic Markdown note app for macOS.</p>
+      <p class="tagline">The minimalistic note taking app for macOS</p>
       <p class="links">
-        <a href={REPO} onclick={(e) => open(e, REPO)}>Source code</a>
-      </p>
-      <p class="links">
-        Made by Piotr Wittchen
+        <a href={REPO} onclick={(e) => open(e, REPO)}>source code</a>
+        <span aria-hidden="true">·</span>
+        made by Piotr Wittchen
         <span aria-hidden="true">·</span>
         <a href="https://wittchen.io" onclick={(e) => open(e, "https://wittchen.io")}>wittchen.io</a>
       </p>
@@ -68,7 +65,7 @@
 
 <style>
   .about {
-    width: min(360px, 100%);
+    width: min(380px, 100%);
     overflow: hidden;
   }
 
@@ -93,7 +90,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 24px 32px 28px;
+    padding: 24px 24px 28px;
     text-align: center;
     -webkit-user-select: text;
     user-select: text;
@@ -113,7 +110,7 @@
   }
 
   .version {
-    margin: 2px 0 0;
+    margin: 6px 0 0;
     font-size: 12px;
     color: var(--text-muted);
   }
@@ -134,10 +131,6 @@
 
   .links.actions {
     margin-top: 8px;
-  }
-
-  .links + .links {
-    margin-top: 4px;
   }
 
   .links a {

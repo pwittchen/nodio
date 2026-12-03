@@ -87,7 +87,7 @@ test("about panel shows the version and links, and closes with Esc", async ({ pa
   const about = page.getByRole("dialog", { name: "About" });
   await expect(about).toBeVisible();
   await expect(about.getByText(/^version \d/)).toBeVisible();
-  await about.getByRole("link", { name: "Source code" }).click();
+  await about.getByRole("link", { name: "source code" }).click();
   await expect.poll(() => mockCalls(page, "open_url")).toEqual([{ url: "https://github.com/pwittchen/nodio" }]);
   await expect(about).toBeVisible();
   await page.keyboard.press("Escape");
