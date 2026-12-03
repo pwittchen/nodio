@@ -43,6 +43,13 @@ An HTML comment directly above the table (blank lines allowed in between), invis
   whenever a chart, an inline formula or another table refers to it. Without one, tables are
   `table1`, `table2`, … by their order in the note (fragile: inserting a table renumbers them).
 - `format` — display formats per column (see Display formats). Quote the value (it has spaces).
+- `options` — dropdown columns: `options="Status: Todo, Doing, Done; Priority: Low, High"`
+  (column, a colon, its options separated by commas; columns separated by `;`). Cells hold one
+  option as plain text (`Doing`); the preview shows them as colored tags with a picker. An
+  option may set its color: `Done=green` (`gray`, `brown`, `orange`, `yellow`, `green`, `blue`,
+  `purple`, `pink`, `red`); without one the color follows its position. Cells hold only the
+  name (`Done`). Options can't contain `,` `;` `=` `"` `|` `<` `>`. A cell value that isn't an option is allowed (shown
+  muted). Formulas see the text: `=COUNTIF([Status], "Done")`.
 
 ### Cell values
 

@@ -141,6 +141,15 @@ export interface Heading {
   line: number;
 }
 
+/** A dropdown option; `color` is one of OPTION_COLORS (theme token `tag-<color>`), null = by position. */
+export interface ColumnOption {
+  name: string;
+  color: string | null;
+}
+
+/** Named option colors, in the order the menu offers them (OPTION_COLORS in tables.rs). */
+export const OPTION_COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
+
 export interface TableInfo {
   index: number; // 0-based order in the note
   id: string; // resolved id (directive id or tableN)
@@ -153,6 +162,8 @@ export interface TableInfo {
   /** Per column: "number" when most data cells are numeric, else "text". */
   kinds: ("number" | "text")[];
   has_summary: boolean;
+  /** Per column: its dropdown options (directive `options`), null for a plain column. */
+  options: (ColumnOption[] | null)[];
 }
 
 export interface Rendered {
@@ -179,7 +190,10 @@ export interface Rendered {
  *    <input type="checkbox" class="cell-box" data-table data-row data-col [checked]>;
  *    progress bars <span class="cell-bar" data-value="0.42"><span class="cell-bar-fill"
  *    style="width:42%"></span></span><span class="cell-bar-label">42%</span>;
- *    sparklines inline <svg class="nodio-spark">; numeric cells have class "num" (right-aligned).
+ *    sparklines inline <svg class="nodio-spark">; numeric cells have class "num" (right-aligned);
+ *    data cells of dropdown columns <td class="select"> holding <span class="nodio-tag tag-N">
+ *    (N = option position % 8 + 1, "tag-<color>" for an option with a color, "tag-none" for a
+ *    value that isn't an option) or nothing.
  *  - Charts: <div class="nodio-chart-block" data-line="N" data-chart="<k>"><svg class="nodio-chart">…
  *    with marks carrying data-tip; invalid → <div class="nodio-chart-error" data-line="N">message</div>.
  *  - Inline formulas: <span class="inline-formula" title="=…">value</span>.
@@ -212,7 +226,12 @@ export type TableAction =
   | { kind: "delete_row"; row: number }
   | { kind: "insert_column"; column: number; right: boolean }
   | { kind: "delete_column"; column: number }
-  | { kind: "toggle_cell"; row: number; column: number }; // checkbox cell [ ] ↔ [x]
+  | { kind: "toggle_cell"; row: number; column: number } // checkbox cell [ ] ↔ [x]
+  // Dropdown column: options, [] = seeded from the column's values, null = plain column again.
+  | { kind: "column_options"; column: number; options: string[] | null } // each "name" or "name=color"
+  | { kind: "option_color"; column: number; option: string; color: string | null }
+  // Dropdown cell set to `value` ("" clears); a new value is added to the column's options.
+  | { kind: "select_option"; row: number; column: number; value: string };
 
 export interface FormulaResult {
   display: string;

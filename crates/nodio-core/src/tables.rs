@@ -97,6 +97,108 @@ pub fn parse_directive(line: &str) -> Option<Vec<(String, String)>> {
     Some(attrs)
 }
 
+/// Named colors a dropdown option can have (SPEC §8.3): theme tokens `tag-<name>`.
+pub const OPTION_COLORS: [&str; 9] = [
+    "gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red",
+];
+
+/// One option of a dropdown column: `Done` or `Done=green`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ColumnOption {
+    pub name: String,
+    /// One of [`OPTION_COLORS`]; `None` = by the option's position.
+    pub color: Option<String>,
+}
+
+impl ColumnOption {
+    /// `Done=green` → name and color (a known color name only, case-insensitive); anything
+    /// else is all name.
+    pub fn parse(s: &str) -> ColumnOption {
+        let s = s.trim();
+        if let Some((name, color)) = s.rsplit_once('=') {
+            let color = color.trim().to_lowercase();
+            if !name.trim().is_empty() && OPTION_COLORS.contains(&color.as_str()) {
+                return ColumnOption {
+                    name: name.trim().to_string(),
+                    color: Some(color),
+                };
+            }
+        }
+        ColumnOption {
+            name: s.to_string(),
+            color: None,
+        }
+    }
+
+    fn write(&self) -> String {
+        match &self.color {
+            Some(c) => format!("{}={c}", self.name),
+            None => self.name.clone(),
+        }
+    }
+}
+
+/// Parses the directive's `options` attribute — `Status: Todo, Doing=blue, Done=green;
+/// Priority: Low, High` — into `(column, options)` pairs. A column may have no options yet
+/// (`Tags:`).
+pub fn parse_options_attr(attr: &str) -> Vec<(String, Vec<ColumnOption>)> {
+    let mut out = Vec::new();
+    for part in attr.split(';') {
+        let Some((name, list)) = part.split_once(':') else {
+            continue;
+        };
+        let name = name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        let mut options: Vec<ColumnOption> = Vec::new();
+        for o in list.split(',').filter(|o| !o.trim().is_empty()) {
+            let o = ColumnOption::parse(o);
+            if !options.iter().any(|x| x.name == o.name) {
+                options.push(o);
+            }
+        }
+        out.push((name.to_string(), options));
+    }
+    out
+}
+
+fn write_options_attr(options: &[(String, Vec<ColumnOption>)]) -> String {
+    options
+        .iter()
+        .map(|(h, o)| {
+            if o.is_empty() {
+                format!("{h}:")
+            } else {
+                let list: Vec<String> = o.iter().map(ColumnOption::write).collect();
+                format!("{h}: {}", list.join(", "))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// An option as it can be stored in the directive and in a cell: one line, without the
+/// characters that separate options (`,` `;`), set their color (`=`) or would end the
+/// attribute / comment / cell.
+pub fn clean_option(value: &str) -> String {
+    let v: String = value
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .filter(|c| !matches!(c, ',' | ';' | '=' | '"' | '|' | '<' | '>'))
+        .collect();
+    let mut v = v.split_whitespace().collect::<Vec<_>>().join(" ");
+    while v.contains("--") {
+        v = v.replace("--", "-");
+    }
+    v
+}
+
+/// Header text as columns are matched against directive keys (inline formatting stripped).
+fn header_key(h: &str) -> String {
+    crate::notes::strip_inline(h).trim().to_lowercase()
+}
+
 /// Writes a directive comment.
 pub fn write_directive(attrs: &[(String, String)]) -> String {
     let mut s = String::from("<!-- nodio:table");
@@ -137,6 +239,8 @@ pub struct TableBlock {
     pub aligns: Vec<Align>,
     /// Data rows (raw trimmed cell text), each padded / cut to the header length.
     pub rows: Vec<Vec<String>>,
+    /// Per column: the dropdown options from the directive's `options` (SPEC §8.3), if any.
+    pub options: Vec<Option<Vec<ColumnOption>>>,
 }
 
 impl TableBlock {
@@ -372,6 +476,21 @@ pub fn find_tables(text: &str) -> Vec<TableBlock> {
             }
             break;
         }
+        let declared = directive
+            .as_ref()
+            .and_then(|d: &Directive| d.get("options"))
+            .map(parse_options_attr)
+            .unwrap_or_default();
+        let options = header
+            .iter()
+            .map(|h| {
+                let key = header_key(h);
+                declared
+                    .iter()
+                    .find(|(name, _)| name.trim().to_lowercase() == key)
+                    .map(|(_, o)| o.clone())
+            })
+            .collect();
         out.push(TableBlock {
             index: out.len(),
             start_line,
@@ -381,6 +500,7 @@ pub fn find_tables(text: &str) -> Vec<TableBlock> {
             header,
             aligns,
             rows,
+            options,
         });
     }
     out
@@ -490,6 +610,26 @@ pub enum TableAction {
     ToggleCell {
         row: usize,
         column: usize,
+    },
+    /// Makes a column a dropdown (SPEC §8.6): `Some(options)` (each `name` or `name=color`),
+    /// `Some([])` = the column's distinct values; `None` makes it a plain column again. Cells are
+    /// untouched.
+    ColumnOptions {
+        column: usize,
+        options: Option<Vec<String>>,
+    },
+    /// Sets a dropdown cell to one of its column's options (empty clears it); a value that
+    /// isn't an option yet is added to the column's options.
+    SelectOption {
+        row: usize,
+        column: usize,
+        value: String,
+    },
+    /// Sets the color of a dropdown option (one of [`OPTION_COLORS`]); `None` = by position.
+    OptionColor {
+        column: usize,
+        option: String,
+        color: Option<String>,
     },
 }
 
@@ -736,6 +876,98 @@ pub fn table_action(
                 r.remove(*column);
             }
         }
+        TableAction::ColumnOptions { column, options } => {
+            let name = dropdown_key(block, *column)?;
+            let list = options.as_ref().map(|o| {
+                let wanted: Vec<ColumnOption> = if o.is_empty() {
+                    block.rows[..eval.summary_start.min(block.rows.len())]
+                        .iter()
+                        .map(|r| r[*column].as_str())
+                        .filter(|v| !v.starts_with('=') && !matches!(*v, "[ ]" | "[x]" | "[X]"))
+                        .map(|v| ColumnOption {
+                            name: clean_option(v),
+                            color: None,
+                        })
+                        .collect()
+                } else {
+                    o.iter()
+                        .map(|v| {
+                            let o = ColumnOption::parse(v);
+                            ColumnOption {
+                                name: clean_option(&o.name),
+                                color: o.color,
+                            }
+                        })
+                        .collect()
+                };
+                let mut list: Vec<ColumnOption> = Vec::new();
+                for v in wanted {
+                    if !v.name.is_empty() && !list.iter().any(|x| x.name == v.name) {
+                        list.push(v);
+                    }
+                }
+                list
+            });
+            set_column_options(&mut new, block.start_line, &name, list);
+        }
+        TableAction::OptionColor {
+            column,
+            option,
+            color,
+        } => {
+            let name = dropdown_key(block, *column)?;
+            let color = match color {
+                Some(c) => Some(
+                    OPTION_COLORS
+                        .iter()
+                        .find(|x| x.eq_ignore_ascii_case(c.trim()))?
+                        .to_string(),
+                ),
+                None => None,
+            };
+            let mut list = block.options.get(*column)?.clone()?;
+            list.iter_mut().find(|o| o.name == *option)?.color = color;
+            set_column_options(&mut new, block.start_line, &name, Some(list));
+        }
+        TableAction::SelectOption { row, column, value } => {
+            let options = block.options.get(*column)?.as_ref()?;
+            if *row >= eval.summary_start {
+                return None;
+            }
+            let value = clean_option(value);
+            let line_no = block.start_line + 2 + row;
+            let line = lines(text).get(line_no)?.trim_end_matches('\r');
+            let align = block.aligns.get(*column).copied().unwrap_or(Align::None);
+            let updated = set_cell_text(line, *column, &value, align)?;
+            if value.is_empty() || options.iter().any(|o| o.name == value) {
+                return (updated != line).then(|| Patch {
+                    from_line: line_no,
+                    to_line: line_no + 1,
+                    lines: vec![updated],
+                });
+            }
+            // A new option: the directive gets it, the lines in between stay as they are.
+            let mut list = options.clone();
+            list.push(ColumnOption {
+                name: value,
+                color: None,
+            });
+            let name = dropdown_key(block, *column)?;
+            set_column_options(&mut new, block.start_line, &name, Some(list));
+            let d = new.directive.as_ref()?;
+            let mut out = vec![format!("{}{}", block.prefix, write_directive(&d.attrs))];
+            out.extend(
+                lines(text)[d.line + 1..line_no]
+                    .iter()
+                    .map(|l| l.trim_end_matches('\r').to_string()),
+            );
+            out.push(updated);
+            return Some(Patch {
+                from_line: d.line,
+                to_line: line_no + 1,
+                lines: out,
+            });
+        }
         TableAction::ToggleCell { row, column } => {
             let cell = new.rows.get_mut(*row)?.get_mut(*column)?;
             *cell = match cell.as_str() {
@@ -777,6 +1009,79 @@ pub fn table_action(
         return None;
     }
     Some(patch)
+}
+
+/// The column's name as a key of the `options` attribute; `None` when it can't be one.
+fn dropdown_key(block: &TableBlock, column: usize) -> Option<String> {
+    let name = crate::notes::strip_inline(block.header.get(column)?)
+        .trim()
+        .to_string();
+    (!name.is_empty() && !name.contains([':', ';', ',', '"'])).then_some(name)
+}
+
+/// Writes a column's dropdown options into the table's directive (creating it when needed);
+/// `None` removes the column from `options`.
+fn set_column_options(
+    table: &mut TableBlock,
+    line: usize,
+    column: &str,
+    options: Option<Vec<ColumnOption>>,
+) {
+    let mut d = table.directive.clone().unwrap_or(Directive {
+        line,
+        attrs: Vec::new(),
+    });
+    let mut all = d.get("options").map(parse_options_attr).unwrap_or_default();
+    let key = column.to_lowercase();
+    let at = all.iter().position(|(h, _)| h.trim().to_lowercase() == key);
+    match (at, options) {
+        (Some(i), Some(o)) => all[i] = (all[i].0.clone(), o),
+        (Some(i), None) => {
+            all.remove(i);
+        }
+        (None, Some(o)) => all.push((column.to_string(), o)),
+        (None, None) => {}
+    }
+    d.set(
+        "options",
+        (!all.is_empty()).then(|| write_options_attr(&all)),
+    );
+    table.directive = (!d.attrs.is_empty()).then_some(d);
+}
+
+/// Row `line` with cell `column` set to `value` (`|` escaped), the rest byte for byte. The cell
+/// keeps its width when the value fits (padded per `align`); a longer value widens just this
+/// cell. Mirrors `setCellText` in ui/lib/editor/table.ts.
+pub fn set_cell_text(line: &str, column: usize, value: &str, align: Align) -> Option<String> {
+    let range = nth_cell_range(line, column)?;
+    let v = value.replace('|', "\\|");
+    let old = &line[range.clone()];
+    if old.trim() == v {
+        return Some(line.to_string());
+    }
+    let pad = old.width().saturating_sub(v.width() + 2);
+    let last = !line[range.end..].starts_with('|');
+    let mut cell = if last {
+        format!(" {v}")
+    } else {
+        match align {
+            Align::Right => format!("{}{v} ", " ".repeat(pad + 1)),
+            Align::Center => format!(
+                "{}{v}{}",
+                " ".repeat(pad / 2 + 1),
+                " ".repeat(pad - pad / 2 + 1)
+            ),
+            _ => format!(" {v}{}", " ".repeat(pad + 1)),
+        }
+    };
+    if !line[..range.start].ends_with('|') {
+        cell = cell.trim_start().to_string();
+    }
+    Some(format!(
+        "{}{cell}{}",
+        &line[..range.start],
+        &line[range.end..]
+    ))
 }
 
 /// Byte range of the n-th cell's content in a row line.
@@ -1028,5 +1333,144 @@ mod tests {
         )
         .unwrap();
         assert_eq!(apply(t, &p), "| Task | Done |\n|---|---|\n| a | [x] |\n");
+    }
+
+    #[test]
+    fn options_attr_round_trip() {
+        let o =
+            parse_options_attr("Status: Todo, Doing=Blue , Done=green, Todo, a=b; Tags:; : x; bad");
+        let names: Vec<&str> = o[0].1.iter().map(|x| x.name.as_str()).collect();
+        assert_eq!(names, vec!["Todo", "Doing", "Done", "a=b"]);
+        assert_eq!(o[0].1[1].color.as_deref(), Some("blue"));
+        assert_eq!(o[0].1[3].color, None);
+        assert_eq!((o[1].0.as_str(), o[1].1.len()), ("Tags", 0));
+        assert_eq!(o.len(), 2);
+        assert_eq!(
+            write_options_attr(&o),
+            "Status: Todo, Doing=blue, Done=green, a=b; Tags:"
+        );
+        assert_eq!(clean_option(" a, b;\"c\" | d=e --> "), "a bc de -");
+    }
+
+    #[test]
+    fn column_options_seed_edit_color_and_remove() {
+        let t =
+            "| Task | Status |\n|---|---|\n| a | Todo |\n| b | Done |\n| c | Todo |\n| d |  |\n";
+        let loc = Locale::default();
+        let action = |text: &str, options: Option<Vec<String>>| {
+            let p = table_action(
+                text,
+                0,
+                &TableAction::ColumnOptions { column: 1, options },
+                &loc,
+            )
+            .unwrap();
+            apply(text, &p)
+        };
+        let with = action(t, Some(vec![]));
+        assert!(
+            with.starts_with("<!-- nodio:table options=\"Status: Todo, Done\" -->\n| Task |"),
+            "{with}"
+        );
+        let opts = find_tables(&with)[0].options.clone();
+        assert_eq!(opts[0], None);
+        assert_eq!(opts[1].as_ref().unwrap().len(), 2);
+        let edited = action(
+            &with,
+            Some(vec!["Todo".into(), "Doing=blue".into(), "Done".into()]),
+        );
+        assert!(
+            edited.starts_with("<!-- nodio:table options=\"Status: Todo, Doing=blue, Done\" -->")
+        );
+        let color = |text: &str, option: &str, color: Option<&str>| {
+            table_action(
+                text,
+                0,
+                &TableAction::OptionColor {
+                    column: 1,
+                    option: option.into(),
+                    color: color.map(str::to_string),
+                },
+                &loc,
+            )
+            .map(|p| apply(text, &p))
+        };
+        let green = color(&edited, "Done", Some("Green")).unwrap();
+        assert!(
+            green.starts_with(
+                "<!-- nodio:table options=\"Status: Todo, Doing=blue, Done=green\" -->"
+            )
+        );
+        let plain = color(&green, "Doing", None).unwrap();
+        assert!(
+            plain.starts_with("<!-- nodio:table options=\"Status: Todo, Doing, Done=green\" -->")
+        );
+        assert!(color(&green, "Done", Some("teal")).is_none());
+        assert!(color(&green, "Nope", Some("red")).is_none());
+        // Removing the only dropdown drops the (now empty) directive.
+        let none = action(&edited, None);
+        assert!(none.starts_with("| Task "), "{none}");
+    }
+
+    #[test]
+    fn select_option_changes_only_the_cell_or_adds_the_option() {
+        let t = "<!-- nodio:table id=t options=\"Status: Todo, Done\" -->\n\n| Task | Status |\n| ---- | ------ |\n| a    | Todo   |\n| b    |        |\n";
+        let loc = Locale::default();
+        let select = |row: usize, value: &str| {
+            table_action(
+                t,
+                0,
+                &TableAction::SelectOption {
+                    row,
+                    column: 1,
+                    value: value.into(),
+                },
+                &loc,
+            )
+        };
+        let p = select(0, "Done").unwrap();
+        assert_eq!((p.from_line, p.to_line), (4, 5));
+        assert_eq!(p.lines, vec!["| a    | Done   |"]);
+        let p = select(1, "Todo").unwrap();
+        assert_eq!(p.lines, vec!["| b    | Todo   |"]);
+        let p = select(0, "").unwrap();
+        assert_eq!(p.lines, vec!["| a    |        |"]);
+        assert!(select(0, "Todo").is_none());
+        // A new option goes into the directive too.
+        let p = select(1, "Blocked, really").unwrap();
+        assert_eq!(
+            apply(t, &p),
+            "<!-- nodio:table id=t options=\"Status: Todo, Done, Blocked really\" -->\n\n| Task | Status |\n| ---- | ------ |\n| a    | Todo   |\n| b    | Blocked really |\n"
+        );
+        // Not a dropdown column.
+        assert!(
+            table_action(
+                t,
+                0,
+                &TableAction::SelectOption {
+                    row: 0,
+                    column: 0,
+                    value: "x".into()
+                },
+                &loc
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn set_cell_text_keeps_alignment() {
+        assert_eq!(
+            set_cell_text("| a | xx   |", 1, "y", Align::Right).unwrap(),
+            "| a |    y |"
+        );
+        assert_eq!(
+            set_cell_text("a | b", 1, "c|d", Align::None).unwrap(),
+            "a | c\\|d"
+        );
+        assert_eq!(
+            set_cell_text("a | b", 0, "z", Align::None).unwrap(),
+            "z | b"
+        );
     }
 }

@@ -659,6 +659,13 @@ Tables are ordinary GFM tables. nodio adds spreadsheet behaviour **without leavi
     tables can be referenced as `table1`, `table2`, … by their order in the note.
   - `format` — per-column display formats, `Column: pattern` pairs separated by `;`
     (see 8.5). Formats affect display only; the stored values are untouched.
+  - `options` — **dropdown columns** (Notion's select): `Column: option, option, …` pairs
+    separated by `;`, e.g. `options="Status: Todo, Doing, Done; Priority: Low, High"`. A
+    column may have no options yet (`Tags:`). An option may name its color with `=`:
+    `Status: Todo, Paid=green, Cancelled=gray` — `gray`, `brown`, `orange`, `yellow`, `green`,
+    `blue`, `purple`, `pink`, `red` (case-insensitive; anything else after `=` is part of the
+    name). Options can't contain `,` `;` `=` `"` `|` `<` `>` (removed when written from the UI). Cells keep the option as plain text, so formulas,
+    filters, grouping and GitHub all see the value; a value that isn't an option is allowed.
   - `chart` — reserved for a future inline chart shortcut.
   - Unknown attributes are preserved and ignored.
 
@@ -750,6 +757,13 @@ Clicking a column header opens a small menu:
   row when needed). This is the Notion-style footer calculation, stored as a plain formula.
 - **Format** → Automatic / Number (0, 0.00) / Percent / Currency… / Date / Progress bar —
   stored in the table directive.
+- **Turn into dropdown** — makes the column a dropdown column (8.3 `options`), its options
+  seeded from the column's distinct values in order of appearance (formulas and checkboxes
+  left out). On a dropdown column the item is **Dropdown** → **Edit options…** (a comma-separated
+  list in a small field, `name=color` included; emptying it, or **Remove dropdown**, makes the
+  column plain again), then each option as its tag → **Default** (by position) or one of the nine
+  colors with a swatch, the current one checked. Submenus go back one level at a time.
+  Only the directive changes, never the cells.
 - **Sort ascending / descending** — view-only sort of the preview (not written to the file;
   cleared when the note is reopened). `Sort Table by Column` in the palette rewrites the file.
 - **Filter…** — view-only filter by a value / condition, shown as a small chip above the table.
@@ -766,6 +780,16 @@ Clicking a column header opens a small menu:
   moved, and is ignored when the table or column no longer exists or a column has more than
   100 distinct values. Export renders tables ungrouped. The welcome note ships with one grouped
   table (by Year) next to ungrouped ones.
+
+**Dropdown cells.** Data cells of a dropdown column render their value as a small tag tinted
+by the option's color (theme token `tag-<color>`), else by its position (`chart-1…chart-8`,
+cycling; a value that isn't an option is an
+outlined, muted tag; summary rows and formula cells render as usual). Clicking one — whether
+or not editing in the preview is on — opens a picker under it: a field to find or add an option,
+the options as tags with a check on the current one, and **Clear** when the cell has a value.
+Typing filters; `Enter` picks the exact or only match, otherwise adds the typed text: it is
+written to the cell **and** appended to the column's options. Picking changes only the cell's
+row line (kept aligned like a cell edit, 8.9); adding an option also rewrites the directive line.
 
 All edits made from the preview go through the editor buffer (undoable) and are saved
 immediately, like checkboxes.
@@ -866,7 +890,10 @@ Identical model and file format to kayet and nox, so themes are shared across th
 - Keys: `bg`, `bg-sidebar`, `bg-elevated`, `text`, `text-muted`, `border`, `accent`,
   `selection`, `caret`, `hl-keyword`, `hl-string`, `hl-number`, `hl-title`, `hl-comment`, plus
   `git-added`, `git-modified`, `git-conflict` (tree git status, see 4.5; built-in values when
-  missing), plus nodio's optional `chart-1` … `chart-8`, `positive`, `negative`, `warning`.
+  missing), plus nodio's optional `chart-1` … `chart-8`, `positive`, `negative`, `warning`,
+  and `tag-gray`, `tag-brown`, `tag-orange`, `tag-yellow`, `tag-green`, `tag-blue`,
+  `tag-purple`, `tag-pink`, `tag-red` (dropdown option colors, 8.6; built-in values when
+  missing, so a color name always means that hue).
   Missing chart colors are derived from the theme's highlight colors and accent.
 - `Switch Theme…` / `Switch Appearance…` (`⌘⇧L`) live-preview in the palette.
 - Implemented with CSS custom properties; no hardcoded colors in components.
@@ -888,6 +915,7 @@ Identical model and file format to kayet and nox, so themes are shared across th
 | `git-added`    | `#1A8A3A`   | `#5FD97A`   |
 | `git-modified` | `#1F6FD1`   | `#5EA8FF`   |
 | `git-conflict` | `#D1242F`   | `#FF5A5F`   |
+| `tag-<color>`  | gray, brown, orange, yellow, green, blue, purple, pink, red — darker in light, lighter in dark |
 | `chart-1…8`    | muted cyan, indigo, amber, rose, emerald, violet, orange, slate — final values chosen for WCAG AA (3:1 for graphics) against `bg` in both variants |
 
 ## 11. Architecture
@@ -1152,6 +1180,8 @@ open note, note history, library sort / filters, recent palette commands.
 - Math (KaTeX) and Mermaid rendering in the preview.
 - CSV import as a Markdown table; "bake values" (replace formulas with their results).
 - Daily notes / templates.
+- Dropdown columns: multi-select (several tags per cell), renaming an option renames it in the
+  cells, grouping and sorting by option order, coloring from the cell picker.
 - Global capture hotkey and menu bar quick note.
 - Note encryption for selected folders.
 - MCP: image tools, per-folder access rules, prompts (e.g. "summarize this week's notes").

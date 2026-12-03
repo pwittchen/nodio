@@ -40,7 +40,7 @@ ${TABLE_HTML}
 <div class="nodio-chart-block" data-line="12" data-chart="0"><svg class="nodio-chart" viewBox="0 0 100 50"><rect class="c1 fill" data-tip="Jan: 3" x="0" y="0" width="10" height="10"/></svg></div>`;
 
 const tables: TableInfo[] = [
-  { index: 0, id: "table1", start_line: 4, end_line: 9, directive_line: null, headers: ["Item", "Amount", "Paid"], kinds: ["text", "number", "text"], has_summary: true },
+  { index: 0, id: "table1", start_line: 4, end_line: 9, directive_line: null, headers: ["Item", "Amount", "Paid"], kinds: ["text", "number", "text"], has_summary: true, options: [null, null, null] },
 ];
 
 const rendered = (html = HTML, t = tables): Rendered => ({ html, title: "Title", headings: [], tables: t, words: 3, large: false });
@@ -408,5 +408,92 @@ describe("full-width tables", () => {
     click(button());
     expect(host.onWideTable).toHaveBeenLastCalledWith(0, false);
     expect(wrap().classList.contains("wide")).toBe(false);
+  });
+});
+
+describe("dropdown columns", () => {
+  const SELECT_HTML = `
+<div class="nodio-table" data-table="0" data-line="1"><table>
+<thead><tr><th data-col="0">Task</th><th data-col="1">Status</th></tr></thead>
+<tbody>
+<tr data-line="3"><td data-row="0" data-col="0">a</td><td class="select" data-row="0" data-col="1"><span class="nodio-tag tag-2">Doing</span></td></tr>
+<tr data-line="4"><td data-row="1" data-col="0">b</td><td class="select" data-row="1" data-col="1"></td></tr>
+</tbody></table></div>`;
+  const selectTables: TableInfo[] = [
+    { index: 0, id: "table1", start_line: 1, end_line: 5, directive_line: 0, headers: ["Task", "Status"], kinds: ["text", "text"], has_summary: false, options: [null, [{ name: "Todo", color: null }, { name: "Doing", color: null }, { name: "Done", color: "green" }]] },
+  ];
+
+  function mount() {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const host = makeHost();
+    const preview = mountPreview(container, host);
+    preview.update(rendered(SELECT_HTML, selectTables), "notes/a.md");
+    const cell = (row: number) => container.querySelector<HTMLElement>(`td[data-row="${row}"][data-col="1"]`)!;
+    const labels = () => Array.from(container.querySelectorAll(".nodio-options .nodio-menu-item"), (b) => (b.textContent ?? "").trim());
+    return { container, host, preview, cell, labels };
+  }
+
+  it("lists the options, marks the current one and picks another", () => {
+    const { container, host, cell, labels } = mount();
+    click(cell(0));
+    expect(labels()).toEqual(["Todo", "Doing", "Done", "Clear"]);
+    expect(container.querySelector('.nodio-options [aria-selected="true"]')?.textContent).toBe("Doing");
+    click(container.querySelectorAll<HTMLElement>(".nodio-options .nodio-menu-item")[2]);
+    expect(host.onTableAction).toHaveBeenCalledWith(0, { kind: "select_option", row: 0, column: 1, value: "Done" });
+    expect(container.querySelector(".nodio-options")).toBeNull();
+  });
+
+  it("filters by what is typed and adds a new option on Enter", () => {
+    const { container, host, cell, labels } = mount();
+    click(cell(1));
+    expect(labels()).toEqual(["Todo", "Doing", "Done"]);
+    const input = container.querySelector<HTMLInputElement>(".nodio-options input")!;
+    input.value = "do";
+    input.dispatchEvent(new Event("input"));
+    expect(labels()).toEqual(["Todo", "Doing", "Done", "Add do"]);
+    input.value = "Blocked";
+    input.dispatchEvent(new Event("input"));
+    expect(labels()).toEqual(["Add Blocked"]);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(host.onTableAction).toHaveBeenCalledWith(0, { kind: "select_option", row: 1, column: 1, value: "Blocked" });
+  });
+
+  it("offers to turn a column into a dropdown and to edit its options", () => {
+    const { container, host } = mount();
+    click(container.querySelector('th[data-col="0"]')!);
+    const menuItem = (text: string) => Array.from(container.querySelectorAll<HTMLElement>(".nodio-menu-item")).find((b) => b.textContent?.trim() === text)!;
+    click(menuItem("Turn into dropdown"));
+    expect(host.onTableAction).toHaveBeenCalledWith(0, { kind: "column_options", column: 0, options: [] });
+    click(container.querySelector('th[data-col="1"]')!);
+    click(menuItem("Dropdown"));
+    click(menuItem("Edit options…"));
+    const input = container.querySelector<HTMLInputElement>(".nodio-filter input")!;
+    expect(input.value).toBe("Todo, Doing, Done=green");
+    input.value = "Todo, Done=green, ";
+    input.form!.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(host.onTableAction).toHaveBeenLastCalledWith(0, { kind: "column_options", column: 1, options: ["Todo", "Done=green"] });
+  });
+
+  it("shows option colors and sets one from the column menu", () => {
+    const { container, host, cell } = mount();
+    click(cell(1));
+    const tones = Array.from(container.querySelectorAll(".nodio-options .nodio-tag"), (t) => t.className);
+    expect(tones).toEqual(["nodio-tag tag-1", "nodio-tag tag-2", "nodio-tag tag-green"]);
+    const menuItem = (text: string) => Array.from(container.querySelectorAll<HTMLElement>(".nodio-menu-item")).find((b) => b.textContent?.trim() === text)!;
+    click(container.querySelector('th[data-col="1"]')!);
+    click(menuItem("Dropdown"));
+    click(menuItem("Done"));
+    expect(container.querySelector(".nodio-menu-item .nodio-swatch.tag-green")?.closest("button")?.querySelector(".nodio-menu-check")).not.toBeNull();
+    click(menuItem("Red"));
+    expect(host.onTableAction).toHaveBeenCalledWith(0, { kind: "option_color", column: 1, option: "Done", color: "red" });
+    // Back goes up one level at a time.
+    click(container.querySelector('th[data-col="1"]')!);
+    click(menuItem("Dropdown"));
+    click(menuItem("Doing"));
+    click(container.querySelector<HTMLElement>("[data-back]")!);
+    expect(menuItem("Edit options…")).toBeTruthy();
+    click(container.querySelector<HTMLElement>("[data-back]")!);
+    expect(menuItem("Calculate")).toBeTruthy();
   });
 });

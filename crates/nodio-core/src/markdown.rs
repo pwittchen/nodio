@@ -45,6 +45,8 @@ pub struct TableInfo {
     pub headers: Vec<String>,
     pub kinds: Vec<&'static str>,
     pub has_summary: bool,
+    /// Per column: its dropdown options (SPEC §8.3 `options`), `None` for a plain column.
+    pub options: Vec<Option<Vec<crate::tables::ColumnOption>>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -128,6 +130,7 @@ pub fn render(text: &str, opts: &RenderOptions) -> Rendered {
             headers: t.headers.clone(),
             kinds: sheets.column_kinds(b.index),
             has_summary: t.summary_start < t.rows.len(),
+            options: b.options.clone(),
         })
         .collect();
     Rendered {
@@ -823,6 +826,28 @@ impl<'a> Writer<'a> {
             } else {
                 escape(&cell.display)
             }
+        } else if let Some(options) = block
+            .options
+            .get(c)
+            .and_then(Option::as_ref)
+            .filter(|_| r < self.sheets.tables[table].summary_start)
+        {
+            // A dropdown cell (SPEC §8.6): the value as a pill colored by its option's position.
+            classes.push("select");
+            let raw = cell.raw.trim();
+            if raw.is_empty() {
+                String::new()
+            } else {
+                let tone = options.iter().position(|o| o.name == raw).map_or_else(
+                    || "tag-none".to_string(),
+                    |i| match &options[i].color {
+                        Some(c) => format!("tag-{c}"),
+                        None => format!("tag-{}", i % 8 + 1),
+                    },
+                );
+                let inner = self.inline(raw);
+                format!("<span class=\"nodio-tag {tone}\">{inner}</span>")
+            }
         } else {
             let raw = cell.raw.trim();
             match raw {
@@ -1062,5 +1087,25 @@ mod tests {
         // The heading text (outline, anchors) stays the plain text.
         let r = render("# Docs at https://x.io\n", &RenderOptions::default());
         assert_eq!(r.headings[0].text, "Docs at https://x.io");
+    }
+
+    #[test]
+    fn dropdown_cells_render_as_tags() {
+        let t = "<!-- nodio:table options=\"Status: Todo, Done, Late=red\" -->\n| Task | Status |\n|---|---|\n| a | Done |\n| l | Late |\n| b | Other |\n| c | |\n| n | =COUNTA([Status]) |\n";
+        let r = render(t, &RenderOptions::default());
+        let html = &r.html;
+        assert!(
+            html.contains("<td class=\"select\" data-row=\"0\" data-col=\"1\"><span class=\"nodio-tag tag-2\">Done</span></td>"),
+            "{html}"
+        );
+        assert!(html.contains("<span class=\"nodio-tag tag-red\">Late</span>"));
+        assert!(html.contains("<span class=\"nodio-tag tag-none\">Other</span>"));
+        assert!(html.contains("<td class=\"select\" data-row=\"3\" data-col=\"1\"></td>"));
+        // Summary rows keep their formula.
+        assert!(!html.contains("data-row=\"4\" data-col=\"1\"><span"));
+        assert_eq!(
+            r.tables[0].options[1].as_ref().unwrap()[2].color.as_deref(),
+            Some("red")
+        );
     }
 }

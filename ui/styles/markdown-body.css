@@ -502,6 +502,56 @@
   margin: 0;
 }
 
+/* Dropdown cells (SPEC §8.6): the value as a pill tinted by its option's color, else its position. */
+.markdown-body td.select {
+  cursor: pointer;
+}
+
+.markdown-body td.select:hover {
+  background: var(--hover, color-mix(in srgb, var(--text) 4%, transparent));
+}
+
+.nodio-tag {
+  --tag: var(--text-muted);
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 7px;
+  overflow: hidden;
+  font-size: 0.875em;
+  line-height: 1.6;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: baseline;
+  color: color-mix(in srgb, var(--tag) 80%, var(--text));
+  background: color-mix(in srgb, var(--tag) 14%, transparent);
+  border-radius: 4px;
+}
+
+:is(.nodio-tag, .nodio-swatch).tag-1 { --tag: var(--chart-1); }
+:is(.nodio-tag, .nodio-swatch).tag-2 { --tag: var(--chart-2); }
+:is(.nodio-tag, .nodio-swatch).tag-3 { --tag: var(--chart-3); }
+:is(.nodio-tag, .nodio-swatch).tag-4 { --tag: var(--chart-4); }
+:is(.nodio-tag, .nodio-swatch).tag-5 { --tag: var(--chart-5); }
+:is(.nodio-tag, .nodio-swatch).tag-6 { --tag: var(--chart-6); }
+:is(.nodio-tag, .nodio-swatch).tag-7 { --tag: var(--chart-7); }
+:is(.nodio-tag, .nodio-swatch).tag-8 { --tag: var(--chart-8); }
+:is(.nodio-tag, .nodio-swatch).tag-gray { --tag: var(--tag-gray); }
+:is(.nodio-tag, .nodio-swatch).tag-brown { --tag: var(--tag-brown); }
+:is(.nodio-tag, .nodio-swatch).tag-orange { --tag: var(--tag-orange); }
+:is(.nodio-tag, .nodio-swatch).tag-yellow { --tag: var(--tag-yellow); }
+:is(.nodio-tag, .nodio-swatch).tag-green { --tag: var(--tag-green); }
+:is(.nodio-tag, .nodio-swatch).tag-blue { --tag: var(--tag-blue); }
+:is(.nodio-tag, .nodio-swatch).tag-purple { --tag: var(--tag-purple); }
+:is(.nodio-tag, .nodio-swatch).tag-pink { --tag: var(--tag-pink); }
+:is(.nodio-tag, .nodio-swatch).tag-red { --tag: var(--tag-red); }
+
+/* A value that isn't one of the column's options. */
+.nodio-tag.tag-none {
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
 .markdown-body .nodio-spark {
   display: inline-block;
   vertical-align: middle;
@@ -779,6 +829,49 @@
 
 .nodio-filter {
   min-width: 240px;
+}
+
+.nodio-options {
+  gap: 4px;
+  min-width: 220px;
+}
+
+.nodio-options-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.nodio-options .nodio-menu-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nodio-swatch {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: var(--tag, transparent);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.nodio-menu-check {
+  display: grid;
+  color: var(--accent);
+}
+
+.nodio-menu-check svg {
+  width: 12px;
+  height: 12px;
+}
+
+.nodio-options-empty {
+  padding: 5px 10px;
+  color: var(--text-muted);
 }
 
 .nodio-filter-input {

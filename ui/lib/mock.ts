@@ -4,8 +4,10 @@
 
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
+import { OPTION_COLORS } from "./api";
 import type {
   ActivityDay,
+  ColumnOption,
   Config,
   GitFiles,
   GitInfo,
@@ -176,6 +178,42 @@ function splitRow(line: string): string[] {
   return s.split("|").map((c) => c.trim());
 }
 
+/** The directive's `options` attribute: `Status: Todo, Done; Tags:` (like tables.rs). */
+function parseOptions(attr: string): [string, string[]][] {
+  return attr
+    .split(";")
+    .map((part) => part.split(/:(.*)/s))
+    .filter((p) => p.length > 1 && p[0].trim())
+    .map(([name, list]) => [name.trim(), [...new Set(list.split(",").map((o) => o.trim()).filter(Boolean))]]);
+}
+
+/** `Done=green` → { name, color } (known color names only, like ColumnOption::parse). */
+function toOption(raw: string): ColumnOption {
+  const m = /^(.*\S)\s*=\s*([a-z]+)$/i.exec(raw.trim());
+  const color = m?.[2].toLowerCase();
+  return m && (OPTION_COLORS as readonly string[]).includes(color!) ? { name: m[1].trim(), color: color! } : { name: raw.trim(), color: null };
+}
+
+const fromOption = (o: ColumnOption) => (o.color ? `${o.name}=${o.color}` : o.name);
+
+function writeOptions(all: [string, string[]][]): string {
+  return all.map(([h, o]) => (o.length ? `${h}: ${o.join(", ")}` : `${h}:`)).join("; ");
+}
+
+/** The table's directive line with `options` set for `column` (null removes it), or null for no directive. */
+function directiveWithOptions(t: MockTable, ls: string[], column: string, options: string[] | null): string | null {
+  const line = t.directive_line !== null ? ls[t.directive_line] : "<!-- nodio:table -->";
+  const all = parseOptions(/options="([^"]*)"/.exec(line)?.[1] ?? "");
+  const at = all.findIndex(([h]) => h.toLowerCase() === column.toLowerCase());
+  if (options === null) {
+    if (at >= 0) all.splice(at, 1);
+  } else if (at >= 0) all[at] = [all[at][0], options];
+  else all.push([column, options]);
+  const rest = line.replace(/\s*options="[^"]*"/, "");
+  const out = all.length ? rest.replace(/\s*-->$/, ` options="${writeOptions(all)}" -->`) : rest;
+  return /^<!--\s*nodio:table\s*-->$/.test(out) ? null : out;
+}
+
 function findTables(text: string): MockTable[] {
   const ls = lines(text);
   const tables: MockTable[] = [];
@@ -200,7 +238,9 @@ function findTables(text: string): MockTable[] {
       });
       const last = rows[rows.length - 1];
       const has_summary = !!last && last.slice(1).some((c) => c.startsWith("=")) && last.slice(1).every((c) => !c || c.startsWith("="));
-      tables.push({ index: tables.length, id, start_line: start, end_line: end, directive_line: directive, headers, kinds, has_summary, rows });
+      const declared = directive !== null ? parseOptions(/options="([^"]*)"/.exec(ls[directive])?.[1] ?? "") : [];
+      const options = headers.map((h) => declared.find(([name]) => name.toLowerCase() === h.toLowerCase())?.[1].map(toOption) ?? null);
+      tables.push({ index: tables.length, id, start_line: start, end_line: end, directive_line: directive, headers, kinds, has_summary, options, rows });
       i = end - 1;
     }
   }
@@ -243,6 +283,13 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
             const num = table.kinds[c] === "number" ? " num" : "";
             if (/^\[( |x|X)\]$/.test(v)) {
               return `<td data-row="${ri}" data-col="${c}"><input type="checkbox" class="cell-box" data-table="${table.index}" data-row="${ri}" data-col="${c}"${v !== "[ ]" ? " checked" : ""}></td>`;
+            }
+            const opts = table.options[c];
+            if (opts && !summary && !v.startsWith("=")) {
+              const i = opts.findIndex((o) => o.name === v);
+              const tone = i < 0 ? "tag-none" : opts[i].color ? `tag-${opts[i].color}` : `tag-${(i % 8) + 1}`;
+              const tag = v ? `<span class="nodio-tag ${tone}">${escapeHtml(v)}</span>` : "";
+              return `<td class="select" data-row="${ri}" data-col="${c}">${tag}</td>`;
             }
             if (v.startsWith("=")) return `<td class="formula${num}" data-row="${ri}" data-col="${c}" title="${escapeHtml(v)}">${escapeHtml(v)}</td>`;
             return `<td class="${num.trim()}" data-row="${ri}" data-col="${c}">${inline(v, path)}</td>`;
@@ -538,6 +585,34 @@ export function installMock(): MockBackend {
       }
       case "insert_chart":
         return { from_line: t.end_line, to_line: t.end_line, lines: ["", "```chart", "type: bar", `data: ${t.id}`, `x: ${t.headers[0]}`, `y: ${t.headers.filter((_, c) => t.kinds[c] === "number").join(", ")}`, "```"] };
+      case "column_options": {
+        const name = t.headers[action.column];
+        if (name === undefined) return null;
+        const data = t.rows.slice(0, t.rows.length - (t.has_summary ? 1 : 0));
+        const seeded = action.options?.length ? action.options : data.map((r) => r[action.column] ?? "").filter((v) => v && !v.startsWith("=") && !/^\[( |x|X)\]$/.test(v));
+        const list = action.options === null ? null : [...new Set(seeded)];
+        const d = directiveWithOptions(t, ls, name, list);
+        if (t.directive_line !== null) return { from_line: t.directive_line, to_line: t.directive_line + 1, lines: d === null ? [] : [d] };
+        return d === null ? null : { from_line: t.start_line, to_line: t.start_line, lines: [d] };
+      }
+      case "option_color": {
+        const opts = t.options[action.column];
+        if (!opts || t.directive_line === null || !opts.some((o) => o.name === action.option)) return null;
+        const list = opts.map((o) => fromOption(o.name === action.option ? { name: o.name, color: action.color } : o));
+        const d = directiveWithOptions(t, ls, t.headers[action.column], list);
+        return { from_line: t.directive_line, to_line: t.directive_line + 1, lines: d === null ? [] : [d] };
+      }
+      case "select_option": {
+        const opts = t.options[action.column];
+        if (!opts) return null;
+        const line = t.start_line + 2 + action.row;
+        const cells = splitRow(ls[line]);
+        cells[action.column] = action.value;
+        const row = `| ${cells.join(" | ")} |`;
+        if (!action.value || opts.some((o) => o.name === action.value) || t.directive_line === null) return { from_line: line, to_line: line + 1, lines: [row] };
+        const d = directiveWithOptions(t, ls, t.headers[action.column], [...opts.map(fromOption), action.value]) ?? ls[t.directive_line];
+        return { from_line: t.directive_line, to_line: line + 1, lines: [d, ...ls.slice(t.directive_line + 1, line), row] };
+      }
       case "toggle_cell": {
         const line = t.start_line + 2 + action.row;
         const cells = splitRow(ls[line]);

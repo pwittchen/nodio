@@ -147,6 +147,38 @@ test("Σ in the table toolbar adds a summary row", async ({ page }) => {
   await expect.poll(() => mockFile(page, "Welcome.md")).toContain("| Total |  | =SUM(C) |");
 });
 
+test("a table column turns into a dropdown and its cells pick values from it", async ({ page }) => {
+  await openApp(page);
+  await sideBySide(page);
+  await openNote(page, "Welcome to nodio");
+  const preview = page.getByTestId("preview-pane");
+  await preview.locator('.nodio-table[data-table="0"] th[data-col="1"]').click();
+  await page.locator(".nodio-menu").getByText("Turn into dropdown").click();
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain('<!-- nodio:table id=expenses options="Category: Rent, Food" -->');
+  const cell = preview.locator('.nodio-table[data-table="0"] td[data-row="1"][data-col="1"]');
+  await expect(cell.locator(".nodio-tag.tag-2")).toHaveText("Food");
+
+  // Pick an existing option.
+  await cell.click();
+  await page.locator(".nodio-options").getByRole("option", { name: "Rent" }).click();
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain("| Jan | Rent | 430.5 |");
+
+  // Type a new one: it becomes an option too.
+  await cell.click();
+  await page.locator(".nodio-options input").fill("Travel");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain('options="Category: Rent, Food, Travel"');
+  await expect(cell.locator(".nodio-tag.tag-3")).toHaveText("Travel");
+
+  // Color an option from the column menu.
+  await preview.locator('.nodio-table[data-table="0"] th[data-col="1"]').click();
+  await page.locator(".nodio-menu").getByText("Dropdown").click();
+  await page.locator(".nodio-menu").getByText("Travel").click();
+  await page.locator(".nodio-menu").getByText("Green").click();
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain('options="Category: Rent, Food, Travel=green"');
+  await expect(cell.locator(".nodio-tag.tag-green")).toHaveText("Travel");
+});
+
 test("external change reloads a clean buffer and offers a banner for a dirty one", async ({ page }) => {
   await openApp(page);
   await openNote(page, "Ideas");

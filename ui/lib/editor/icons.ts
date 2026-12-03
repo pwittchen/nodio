@@ -5,6 +5,7 @@ const svg = (body: string) =>
 
 export const icons = {
   close: svg(`<path d="M4 4l8 8M12 4l-8 8"/>`),
+  check: svg(`<path d="M3.5 8.5 6.5 11.5 12.5 4.5"/>`),
   chevronUp: svg(`<path d="M4 10l4-4 4 4"/>`),
   chevronDown: svg(`<path d="M4 6l4 4 4-4"/>`),
   chevronRight: svg(`<path d="M6 4l4 4-4 4"/>`),

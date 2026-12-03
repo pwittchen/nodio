@@ -3,7 +3,7 @@
 // ⌥-click to source, table toolbar and column menu (view-only sort / filter), chart tooltips and
 // chart export, scroll sync. Implements `MountPreview` from ./editor/types.ts.
 
-import type { CalcFunc, Rendered, TableAction } from "./api";
+import { OPTION_COLORS, type CalcFunc, type ColumnOption, type Rendered, type TableAction } from "./api";
 import { icons } from "./editor/icons";
 import { cellSource } from "./editor/table";
 import type { MountPreview, PreviewHandle, PreviewHost } from "./editor/types";
@@ -135,8 +135,22 @@ const FORMATS: [string | null, string, string][] = [
   ["bar", "Progress bar", ""],
 ];
 
+/** The tag class of a dropdown option: its color, else its position in the column's options. */
+export function optionTone(options: ColumnOption[], i: number): string {
+  const color = options[i]?.color;
+  return color ? `tag-${color}` : `tag-${(i % 8) + 1}`;
+}
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 interface MenuItem {
   label: string;
+  /** Shows the label as a dropdown tag of this tone (`tag-…`). */
+  tag?: string;
+  /** A color swatch of this tone before the label. */
+  swatch?: string;
+  /** A check mark after the label (the current choice). */
+  checked?: boolean;
   detail?: string;
   submenu?: () => MenuItem[];
   run?: () => void;
@@ -553,6 +567,14 @@ class Preview implements PreviewHandle {
       return;
     }
 
+    // Dropdown cells (SPEC §8.6) pick their value from a menu, with or without editing on.
+    const select = target.closest<HTMLElement>("td.select[data-row][data-col]");
+    if (select && this.body.contains(select) && (window.getSelection()?.isCollapsed ?? true)) {
+      e.preventDefault();
+      this.openOptionMenu(select);
+      return;
+    }
+
     if (this.editable) {
       const td = target.closest<HTMLElement>("td[data-row][data-col]");
       const selected = !(window.getSelection()?.isCollapsed ?? true);
@@ -882,7 +904,9 @@ class Preview implements PreviewHandle {
     const groupCol = unit && isGrouped(unit) ? Number(unit.dataset.groupCol) : null;
     const name = (th.textContent ?? "").trim() || `Column ${col + 1}`;
     // The header as the engine knows it (inline formatting stripped), to match on render.
-    const header = this.last?.rendered.tables?.find((t) => t.index === index)?.headers[col] ?? name;
+    const info = this.last?.rendered.tables?.find((t) => t.index === index);
+    const header = info?.headers[col] ?? name;
+    const options = info?.options?.[col] ?? null;
     const root = (): MenuItem[] => [
       {
         label: "Calculate",
@@ -892,6 +916,34 @@ class Preview implements PreviewHandle {
         label: "Format",
         submenu: () => FORMATS.map(([pattern, label, detail]) => ({ label, detail, run: act({ kind: "format", column: col, pattern }) })),
       },
+      options
+        ? {
+            label: "Dropdown",
+            submenu: () => [
+              { label: "Edit options…", run: () => this.showOptionsInput(index, col, options) },
+              ...(options.length
+                ? [
+                    { label: "", separator: true },
+                    ...options.map((o, i) => ({
+                      label: o.name,
+                      tag: optionTone(options, i),
+                      submenu: () => [
+                        { label: "Default", detail: "by position", swatch: `tag-${(i % 8) + 1}`, checked: !o.color, run: act({ kind: "option_color", column: col, option: o.name, color: null }) },
+                        ...OPTION_COLORS.map((c) => ({
+                          label: capitalize(c),
+                          swatch: `tag-${c}`,
+                          checked: o.color === c,
+                          run: act({ kind: "option_color", column: col, option: o.name, color: c }),
+                        })),
+                      ],
+                    })),
+                    { label: "", separator: true },
+                  ]
+                : []),
+              { label: "Remove dropdown", run: act({ kind: "column_options", column: col, options: null }) },
+            ],
+          }
+        : { label: "Turn into dropdown", run: act({ kind: "column_options", column: col, options: [] }) },
       { label: "", separator: true },
       { label: "Sort ascending", run: () => this.setView(index, (v) => (v.sort = { col, desc: false })) },
       { label: "Sort descending", run: () => this.setView(index, (v) => (v.sort = { col, desc: true })) },
@@ -908,7 +960,7 @@ class Preview implements PreviewHandle {
     const rect = th.getBoundingClientRect();
     menu.style.left = `${Math.round(rect.left)}px`;
     menu.style.top = `${Math.round(rect.bottom + 4)}px`;
-    this.renderMenu(root(), null, root);
+    this.renderMenu(root(), null, null);
     menu.addEventListener("keydown", (e) => this.menuKey(e));
     // Close on a click elsewhere (registered after this click finished).
     setTimeout(() => {
@@ -920,7 +972,8 @@ class Preview implements PreviewHandle {
     if (this.menu && !this.menu.contains(e.target as Node)) this.closeMenu();
   };
 
-  private renderMenu(items: MenuItem[], title: string | null, back: (() => MenuItem[]) | null) {
+  /** Shows `items`; a submenu has a `title` and goes back to its parent level with `back`. */
+  private renderMenu(items: MenuItem[], title: string | null, back: (() => void) | null) {
     const menu = this.menu;
     if (!menu) return;
     menu.replaceChildren();
@@ -928,7 +981,7 @@ class Preview implements PreviewHandle {
       const header = el("button", "nodio-menu-item nodio-menu-back", { type: "button", role: "menuitem", "data-back": "" });
       header.innerHTML = icons.chevronLeft;
       header.append(document.createTextNode(title));
-      header.addEventListener("click", () => this.renderMenu(back(), null, back));
+      header.addEventListener("click", back);
       menu.append(header);
     }
     for (const item of items) {
@@ -938,12 +991,22 @@ class Preview implements PreviewHandle {
       }
       const b = el("button", "nodio-menu-item", { type: "button", role: "menuitem" });
       const label = el("span", "nodio-menu-label");
-      label.textContent = item.label;
+      if (item.tag) {
+        const t = el("span", `nodio-tag ${item.tag}`);
+        t.textContent = item.label;
+        label.append(t);
+      } else label.textContent = item.label;
+      if (item.swatch) b.append(el("span", `nodio-swatch ${item.swatch}`));
       b.append(label);
       if (item.detail) {
         const d = el("span", "nodio-menu-detail");
         d.textContent = item.detail;
         b.append(d);
+      }
+      if (item.checked) {
+        const check = el("span", "nodio-menu-check");
+        check.innerHTML = icons.check;
+        b.append(check);
       }
       if (item.submenu) {
         b.dataset.submenu = "";
@@ -951,7 +1014,7 @@ class Preview implements PreviewHandle {
         chevron.innerHTML = icons.chevronRight;
         b.append(chevron);
         const sub = item.submenu;
-        b.addEventListener("click", () => this.renderMenu(sub(), item.label, back));
+        b.addEventListener("click", () => this.renderMenu(sub(), item.label, () => this.renderMenu(items, title, back)));
       } else {
         b.addEventListener("click", () => {
           this.closeMenu();
@@ -990,32 +1053,59 @@ class Preview implements PreviewHandle {
   private showFilterInput(index: number, col: number) {
     const wrap = this.tableWrap(index);
     if (!wrap) return;
+    const filter = this.views.get(index)?.filter;
+    this.promptInput(wrap.querySelector(`th[data-col="${col}"]`) ?? wrap, {
+      label: `Filter ${this.columnName(wrap, col)}`,
+      placeholder: "Value or condition, e.g. >100",
+      value: filter?.col === col ? filter.expr : "",
+      submit: (text) => {
+        const expr = text.trim();
+        this.setView(index, (v) => (v.filter = expr ? { col, expr } : null));
+      },
+    });
+  }
+
+  /** The options of a dropdown column as an editable, comma-separated list. */
+  private showOptionsInput(index: number, col: number, options: ColumnOption[]) {
+    const wrap = this.tableWrap(index);
+    if (!wrap) return;
+    this.promptInput(wrap.querySelector(`th[data-col="${col}"]`) ?? wrap, {
+      label: `Options of ${this.columnName(wrap, col)}`,
+      placeholder: "Options, separated by commas (Done=green)",
+      value: options.map((o) => (o.color ? `${o.name}=${o.color}` : o.name)).join(", "),
+      submit: (text) => {
+        const list = text
+          .split(",")
+          .map((o) => o.trim())
+          .filter(Boolean);
+        // Emptying the list makes it a plain column again.
+        this.host.onTableAction(index, { kind: "column_options", column: col, options: list.length ? list : null });
+      },
+    });
+  }
+
+  /** A one-line text field in a popover under `anchor`; Enter submits, Esc / a click elsewhere cancels. */
+  private promptInput(anchor: Element, opts: { label: string; placeholder: string; value: string; submit: (text: string) => void }) {
     this.closeMenu();
-    const menu = el("div", "nodio-menu nodio-filter", { role: "dialog", "aria-label": "Filter" });
+    const menu = el("div", "nodio-menu nodio-filter", { role: "dialog", "aria-label": opts.label });
     const form = el("form", "");
     const input = el("input", "nodio-filter-input", {
       type: "text",
-      placeholder: "Value or condition, e.g. >100",
-      "aria-label": `Filter ${this.columnName(wrap, col)}`,
+      placeholder: opts.placeholder,
+      "aria-label": opts.label,
       autocomplete: "off",
       autocapitalize: "off",
       autocorrect: "off",
       spellcheck: "false",
     });
-    input.value = this.views.get(index)?.filter?.col === col ? (this.views.get(index)?.filter?.expr ?? "") : "";
+    input.value = opts.value;
     form.append(input);
     menu.append(form);
-    this.menu = menu;
-    this.container.append(menu);
-    const th = wrap.querySelector(`th[data-col="${col}"]`);
-    const rect = (th ?? wrap).getBoundingClientRect();
-    menu.style.left = `${Math.round(rect.left)}px`;
-    menu.style.top = `${Math.round(rect.bottom + 4)}px`;
+    this.showPopover(menu, anchor);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const expr = input.value.trim();
       this.closeMenu();
-      this.setView(index, (v) => (v.filter = expr ? { col, expr } : null));
+      opts.submit(input.value);
     });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -1024,9 +1114,106 @@ class Preview implements PreviewHandle {
       }
     });
     input.focus();
+  }
+
+  /** Shows `menu` under `anchor` and closes it on a click elsewhere (registered after this click). */
+  private showPopover(menu: HTMLElement, anchor: Element) {
+    this.menu = menu;
+    this.container.append(menu);
+    const rect = anchor.getBoundingClientRect();
+    menu.style.left = `${Math.round(rect.left)}px`;
+    menu.style.top = `${Math.round(rect.bottom + 4)}px`;
     setTimeout(() => {
       if (this.menu === menu) document.addEventListener("mousedown", this.outside, true);
     });
+  }
+
+  /**
+   * The dropdown of a dropdown cell (SPEC §8.6): its column's options as tags, filtered by what
+   * is typed; Enter picks the first match or adds the typed text as a new option.
+   */
+  private openOptionMenu(td: HTMLElement) {
+    if (this.editing) this.endEdit(true);
+    if (this.cell) this.endCellEdit(true);
+    const index = Number(td.closest<HTMLElement>("[data-table]")?.dataset.table);
+    const row = Number(td.dataset.row);
+    const column = Number(td.dataset.col);
+    const options = this.last?.rendered.tables?.find((t) => t.index === index)?.options?.[column];
+    if (![index, row, column].every(Number.isFinite) || !options) return;
+    const current = (td.textContent ?? "").trim();
+    const pick = (value: string) => {
+      this.closeMenu();
+      if (value === current) return;
+      this.host.onTableAction(index, { kind: "select_option", row, column, value });
+    };
+    this.closeMenu();
+    const menu = el("div", "nodio-menu nodio-options", { role: "dialog", "aria-label": `Choose ${this.columnName(td.closest(TABLE_UNIT) ?? td, column)}` });
+    const input = el("input", "nodio-filter-input", {
+      type: "text",
+      placeholder: "Find or add an option",
+      "aria-label": "Find or add an option",
+      autocomplete: "off",
+      autocapitalize: "off",
+      autocorrect: "off",
+      spellcheck: "false",
+    });
+    const list = el("div", "nodio-options-list", { role: "listbox" });
+    menu.append(input, list);
+    const tag = (value: string, tone: string) => {
+      const t = el("span", `nodio-tag ${tone}`);
+      t.textContent = value;
+      return t;
+    };
+    const item = (label: Node[], run: () => void, selected = false) => {
+      const b = el("button", "nodio-menu-item", { type: "button", role: "option", "aria-selected": String(selected) });
+      const l = el("span", "nodio-menu-label");
+      l.append(...label);
+      b.append(l);
+      if (selected) {
+        const check = el("span", "nodio-menu-check");
+        check.innerHTML = icons.check;
+        b.append(check);
+      }
+      b.addEventListener("click", run);
+      return b;
+    };
+    const render = () => {
+      const q = input.value.trim().toLowerCase();
+      const items: HTMLElement[] = [];
+      options.forEach((o, i) => {
+        if (!q || o.name.toLowerCase().includes(q)) items.push(item([tag(o.name, optionTone(options, i))], () => pick(o.name), o.name === current));
+      });
+      const typed = input.value.trim();
+      if (typed && !options.some((o) => o.name.toLowerCase() === typed.toLowerCase())) {
+        items.push(item([document.createTextNode("Add "), tag(typed, `tag-${(options.length % 8) + 1}`)], () => pick(typed)));
+      }
+      if (current && !q) {
+        if (items.length) items.push(el("div", "nodio-menu-separator", { role: "separator" }));
+        items.push(item([document.createTextNode("Clear")], () => pick("")));
+      }
+      if (!items.length) {
+        const empty = el("div", "nodio-options-empty");
+        empty.textContent = "Type to add an option";
+        items.push(empty);
+      }
+      list.replaceChildren(...items);
+    };
+    input.addEventListener("input", render);
+    input.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      const typed = input.value.trim();
+      const exact = options.find((o) => o.name.toLowerCase() === typed.toLowerCase());
+      if (exact !== undefined) pick(exact.name);
+      else if (typed) {
+        const match = options.filter((o) => o.name.toLowerCase().includes(typed.toLowerCase()));
+        pick(match.length === 1 ? match[0].name : typed);
+      }
+    });
+    menu.addEventListener("keydown", (e) => this.menuKey(e));
+    render();
+    this.showPopover(menu, td);
+    input.focus();
   }
 
   private closeMenu() {
