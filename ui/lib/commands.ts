@@ -94,6 +94,7 @@ export const commands: Command[] = [
   { id: "insert_image", title: "Insert Image…", menu: true, when: textNote, run: (c) => c.insertImage() },
   { id: "insert_table", title: "Insert Table", shortcut: "⌘⌥T", menu: true, when: textNote, run: (c) => c.editorCommand("insert_table") },
   { id: "insert_chart", title: "Insert Chart", menu: true, when: textNote, run: (c) => c.editorCommand("insert_chart") },
+  { id: "insert_emoji", title: "Insert Emoji…", menu: true, when: textNote, run: (c) => c.editorCommand("insert_emoji") },
 
   // ── tables (cursor in a table)
   { id: "insert_row_above", title: "Insert Row Above", when: table, run: (c) => c.editorCommand("insert_row_above") },
@@ -151,5 +152,5 @@ export const MENU_IDS = [
   "about", "settings", "check_for_updates", "new_note", "new_folder", "open_workspace", "quick_open", "close_note", "save",
   "export_html", "export_pdf", "export_csv", "find", "replace", "toggle_sidebar", "toggle_preview", "read_mode",
   "focus_mode", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
-  "switch_appearance", "insert_image", "insert_table", "insert_chart", "back", "forward", "go_to_heading",
+  "switch_appearance", "insert_image", "insert_table", "insert_chart", "insert_emoji", "back", "forward", "go_to_heading",
 ] as const;

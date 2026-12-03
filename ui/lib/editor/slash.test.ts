@@ -19,7 +19,7 @@ describe("slashQuery", () => {
 
 describe("filterSlashItems", () => {
   it("lists everything for an empty query", () => {
-    expect(labels("")).toHaveLength(13);
+    expect(labels("")).toHaveLength(14);
   });
   it("ranks label prefixes first, then words, keywords, substrings", () => {
     expect(labels("h")[0]).toBe("Heading 1");

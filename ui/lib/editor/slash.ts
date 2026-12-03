@@ -18,7 +18,8 @@ export type SlashId =
   | "table"
   | "chart"
   | "image"
-  | "callout";
+  | "callout"
+  | "emoji";
 
 export interface SlashItem {
   id: SlashId;
@@ -43,6 +44,7 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "chart", label: "Chart", keywords: ["graph", "plot", "bar"], hint: "```chart" },
   { id: "image", label: "Image…", keywords: ["picture", "photo", "img"], hint: "![]()" },
   { id: "callout", label: "Callout", keywords: ["note", "admonition", "tip", "warning"], hint: "> [!NOTE]" },
+  { id: "emoji", label: "Emoji…", keywords: ["smiley", "icon", "symbol"], hint: ":smile:" },
 ];
 
 /**
@@ -94,8 +96,8 @@ export function chartTemplate(tableId: string | null): string {
   return ["```chart", ...body, "```"].join("\n");
 }
 
-/** Block text for an item, replacing the `/query` (after any indentation). The image item is
- * handled by the caller. */
+/** Block text for an item, replacing the `/query` (after any indentation). The image and emoji
+ * items are handled by the caller. */
 export function slashTemplate(id: SlashId, tableId: string | null): SlashTemplate | null {
   const at = (text: string, anchor = text.length, head?: number): SlashTemplate => ({ text, anchor, head });
   switch (id) {
@@ -126,6 +128,7 @@ export function slashTemplate(id: SlashId, tableId: string | null): SlashTemplat
     case "callout":
       return at("> [!NOTE]\n> ");
     case "image":
+    case "emoji":
       return null;
   }
 }

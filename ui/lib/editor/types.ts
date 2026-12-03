@@ -46,6 +46,7 @@ export type EditorCommand =
   | "insert_table"
   | "insert_chart"
   | "insert_image"
+  | "insert_emoji"
   | "insert_row_above"
   | "insert_row_below"
   | "insert_column_left"

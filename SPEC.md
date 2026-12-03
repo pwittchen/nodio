@@ -519,8 +519,16 @@ Three regions, left to right:
   task checkbox on the current line(s) (`- ` → `- [ ] ` → `- [x] `).
 - **Slash menu**: typing `/` at the start of an empty line opens a small inline menu (same
   look as the palette) to insert blocks: Heading 1–3, Bullet list, Numbered list, Task list,
-  Quote, Code block, Divider, **Table**, **Chart**, Image…, Callout (`> [!NOTE]`). `Esc` or a
-  space dismisses it and leaves the `/`.
+  Quote, Code block, Divider, **Table**, **Chart**, Image…, Callout (`> [!NOTE]`), Emoji…. `Esc`
+  or a space dismisses it and leaves the `/`.
+- **Emoji**: typing `:` plus a shortcode (GitHub / Slack names, e.g. `:tada`, `:+1`) opens the same
+  inline list, filtered by shortcode, tag and description (`:party` finds 🎉); accepting inserts
+  the Unicode character, so the note stays plain text that renders anywhere. Typing a whole known
+  `:name:` converts it too (`⌘Z` brings the text back). It opens only after a space, line start or
+  opening punctuation, with two or more characters not starting with a digit (`12:30`, `http://`,
+  `:)`, `:D` stay as typed), and never in code, URLs or HTML. `Insert → Emoji…` (palette, slash menu
+  Emoji…) opens the full list at the cursor. Data: gemoji (MIT), loaded on first use. Part of smart
+  Markdown (off with it). The macOS Character Viewer (`⌃⌘Space`) works as in any text field.
 - **Table editing** (cursor inside a GFM table):
   - `Tab` / `⇧Tab` move to the next / previous cell (`Tab` in the last cell adds a row),
     `Enter` moves down a row (adds one at the end), `⌥↑` / `⌥↓` move the row, `⌥⇧←` / `⌥⇧→`

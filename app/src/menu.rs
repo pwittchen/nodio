@@ -92,6 +92,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &item(app, "insert_image", "Image…", None)?,
             &item(app, "insert_table", "Table", Some("CmdOrCtrl+Alt+T"))?,
             &item(app, "insert_chart", "Chart", None)?,
+            &item(app, "insert_emoji", "Emoji…", None)?,
         ],
     )?;
     let view = Submenu::with_items(

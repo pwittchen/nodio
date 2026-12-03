@@ -293,3 +293,27 @@ test("a preview table widens to the full width, is remembered, and narrows back 
     .poll(async () => ((await mockCalls(page, "set_state")).at(-1) as { state: { wide_tables: unknown } })?.state.wide_tables)
     .toEqual({});
 });
+
+test("emoji: :shortcode completes, :name: converts, slash and Insert open the list", async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press("Meta+KeyN");
+  await expect(page.locator(".cm-content")).toBeFocused();
+  const list = page.locator(".cm-tooltip-autocomplete");
+  await page.keyboard.type("Party\n\nYay :tad");
+  await expect(list.locator("li").first()).toHaveText(/🎉\s+:tada:/);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(" ok :+1:");
+  await expect.poll(() => mockFile(page, "Party.md"), { timeout: 5000 }).toBe("# Party\n\nYay 🎉 ok 👍");
+  // Times and code stay as typed.
+  await page.keyboard.type("\n\nat 12:30 `:tada:`");
+  await expect(list).toBeHidden();
+  // Slash menu → the full list.
+  await page.keyboard.type("\n\n/emoji");
+  await expect(list.locator("li").first()).toHaveText(/Emoji…/);
+  await page.keyboard.press("Enter");
+  await expect(list.locator("li").first()).toHaveText(/😀/);
+  await page.keyboard.type("rocke");
+  await expect(list.locator("li").first()).toHaveText(/🚀\s+:rocket:/);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => mockFile(page, "Party.md"), { timeout: 5000 }).toBe("# Party\n\nYay 🎉 ok 👍\n\nat 12:30 `:tada:`\n\n🚀");
+});

@@ -13,6 +13,7 @@ import { searchKeymap } from "@codemirror/search";
 
 import type { Patch, TableInfo } from "../api";
 import type { CreateEditor, EditorCommand, EditorConfig, EditorHandle, EditorHost } from "./types";
+import { emojiClose, emojiSource, openEmojiPicker } from "./emoji";
 import { findBar, openFind } from "./find";
 import { formulaGhost, formulaSource, tableIndexAt } from "./formula";
 import { nodioHighlight } from "./highlight";
@@ -179,6 +180,7 @@ class NodioEditor implements EditorHandle {
         override: [
           (ctx) => (this.config.smart_markdown ? slashSource({ apply: (v, id, from, to) => this.applySlash(v, id, from, to) })(ctx) : null),
           formulaSource(this.host),
+          emojiSource(() => this.config.smart_markdown),
         ],
         icons: false,
         closeOnBlur: true,
@@ -195,6 +197,7 @@ class NodioEditor implements EditorHandle {
           { key: "Alt-Shift-ArrowRight", run: moveColumnBy(1) },
         ]),
       ),
+      emojiClose(() => this.config.smart_markdown),
       imageInput((source) => this.host.importImage(source), (m) => this.host.notify(m)),
       formulaGhost(this.host),
     ];
@@ -334,6 +337,11 @@ class NodioEditor implements EditorHandle {
     if (id === "image") {
       view.dispatch({ changes: { from, to }, selection: { anchor: from }, userEvent: "delete" });
       void this.insertImage();
+      return;
+    }
+    if (id === "emoji") {
+      view.dispatch({ changes: { from, to }, selection: { anchor: from }, userEvent: "delete" });
+      openEmojiPicker(view);
       return;
     }
     const t = slashTemplate(id, this.tableAbove());
@@ -493,6 +501,9 @@ class NodioEditor implements EditorHandle {
       }
       case "insert_image":
         void this.insertImage();
+        return;
+      case "insert_emoji":
+        if (!this.large) openEmojiPicker(view);
         return;
       case "insert_row_above":
       case "insert_row_below":
