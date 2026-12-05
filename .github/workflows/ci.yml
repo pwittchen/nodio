@@ -1,18 +1,23 @@
 name: CI
 
-# Skipped when only Markdown docs change; app/src/mcp/syntax.md is compiled into the app
-# (include_str!), so it still runs CI. Later patterns override earlier ones.
+# Skipped when only Markdown docs or the website (deploy-website.yml) change;
+# app/src/mcp/syntax.md is compiled into the app (include_str!), so it still runs CI.
+# Later patterns override earlier ones.
 on:
   push:
     branches: [master]
     paths:
       - "**"
       - "!**.md"
+      - "!website/**"
+      - "!.github/workflows/deploy-website.yml"
       - "app/src/mcp/syntax.md"
   pull_request:
     paths:
       - "**"
       - "!**.md"
+      - "!website/**"
+      - "!.github/workflows/deploy-website.yml"
       - "app/src/mcp/syntax.md"
 
 env:
