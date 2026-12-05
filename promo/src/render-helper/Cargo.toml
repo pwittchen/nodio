@@ -1,0 +1,13 @@
+# Feeds the real nodio renderer to the film's UI captures (capture.mjs): one JSON request per stdin line
+# ({"text","path","groups"}), one nodio_core::Rendered JSON per stdout line. Not part of the workspace.
+[package]
+name = "nodio-promo-render"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+nodio-core = { path = "../../../crates/nodio-core" }
+serde_json = "1"
+
+[workspace]

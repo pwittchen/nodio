@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>nodio promo film</title>
+<style>
+  /* 1920x1080 film. window.renderFrame(t) draws the frame at t seconds; render-video.sh captures it.
+     The app shots in shots/ are real UI captures (capture.mjs), 1600x1000 CSS pixels at 2x. */
+  :root { --mono: ui-monospace, "SF Mono", Menlo, monospace; --accent: #22d3ee; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; -webkit-font-smoothing: antialiased; }
+  #film { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  .scene { position: absolute; inset: 0; overflow: hidden; perspective: 1700px; perspective-origin: 50% 50%; display: none; }
+  .obj { position: absolute; left: 0; top: 0; }
+  .obj > .layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .win { position: absolute; width: 1600px; height: 1000px; border-radius: 12px; overflow: hidden; background: #161618;
+         box-shadow: 0 0 0 1px rgb(0 0 0 / 60%), inset 0 0 0 1px rgb(255 255 255 / 8%), 0 40px 120px rgb(0 0 0 / 70%); }
+  .win img { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; opacity: 0; }
+  .win .lights { position: absolute; left: 18px; top: 15px; display: flex; gap: 8px; }
+  .win .lights b, .term .lights b { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 25%); }
+  .win .lights b:nth-child(2), .term .lights b:nth-child(2) { background: #febc2e; }
+  .win .lights b:nth-child(3), .term .lights b:nth-child(3) { background: #28c840; }
+  #px { position: absolute; inset: 0; }
+  .label { position: absolute; left: 56px; bottom: 48px; font: 15px/1 var(--mono); color: rgb(255 255 255 / 55%); display: flex; gap: 10px; align-items: center; }
+  .label i { width: 8px; height: 8px; border-radius: 50%; background: var(--a); }
+  .card { position: absolute; inset: 0; display: grid; place-items: center; font: 500 30px/1 var(--mono); color: #ececec; letter-spacing: 0.01em; opacity: 0; }
+  .card .cur { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: -0.2em; background: #ececec; margin-left: 2px; }
+  .card em { font-style: normal; color: var(--accent); }
+  .term { position: absolute; width: 760px; border-radius: 12px; background: #111113; border: 1px solid #2a2a2e; box-shadow: 0 30px 80px rgb(0 0 0 / 55%); overflow: hidden; font: 17px/1.6 var(--mono); }
+  .term .bar { height: 38px; display: flex; align-items: center; padding: 0 14px; border-bottom: 1px solid #222225; }
+  .term .lights { display: flex; gap: 8px; }
+  .term .bar .ttl { flex: 1; text-align: center; color: #6b6b70; font-size: 13px; margin-right: 52px; }
+  .term .body { padding: 20px 24px 24px; color: #d4d4d8; min-height: 400px; }
+  .term .p { color: var(--accent); }
+  .term .user { color: #fafafa; }
+  .term .tool { color: #8a8a8f; }
+  .term .tool b { color: var(--accent); font-weight: 500; }
+  .term .ok { color: #7dd3a8; }
+  .term .dim { color: #6b6b70; }
+  .term .gap { height: 14px; }
+  .term .blk { display: inline-block; width: 10px; height: 19px; background: #d4d4d8; vertical-align: -3px; }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; mix-blend-mode: overlay; opacity: 0.1; pointer-events: none; }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 75% at 50% 50%, transparent 45%, rgb(0 0 0 / 70%) 100%); }
+</style>
+</head>
+<body>
+<div id="film"></div>
+<script src="shots/marks.js"></script>
+<script>
+const W = 1920, H = 1080, FPS = 30, WW = 1600, WH = 1000;
+const film = document.getElementById("film");
+const M = window.MARKS;
+
+/* ---------- math ---------- */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const easeIO = x => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const lerp = (a, b, k) => a + (b - a) * k;
+function hash(a, b = 0, c = 0) { // deterministic 0..1
+  let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+// Keyframes: [[t, {props}], ...]. Scale (s) interpolates in log space; everything eases in and out.
+function kf(t, frames) {
+  if (t <= frames[0][0]) return { ...frames[0][1] };
+  for (let i = 0; i < frames.length - 1; i++) {
+    const [t0, a] = frames[i], [t1, b] = frames[i + 1];
+    if (t <= t1) {
+      const k = easeIO((t - t0) / (t1 - t0)), o = {};
+      for (const key of Object.keys(a)) {
+        const bv = key in b ? b[key] : a[key];
+        o[key] = key === "s" ? Math.exp(lerp(Math.log(a[key]), Math.log(bv), k)) : lerp(a[key], bv, k);
+      }
+      return o;
+    }
+  }
+  return { ...frames[frames.length - 1][1] };
+}
+// Keyframe props carry forward, so each frame only names what changes.
+function fill(frames) { let acc = {}; return frames.map(([t, p]) => [t, acc = { ...acc, ...p }]); }
+// A step function over time: [[t0, v0], [t1, v1], ...] -> the last value whose time has come.
+const step = (lt, steps) => steps.reduce((v, [t, x]) => (lt >= t ? x : v), steps[0][1]);
+
+/* ---------- camera scenes ----------
+   A scene holds one flat object (an app window, a terminal beside it) twice: a blurred copy, and a sharp copy masked
+   to an ellipse around the focus point. The object turns about the camera target, which stays at the centre of the frame.
+   The object's HTML is built once; per frame only the visible shot (img[data-shot]) and the .dyn part change. */
+const SCENES = [], IMAGES = [];
+const win = (shots, x = 0, y = 0) =>
+  `<div class="win" style="left:${x}px;top:${y}px">${shots.map(s => `<img data-shot="${s}" src="shots/${s}.png">`).join("")}<div class="lights"><b></b><b></b><b></b></div></div>`;
+function camScene({ start, end, w, h, html, shot = () => null, dyn = null, cam, label }) {
+  const el = document.createElement("div"); el.className = "scene";
+  const obj = document.createElement("div"); obj.className = "obj"; obj.style.width = w + "px"; obj.style.height = h + "px";
+  const soft = document.createElement("div"); soft.className = "layer";
+  const sharp = document.createElement("div"); sharp.className = "layer";
+  soft.innerHTML = sharp.innerHTML = html;
+  obj.append(soft, sharp); el.append(obj); film.append(el);
+  IMAGES.push(...el.querySelectorAll("img"));
+  let lbl = null;
+  if (label) { lbl = document.createElement("div"); lbl.className = "label"; el.append(lbl); }
+  let lastShot = null, lastDyn = null;
+  const sc = {
+    start, end, el,
+    update(t) {
+      const lt = t - start;
+      const s = shot(lt);
+      if (s !== lastShot) {
+        for (const img of el.querySelectorAll("img[data-shot]")) img.style.opacity = img.dataset.shot === s ? 1 : 0;
+        lastShot = s;
+      }
+      if (dyn) { const d = dyn(lt); if (d !== lastDyn) { for (const n of el.querySelectorAll(".dyn")) n.innerHTML = d; lastDyn = d; } }
+      const c = cam(lt);
+      const fx = c.fx ?? c.px, fy = c.fy ?? c.py;
+      obj.style.left = (W / 2 - c.px) + "px"; obj.style.top = (H / 2 - c.py) + "px";
+      obj.style.transformOrigin = `${c.px}px ${c.py}px`;
+      obj.style.transform = `rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg) scale(${c.s})`;
+      soft.style.filter = `blur(${(c.blur / c.s).toFixed(2)}px) brightness(${c.dim ?? 0.8})`;
+      const m = `radial-gradient(ellipse ${c.fr * (c.fa ?? 1.6)}px ${c.fr}px at ${fx}px ${fy}px, #000 35%, transparent 100%)`;
+      sharp.style.webkitMaskImage = sharp.style.maskImage = m;
+      sharp.style.opacity = clamp(c.sharp ?? 1);
+      el.style.opacity = clamp(c.op ?? 1);
+      if (lbl) { const L = label(lt); lbl.innerHTML = L ? `<i></i>${L.name}` : ""; lbl.style.setProperty("--a", L ? L.a : "transparent"); }
+    },
+  };
+  SCENES.push(sc);
+  return sc;
+}
+// Fade a scene in and out, with a rack focus: the sharp copy arrives after the fade-in and leaves before the fade-out.
+const env = (lt, len, fin = 0.45, fout = 0.45) => ({
+  op: Math.min(ease(lt / fin), ease((len - lt) / fout)),
+  sharp: Math.min(ease((lt - 0.15) / 0.6), ease((len - lt - 0.1) / 0.5)),
+});
+
+/* ---------- timeline (seconds) ---------- */
+const T = {
+  px: [0, 5.8],          // subpixel macro: a ticked checkbox
+  pull: [4.9, 11.2],     // pull back from the checkbox to the whole window
+  edit: [11.0, 17.8],    // change a number: the table, the sentence and the chart follow
+  pal: [17.6, 22.4],     // command palette: jump to a note
+  tasks: [22.2, 26.8],   // tick boxes in the preview, the file updates
+  chart: [26.6, 30.6],   // a chart from a table
+  agent: [30.4, 36.2],   // an agent works with the notes over MCP
+  themes: [36.0, 40.4],  // theme roulette
+  black: 40.4,           // cut to black
+  tag: [40.9, 43.6],     // "your knowledge, your rules."
+  url: [43.8, 47.5],     // github.com/pwittchen/nodio
+  end: 47.5,
+};
+const CUES = []; // sound cues for the soundtrack: { t, kind }
+const len = k => T[k][1] - T[k][0];
+
+/* ---------- 1. subpixels: the ticked checkbox of a done task ---------- */
+const pxCanvas = document.createElement("canvas"); pxCanvas.id = "px"; pxCanvas.width = W; pxCanvas.height = H;
+const pxScene = document.createElement("div"); pxScene.className = "scene"; pxScene.append(pxCanvas); film.append(pxScene);
+const glow = document.createElement("canvas"); glow.width = W; glow.height = H;
+const BM = 44;
+const bm = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = BM; const g = c.getContext("2d");
+  g.fillStyle = "#19191b"; g.fillRect(0, 0, BM, BM);
+  g.fillStyle = "#22d3ee"; g.beginPath(); g.roundRect(BM / 2 - 15, BM / 2 - 15, 30, 30, 7); g.fill();
+  g.strokeStyle = "#fff"; g.lineWidth = 4.2; g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); g.moveTo(BM / 2 - 8, BM / 2 + 0.5); g.lineTo(BM / 2 - 2.5, BM / 2 + 6); g.lineTo(BM / 2 + 8.5, BM / 2 - 6); g.stroke();
+  return g.getImageData(0, 0, BM, BM).data;
+})();
+const SUB = ["255,52,48", "60,225,90", "80,128,255"];
+function drawPixels(t) {
+  const g = pxCanvas.getContext("2d");
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.filter = "none";
+  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  const k = ease(t / 5.8);
+  const c = Math.exp(lerp(Math.log(120), Math.log(9), Math.pow(clamp(t / 5.8), 1.25))); // pixels per bitmap pixel
+  const cx = lerp(28.5, BM / 2, easeIO(t / 5.2)), cy = lerp(24.5, BM / 2, easeIO(t / 5.2));
+  const i0 = Math.floor(cx - W / 2 / c) - 1, i1 = Math.ceil(cx + W / 2 / c) + 1;
+  const j0 = Math.floor(cy - H / 2 / c) - 1, j1 = Math.ceil(cy + H / 2 / c) + 1;
+  const tick = Math.floor(t * 9);
+  const LV = 24, paths = SUB.map(() => Array.from({ length: LV + 1 }, () => new Path2D()));
+  const bw = c / 3 * 0.6, bh = c * 0.84;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const bi = clamp(i, 0, BM - 1), bj = clamp(j, 0, BM - 1);
+    // A pixel lights up between 1.1s and 3.6s, in a ragged sweep from the left.
+    const on = ease((t - 1.1 - (clamp(i, -8, BM + 8) / BM) * 1.4 - hash(i, j, 7) * 1.1) / 0.35);
+    const x = W / 2 + (i - cx) * c, y = H / 2 + (j - cy) * c;
+    for (let s = 0; s < 3; s++) {
+      let v = bm[(bj * BM + bi) * 4 + s] / 255;
+      v = 0.045 + v * on * 0.95;
+      if (hash(i * 3 + s, j, tick) > 0.9965 - 0.004 * (1 - k)) v = Math.max(v, 0.5 + 0.5 * hash(i, j, tick + 1)) * (1 - 0.6 * on);
+      const lv = Math.round(clamp(v) * LV);
+      if (lv > 0) paths[s][lv].rect(x + s * c / 3 + (c / 3 - bw) / 2, y + (c - bh) / 2, bw, bh);
+    }
+  }
+  for (let s = 0; s < 3; s++) for (let lv = 1; lv <= LV; lv++) {
+    g.fillStyle = `rgba(${SUB[s]},${(lv / LV).toFixed(3)})`; g.fill(paths[s][lv]);
+  }
+  const gg = glow.getContext("2d"); gg.clearRect(0, 0, W, H); gg.drawImage(pxCanvas, 0, 0);
+  g.globalCompositeOperation = "lighter"; g.filter = `blur(${Math.max(2, c * 0.35)}px)`; g.globalAlpha = 0.7; g.drawImage(glow, 0, 0);
+  g.filter = `blur(${Math.max(6, c * 1.2)}px)`; g.globalAlpha = 0.35; g.drawImage(glow, 0, 0);
+  g.globalCompositeOperation = "source-over"; g.filter = "none"; g.globalAlpha = 1;
+  pxScene.style.opacity = Math.min(ease(t / 0.8), 1 - ease((t - 4.9) / 0.9));
+  pxCanvas.style.filter = `blur(${(ease((t - 4.6) / 1.2) * 10).toFixed(2)}px)`;
+}
+for (let n = 0; n < 26; n++) CUES.push({ t: 0.25 + hash(n, 99) * 3.3, kind: "tick" });
+
+/* ---------- 2. pull back from the checkbox ---------- */
+camScene({
+  start: T.pull[0], end: T.pull[1], w: WW, h: WH, html: win(["budget-0"]), shot: () => "budget-0",
+  cam: lt => {
+    const c = kf(lt, fill([
+      [0, { px: M.check[0], py: M.check[1], s: 13, rx: 0, ry: 0, rz: 0, blur: 22, fr: 22, fa: 1, dim: 0.75 }],
+      [1.2, { s: 8 }],
+      [len("pull"), { px: 820, py: 470, s: 1.12, rx: 18, ry: -22, rz: -4, blur: 8, fr: 620, fa: 1.5 }],
+    ]));
+    const e = env(lt, len("pull"), 0.9, 0.5);
+    return { ...c, op: e.op, sharp: Math.min(ease((lt - 0.5) / 1.2), ease((len("pull") - lt - 0.1) / 0.5)) };
+  },
+});
+
+/* ---------- 3. change a number ---------- */
+const EKEY = [1.1, 1.36, 1.6];
+EKEY.forEach((t, i) => CUES.push({ t: T.edit[0] + t + hash(i, 4) * 0.03, kind: "key" }));
+camScene({
+  start: T.edit[0], end: T.edit[1], w: WW, h: WH,
+  html: win(["budget-1", "budget-2-1", "budget-2-2", "budget-2-3"]),
+  shot: lt => step(lt, [[0, "budget-1"], [EKEY[0], "budget-2-1"], [EKEY[1], "budget-2-2"], [EKEY[2], "budget-2-3"]]),
+  cam: lt => {
+    const c = kf(lt, fill([
+      [0, { px: M.edTools[0] - 120, py: M.edTools[1] - 20, s: 2.4, rx: 22, ry: 18, rz: 2, blur: 10, fr: 190, fa: 2.4, dim: 0.72 }],
+      [1.9, { px: M.edTools[0] - 60, py: M.edTools[1], s: 2.6, rx: 18, ry: 12, rz: 1 }],
+      [3.7, { px: M.pvTools[0] + 40, py: M.pvTools[1] + 10, s: 2.2, rx: 14, ry: -14, rz: -1, fr: 210, fa: 2.6 }],
+      [len("edit"), { px: M.chart[0] + 60, py: M.chart[1] - 10, s: 1.9, rx: 22, ry: -20, rz: -3, fr: 230, fa: 2.2 }],
+    ]));
+    return { ...c, ...env(lt, len("edit")) };
+  },
+});
+
+/* ---------- 4. command palette ---------- */
+const QUERY = "launch", PKEY0 = 0.8, PKEYDT = 0.16, PENTER = 2.75;
+for (let i = 0; i < QUERY.length; i++) CUES.push({ t: T.pal[0] + PKEY0 + i * PKEYDT + hash(i, 3) * 0.04, kind: "key" });
+CUES.push({ t: T.pal[0] + PENTER, kind: "enter" });
+camScene({
+  start: T.pal[0], end: T.pal[1], w: WW, h: WH,
+  html: win(["pal-0", ...[1, 2, 3, 4, 5, 6].map(n => `pal-1-${n}`), "launch-0"]),
+  shot: lt => lt >= PENTER ? "launch-0" : lt < PKEY0 ? "pal-0" : `pal-1-${clamp(Math.floor((lt - PKEY0) / PKEYDT) + 1, 1, 6)}`,
+  cam: lt => {
+    const c = kf(lt, fill([
+      [0, { px: M.palQ[0] - 140, py: M.palQ[1] + 20, s: 1.9, rx: 20, ry: 20, rz: 3, blur: 10, fr: 220, fa: 2.4, dim: 0.72 }],
+      [2.2, { px: M.palQ[0] - 80, py: M.palQ[1] + 40, s: 2.2, rx: 14, ry: 12, rz: 1.5 }],
+      [len("pal"), { px: M.palRow[0] - 60, py: M.palRow[1] + 30, s: 1.6, rx: 10, ry: 4, rz: 0, fr: 300 }],
+    ]));
+    return { ...c, ...env(lt, len("pal")) };
+  },
+});
+
+/* ---------- 5. tick it in the preview, the file updates ---------- */
+const TCLICK = [1.2, 2.7];
+TCLICK.forEach(t => CUES.push({ t: T.tasks[0] + t, kind: "click" }));
+CUES.push({ t: T.tasks[0] + TCLICK[0] + 0.12, kind: "pop" });
+camScene({
+  start: T.tasks[0], end: T.tasks[1], w: WW, h: WH,
+  html: win(["launch-0", "launch-1", "launch-2"]),
+  shot: lt => step(lt, [[0, "launch-0"], [TCLICK[0], "launch-1"], [TCLICK[1], "launch-2"]]),
+  cam: lt => {
+    const c = kf(lt, fill([
+      [0, { px: M.launchBox[0] + 20, py: M.launchBox[1], s: 2.5, rx: 24, ry: -16, rz: -2, blur: 11, fr: 180, fa: 2.4, dim: 0.74 }],
+      [1.8, { px: M.progress[0] + 40, py: M.progress[1] + 30, s: 2.4, rx: 20, ry: -12 }],
+      [3.1, { px: M.launchTask[0] - 60, py: M.launchTask[1], s: 2.3, rx: 16, ry: -6, rz: -1 }],
+      [len("tasks"), { px: (M.launchTask[0] + M.edLaunchTask[0]) / 2 - 60, py: M.launchTask[1] - 10, s: 1.6, rx: 14, ry: 10, rz: 1, fr: 320, fa: 2.4 }],
+    ]));
+    return { ...c, ...env(lt, len("tasks")) };
+  },
+});
+
+/* ---------- 6. a chart from a table ---------- */
+camScene({
+  start: T.chart[0], end: T.chart[1], w: WW, h: WH, html: win(["running-0"]), shot: () => "running-0",
+  cam: lt => {
+    const L = M.runChart, half = L[2] / 2;
+    const c = kf(lt, fill([
+      [0, { px: L[0] - half + 40, py: L[1] - 40, s: 2.4, rx: 30, ry: -8, rz: -6, blur: 11, fr: 240, fa: 2.4, dim: 0.76 }],
+      [len("chart"), { px: L[0] + half - 60, py: L[1] - 60, s: 2.1, rx: 26, ry: 8, rz: -2 }],
+    ]));
+    return { ...c, ...env(lt, len("chart")) };
+  },
+});
+
+/* ---------- 7. an agent works with the notes over MCP ---------- */
+const PROMPT = "How much of the Q4 budget is left? Add a task to cut whatever is over.";
+const TYPE0 = 0.35, TYPEDT = 0.022, TOOLS = [1.95, 2.3, 2.6, 2.95, 3.35];
+for (let i = 0; i < PROMPT.length; i += 3) CUES.push({ t: T.agent[0] + TYPE0 + i * TYPEDT, kind: "key" });
+CUES.push({ t: T.agent[0] + TOOLS[3], kind: "pop" });
+const TERM_X = 0, TERM_Y = 220, WIN_X = 860;
+function termBody(lt) {
+  const n = clamp(Math.floor((lt - TYPE0) / TYPEDT), 0, PROMPT.length), shown = i => +(lt >= TOOLS[i]);
+  return `<div><span class="p">&gt;</span> <span class="user">${PROMPT.slice(0, n)}</span>${n < PROMPT.length ? `<span class="blk"></span>` : ""}</div>
+    <div class="gap"></div>
+    <div class="tool" style="opacity:${shown(0)}">⏺ <b>nodio</b> · get_table <span class="dim">(work/Q4 Budget.md, budget)</span></div>
+    <div class="tool" style="opacity:${shown(1)}">&nbsp; ⎿ <span class="ok">4 rows · 9,200 € planned, 8,180 € spent</span></div>
+    <div class="tool" style="opacity:${shown(2)}">⏺ <b>nodio</b> · append_to_note <span class="dim">(work/Q4 Budget.md)</span></div>
+    <div class="tool" style="opacity:${shown(3)}">&nbsp; ⎿ <span class="ok">appended · no problems found</span></div>
+    <div class="gap"></div>
+    <div style="opacity:${shown(4)}"><span class="user">1,020 €</span> is left. Marketing is 400 € over, so I<br>added <span class="user">Cut the marketing spend</span> to Next steps.</div>`;
+}
+camScene({
+  start: T.agent[0], end: T.agent[1], w: WIN_X + WW, h: WH,
+  html: `<div class="term" style="left:${TERM_X}px;top:${TERM_Y}px"><div class="bar"><div class="lights"><b></b><b></b><b></b></div><div class="ttl">claude</div></div><div class="body dyn"></div></div>${win(["agent-0", "agent-1"], WIN_X, 0)}`,
+  shot: lt => (lt >= TOOLS[3] ? "agent-1" : "agent-0"),
+  dyn: termBody,
+  cam: lt => {
+    const tx = TERM_X + 380, ty = TERM_Y + 150;
+    const c = kf(lt, fill([
+      [0, { px: tx, py: ty, s: 1.6, rx: 12, ry: 24, rz: -2, blur: 10, fr: 280, fa: 1.9, dim: 0.75 }],
+      [2.6, { px: tx + 90, py: ty + 30, s: 1.55, rx: 10, ry: 16 }],
+      [len("agent"), { px: WIN_X + M.agentTask[0] - 60, py: M.agentTask[1] - 20, s: 2.0, rx: 16, ry: -18, rz: 2, fr: 230 }],
+    ]));
+    return { ...c, ...env(lt, len("agent")) };
+  },
+});
+
+/* ---------- 8. themes ---------- */
+const ROULETTE = M.themes; // [shot, label, accent]
+const SLOT = (len("themes") - 0.3) / ROULETTE.length;
+ROULETTE.forEach((_, i) => i && CUES.push({ t: T.themes[0] + 0.15 + i * SLOT, kind: "click" }));
+const pick = lt => ROULETTE[clamp(Math.floor((lt - 0.15) / SLOT), 0, ROULETTE.length - 1)];
+camScene({
+  start: T.themes[0], end: T.themes[1], w: WW, h: WH,
+  html: win(ROULETTE.map(r => r[0])),
+  shot: lt => pick(lt)[0],
+  label: lt => { const [, name, a] = pick(lt); return { name, a }; },
+  cam: lt => {
+    const c = kf(lt, fill([
+      [0, { px: 860, py: 480, s: 1.02, rx: 20, ry: -26, rz: -4, blur: 7, fr: 560, fa: 1.6, dim: 0.8 }],
+      [len("themes"), { px: 940, py: 500, s: 1.12, rx: 16, ry: -16, rz: -3 }],
+    ]));
+    const e = env(lt, len("themes"), 0.45, 0.08); // ends on a hard cut to black
+    return { ...c, ...e, sharp: Math.min(ease((lt - 0.15) / 0.6), 1) };
+  },
+});
+
+/* ---------- 9, 10. cards ---------- */
+const tag = document.createElement("div"); tag.className = "card";
+tag.innerHTML = `<span>your knowledge, your <em>rules.</em></span>`; film.append(tag);
+const url = document.createElement("div"); url.className = "card"; film.append(url);
+const URL_TEXT = "github.com/pwittchen/nodio", URL0 = 0.55, URLDT = 0.06;
+for (let i = 0; i < URL_TEXT.length; i++) CUES.push({ t: T.url[0] + URL0 + i * URLDT + hash(i, 5) * 0.025, kind: "key" });
+CUES.push({ t: T.black, kind: "cut" });
+
+/* ---------- finishing: grain, vignette, fades ---------- */
+const vig = document.createElement("div"); vig.id = "vignette"; film.append(vig);
+const grain = document.createElement("canvas"); grain.id = "grain"; grain.width = 480; grain.height = 270; film.append(grain);
+const noise = grain.getContext("2d").createImageData(480, 270);
+function drawGrain(f) {
+  const d = noise.data;
+  for (let i = 0; i < d.length; i += 4) { const v = hash(i, f, 11) * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  grain.getContext("2d").putImageData(noise, 0, 0);
+}
+
+window.renderFrame = function (t) {
+  const f = Math.round(t * FPS);
+  pxScene.style.display = t < T.px[1] ? "block" : "none";
+  if (t < T.px[1]) drawPixels(t);
+  for (const sc of SCENES) {
+    const on = t >= sc.start && t < sc.end;
+    sc.el.style.display = on ? "block" : "none";
+    if (on) sc.update(t);
+  }
+  const lt = t - T.tag[0], tl = T.tag[1] - T.tag[0];
+  tag.style.opacity = t >= T.tag[0] && t < T.tag[1] ? Math.min(ease(lt / 0.7), ease((tl - lt) / 0.6)) : 0;
+  const ut = t - T.url[0];
+  if (t >= T.url[0]) {
+    const n = clamp(Math.floor((ut - URL0) / URLDT) + 1, 0, URL_TEXT.length);
+    const typing = n > 0 && n < URL_TEXT.length;
+    const blink = typing || ut < URL0 ? true : (ut % 1.0) < 0.55;
+    url.innerHTML = `<span>${URL_TEXT.slice(0, n)}<span class="cur" style="opacity:${blink ? 1 : 0}"></span></span>`;
+    url.style.opacity = Math.min(1, ease((T.end - t) / 0.5));
+  } else url.style.opacity = 0;
+  drawGrain(f);
+  vig.style.opacity = t >= T.black ? 0 : 1;
+};
+window.FILM = { duration: T.end, fps: FPS, cues: CUES.sort((a, b) => a.t - b.t) };
+// Every shot decoded before the first frame is captured.
+window.READY = Promise.all([document.fonts.ready, ...IMAGES.map(i => i.decode().catch(() => null))]).then(() => true);
+</script>
+</body>
+</html>
