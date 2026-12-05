@@ -1,0 +1,10 @@
+{
+  "name": "nodio-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot ./dev.ts",
+    "build": "rm -rf dist && bun build ./index.html ./docs.html --outdir=dist --minify && mkdir -p dist/docs && sed 's#=\"\\./#=\"../#g' dist/docs.html > dist/docs/index.html && cp llms.txt llms-full.txt robots.txt og.png dist/",
+    "preview": "bun run build && bun ./serve.ts"
+  }
+}

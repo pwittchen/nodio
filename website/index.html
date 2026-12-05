@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nodio — the minimalistic note taking app for macOS</title>
+  <meta name="description" content="nodio is a quiet Markdown note app for macOS, built in Rust with Tauri. Every note is a plain .md file in a folder you choose, with a live preview, clickable tasks, tables that compute like a spreadsheet, charts, an MCP server for AI agents and a command line tool.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="nodio">
+  <meta property="og:title" content="nodio — the minimalistic note taking app for macOS">
+  <meta property="og:description" content="Your knowledge. Your files. Your rules. Plain Markdown notes with a live preview, tables that compute and charts.">
+  <meta property="og:image" content="og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="alternate" type="text/markdown" href="/llms.txt" title="llms.txt">
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    document.documentElement.classList.add("js");
+    try {
+      const t = localStorage.getItem("nodio-theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="./style.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"nodio","description":"The minimalistic note taking app for macOS: plain Markdown files, live preview, tables that compute and charts. Built in Rust with Tauri.","applicationCategory":"ProductivityApplication","operatingSystem":"macOS 14+ (Apple Silicon)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://github.com/pwittchen/nodio/releases/latest/download/nodio-macos-aarch64.dmg","license":"https://www.apache.org/licenses/LICENSE-2.0","author":{"@type":"Person","name":"Piotr Wittchen"}}</script>
+</head>
+<body>
+  <header class="nav">
+    <a class="nav-brand" href="#top">
+      <img src="icon.png" alt="" width="22" height="22">
+      <span>nodio</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#features">features</a>
+      <a href="#tables">tables</a>
+      <a href="#charts">charts</a>
+      <a href="#agents">agents</a>
+      <a href="#cli">cli</a>
+      <a href="#keys">keys</a>
+      <a href="/docs/">docs</a>
+      <a href="#download">install</a>
+      <a href="#contact">contact</a>
+      <a href="https://github.com/pwittchen/nodio" aria-label="GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+      <button class="theme-toggle" type="button" aria-label="Theme: System" title="Theme: System">
+        <svg class="i-system" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg>
+        <svg class="i-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+        <svg class="i-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <!-- Faint ruled lines with a margin, like a page of a notebook. -->
+      <div class="hero-rule" aria-hidden="true"></div>
+      <img class="hero-icon reveal" src="icon.png" alt="nodio app icon" width="128" height="128">
+      <h1 class="reveal">nodio</h1>
+      <p class="hero-lead reveal"><span class="typed-wrap"><span class="typed" data-type="Your knowledge. Your files. Your rules.">Your knowledge. Your files. Your rules.</span><span class="caret-line" aria-hidden="true"></span></span></p>
+      <p class="hero-sub reveal">The minimalistic note taking app for macOS.<br>Plain Markdown files, a live preview and tables that compute.</p>
+      <div class="hero-cta reveal">
+        <button class="install-cmd" type="button" aria-label="Copy the Homebrew install command"><span class="dollar">$</span><code>brew install --cask pwittchen/tap/nodio</code><svg class="icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5"/></svg><svg class="icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.5 3.5L13 4.5"/></svg></button>
+        <a class="btn btn-primary" href="https://github.com/pwittchen/nodio/releases/latest/download/nodio-macos-aarch64.dmg"><svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for Mac</a>
+      </div>
+      <p class="note reveal">macOS 14+ · Apple Silicon<br>free &amp; open source</p>
+      <a class="scroll-hint" href="#preview" aria-label="Scroll to the preview"><span>scroll</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg></a>
+    </section>
+
+    <!-- Mirrors the app's window (SPEC §5): title bar, sidebar with the folder tree and the git
+         footer, the editor with the Markdown source and the live preview. script.js evaluates the
+         table, the inline formulas and the chart from the numbers in the source, toggles tasks in
+         both directions, and recolors everything with the chosen theme. -->
+    <section id="preview" class="showcase" aria-label="nodio window preview">
+      <div class="nw" id="win" data-ed="1" data-pv="1">
+        <div class="nw-bar">
+          <span class="lights"><i></i><i></i><i></i></span>
+          <span class="nw-ic"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg></span>
+          <span class="nw-ic"><svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></span>
+          <span class="nw-ic dim"><svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>
+          <span class="nw-crumb"><span>work / </span><b>Q4 Budget</b></span>
+          <span class="nw-sp"></span>
+          <span class="nw-ic"><svg viewBox="0 0 16 16"><path d="M6 6V4.5A1.5 1.5 0 1 0 4.5 6H11.5A1.5 1.5 0 1 0 10 4.5v7A1.5 1.5 0 1 0 11.5 10h-7A1.5 1.5 0 1 0 6 11.5z"/></svg></span>
+          <span class="nw-ic wide"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" stroke="none"/></svg></span>
+          <span class="nw-ic wide"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><circle cx="6" cy="6.5" r="1.2"/><path d="m2.5 12 3.5-3.5 2.5 2.5 2-2 3 3"/></svg></span>
+          <button class="nw-ic nw-toggle" type="button" id="t-ed" aria-label="Show or hide the editor" title="Editor (⌘E)"><svg viewBox="0 0 16 16"><path d="M10.5 2.5 13.5 5.5 6 13H3v-3z"/><path d="m9 4 3 3"/></svg></button>
+          <button class="nw-ic nw-toggle" type="button" id="t-pv" aria-label="Show or hide the preview" title="Preview (⌘⇧P)"><svg viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
+          <span class="nw-ic"><svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 11.5h11"/><circle cx="10" cy="4.5" r="1.6" class="fill"/><circle cx="6" cy="11.5" r="1.6" class="fill"/></svg></span>
+        </div>
+        <div class="nw-body">
+          <aside class="nw-side">
+            <div class="nw-item"><svg viewBox="0 0 16 16"><path d="M2.5 7.5 8 3l5.5 4.5V13h-11z"/></svg>Home</div>
+            <div class="nw-item"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>Search</div>
+            <h4>Pinned</h4>
+            <div class="nw-note">Roadmap</div>
+            <h4>Notes</h4>
+            <div class="nw-dir open">work</div>
+            <div class="nw-note in on">Q4 Budget</div>
+            <div class="nw-note in git-mod">Roadmap</div>
+            <div class="nw-note in">Standups</div>
+            <div class="nw-dir">trips</div>
+            <div class="nw-note git-add">Ideas</div>
+            <div class="nw-note">Inbox</div>
+            <div class="nw-foot">
+              <span>~/notes</span>
+              <span class="nw-git"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>main<i></i></span>
+              <span class="nw-mcp" title="MCP server on"><svg viewBox="0 0 16 16"><path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0zM8 11v3"/></svg></span>
+            </div>
+          </aside>
+          <div class="nw-main">
+            <div class="nw-ed" id="ed" spellcheck="false"></div>
+            <div class="nw-pv markdown" id="pv"></div>
+          </div>
+        </div>
+      </div>
+      <div class="theme-picker reveal" role="radiogroup" aria-label="Theme of the preview" id="theme-picker"></div>
+      <p class="caption reveal">Change a number in the Markdown: the table, the inline formulas and the chart follow. Tick a box in the preview: the file changes. 17 bundled themes, light and dark; the preview follows this page's appearance, like nodio follows macOS.</p>
+    </section>
+
+    <section id="features" class="features">
+      <p class="eyebrow reveal">Features</p>
+      <h2 class="reveal">A quiet place for notes.</h2>
+      <div class="grid">
+        <article class="card reveal">
+          <span class="card-no">01</span>
+          <h3>Plain Markdown files</h3>
+          <p>Every note is a <code>.md</code> file in a folder you choose; folders are the only structure. No database, no account, no cloud, no lock-in.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">02</span>
+          <h3>Live preview</h3>
+          <p>Editor or preview with one keystroke (<kbd>⌘⇧P</kbd>), or side by side. Read mode (<kbd>⌘E</kbd>) for dashboards, focus mode (<kbd>⌘⇧J</kbd>) for writing.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">03</span>
+          <h3>Clickable tasks</h3>
+          <p>Checkboxes in the preview update the file: one undoable edit, saved at once. A Tasks widget collects them from every note.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">04</span>
+          <h3>Tables that compute</h3>
+          <p><code>=SUM([Amount])</code>, <code>=[@Price]*[@Qty]</code>, <code>COUNTIF</code>, <code>PROGRESS</code>, summary rows, column formats, dropdown columns and sparklines, all in plain GFM tables.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">05</span>
+          <h3>Charts from tables</h3>
+          <p>A tiny <code>```chart</code> block draws bar, line, area, pie, donut or scatter charts from computed values, in the colors of your theme.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">06</span>
+          <h3>A smart editor</h3>
+          <p>Lists continue, tables align themselves, <kbd>Tab</kbd> moves between cells. A slash menu inserts blocks; <code>:tada</code> finds emoji.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">07</span>
+          <h3>A home for everything</h3>
+          <p>Recent notes, open tasks, stats and an activity grid on the home screen, a library of every note, or a note of your own as the dashboard.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">08</span>
+          <h3>Keyboard-first</h3>
+          <p>A command palette (<kbd>⌘K</kbd>), quick open (<kbd>⌘P</kbd>), full-text search over thousands of notes (<kbd>⌘⇧F</kbd>) and go to heading (<kbd>⌘⇧R</kbd>).</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">09</span>
+          <h3>Git-aware</h3>
+          <p>A notes folder in git shows its branch, the GitHub mark, uncommitted changes and colors in the tree. Read only: nodio never commits for you.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">10</span>
+          <h3>Notes your agents can use</h3>
+          <p>An optional local MCP server lets Claude Code and other agents read notes, tasks and computed tables, and write notes if you allow it. Off by default.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">11</span>
+          <h3>From the terminal</h3>
+          <p>The <code>nodio</code> command lists, reads, searches and appends to notes, checks tasks, prints computed tables and evaluates formulas, with <code>--json</code>.</p>
+        </article>
+        <article class="card reveal">
+          <span class="card-no">12</span>
+          <h3>17 themes</h3>
+          <p>Catppuccin, gruvbox, Nord, Tokyo Night, Rosé Pine and more, light and dark, following the system. Shared with kayet and nox.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="tables" class="tables">
+      <p class="eyebrow reveal">Tables that compute</p>
+      <h2 class="reveal">A spreadsheet that is still Markdown.</h2>
+      <p class="lead reveal">A cell starting with <code>=</code> is a formula. The file keeps the formula; the preview shows the value. On GitHub it is still an ordinary table.</p>
+      <div class="split">
+        <div class="cli-window reveal">
+          <div class="cli-bar"><span class="lights"><i></i><i></i><i></i></span><span class="cli-title">Reading.md</span></div>
+<pre class="cli-code"><code><span class="c-com">&lt;!-- nodio:table id=books format="Done: bar"
+     options="Status: Reading=blue, Done=green, Next" --&gt;</span>
+| Book     | Status  |         Pages |         Read | Done              |
+|----------|---------|--------------:|-------------:|-------------------|
+| Dune     | Done    |           412 |          412 | =[@Read]/[@Pages] |
+| Piranesi | Reading |           272 |          180 | =[@Read]/[@Pages] |
+| Circe    | Reading |           393 |           96 | =[@Read]/[@Pages] |
+| Stoner   | Next    |           278 |            0 | =[@Read]/[@Pages] |
+| Total    |         | =SUM([Pages]) | =SUM([Read]) | =D5/C5            |
+
+So far: <span class="c-str">`=SUM(books![Read])`</span> pages.</code></pre>
+        </div>
+        <div class="rendered reveal" aria-label="The same table in the preview">
+          <table class="md-table">
+            <thead><tr><th>Book</th><th>Status</th><th class="r">Pages</th><th class="r">Read</th><th>Done</th></tr></thead>
+            <tbody>
+              <tr><td>Dune</td><td><span class="tag" style="--c:var(--tag-green)">Done</span></td><td class="r">412</td><td class="r">412</td><td><span class="bar"><i style="width:100%"></i></span>100%</td></tr>
+              <tr><td>Piranesi</td><td><span class="tag" style="--c:var(--tag-blue)">Reading</span></td><td class="r">272</td><td class="r">180</td><td><span class="bar"><i style="width:66%"></i></span>66%</td></tr>
+              <tr><td>Circe</td><td><span class="tag" style="--c:var(--tag-blue)">Reading</span></td><td class="r">393</td><td class="r">96</td><td><span class="bar"><i style="width:24%"></i></span>24%</td></tr>
+              <tr><td>Stoner</td><td><span class="tag" style="--c:var(--ch-3)">Next</span></td><td class="r">278</td><td class="r">0</td><td><span class="bar"><i style="width:0"></i></span>0%</td></tr>
+            </tbody>
+            <tfoot><tr><td>Total</td><td></td><td class="r">1,355</td><td class="r">688</td><td><span class="bar"><i style="width:51%"></i></span>51%</td></tr></tfoot>
+          </table>
+          <p class="rendered-p">So far: <b>688</b> pages.</p>
+        </div>
+      </div>
+      <div class="fns reveal" aria-label="Functions">
+        <code>SUM</code><code>AVG</code><code>MIN</code><code>MAX</code><code>COUNT</code><code>COUNTA</code><code>MEDIAN</code><code>STDEV</code><code>COUNTIF</code><code>SUMIF</code><code>AVGIF</code><code>CHECKED</code><code>PROGRESS</code><code>ROUND</code><code>IF</code><code>IFERROR</code><code>AND</code><code>OR</code><code>CONCAT</code><code>LEFT</code><code>TODAY</code><code>DAYS</code><code>WEEKDAY</code><code>LOOKUP</code><code>SPARK</code>
+      </div>
+      <div class="notes reveal">
+        <p><strong>Summary rows.</strong> Trailing <code>Total</code>, <code>Average</code> or <code>Max</code> rows aggregate a column and never count each other.</p>
+        <p><strong>Point and click.</strong> Σ adds a summary row; a column menu sets a calculation, a format or a colored dropdown. Sort, filter and group by stay in the preview.</p>
+        <p><strong>Across tables.</strong> <code>expenses![Amount]</code> reaches another table of the note; <code>`=…`</code> in a sentence shows a live value.</p>
+      </div>
+    </section>
+
+    <section id="charts" class="charts">
+      <p class="eyebrow reveal">Charts</p>
+      <h2 class="reveal">Draw it from the table.</h2>
+      <p class="lead reveal">A few lines of <code>key: value</code> under a table, readable as plain text anywhere. Rendered to SVG, with hairline grids and your theme's colors.</p>
+      <div class="chart-grid" id="chart-grid"></div>
+      <div class="cli-window config-window reveal">
+        <div class="cli-bar"><span class="lights"><i></i><i></i><i></i></span><span class="cli-title">```chart</span></div>
+<pre class="cli-code"><code><span class="c-sec">type:</span> bar            <span class="c-com"># bar | hbar | line | area | pie | donut | scatter</span>
+<span class="c-sec">data:</span> expenses       <span class="c-com"># a table id; default: the nearest table above</span>
+<span class="c-sec">x:</span> Month
+<span class="c-sec">y:</span> Amount, Budget    <span class="c-com"># one or more series, formula columns too</span>
+<span class="c-sec">group:</span> sum           <span class="c-com"># sum | avg | min | max | count | none</span>
+<span class="c-sec">filter:</span> Category = Food
+<span class="c-sec">stacked:</span> <span class="c-num">false</span></code></pre>
+      </div>
+    </section>
+
+    <section id="files" class="files">
+      <p class="eyebrow reveal">Your files</p>
+      <h2 class="reveal">Nothing but notes in your folder.</h2>
+      <p class="lead reveal">The <code>.md</code> files are the only source of truth. nodio writes notes, folders and <code>.img/</code> folders, and nothing else.</p>
+      <div class="split">
+        <div class="cli-window reveal">
+          <div class="cli-bar"><span class="lights"><i></i><i></i><i></i></span><span class="cli-title">~/notes</span></div>
+<pre class="cli-code"><code><span class="c-com">.git/</span>
+Ideas.md                    <span class="c-git-add">untracked</span>
+Inbox.md
+trips/
+├── <span class="c-com">.img/</span>
+│   └── lisbon-20261012-184502.jpg
+└── Lisbon.md
+work/
+├── Q4 Budget.md
+├── Roadmap.md              <span class="c-git-mod">modified</span>
+└── Standups.md</code></pre>
+        </div>
+        <div class="facts reveal">
+          <p><strong>Readable anywhere.</strong> Table settings are invisible HTML comments and charts are fenced code, so notes stay valid Markdown in any editor and on GitHub.</p>
+          <p><strong>Images next to notes.</strong> Paste or drop an image: it lands in <code>.img/</code> beside the note, and moves with it.</p>
+          <p><strong>Git without the noise.</strong> App state, caches and the search index live in <code>~/.nodio/</code>, never in your repository.</p>
+          <p><strong>Edits stay small.</strong> A checkbox, a cell or a format changed from the preview rewrites only its own lines. Clean diffs, every time.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="agents" class="agents">
+      <p class="eyebrow reveal">MCP server</p>
+      <h2 class="reveal">Your AI agent can read your notes.</h2>
+      <p class="lead reveal">Turn on the local MCP server in Settings and Claude Code, Claude Desktop or any other MCP client can search your notes, read tasks and computed tables, and, if you allow it, write notes.</p>
+      <div class="agents-grid">
+        <div class="cli-window reveal">
+          <div class="cli-bar"><span class="lights"><i></i><i></i><i></i></span><span class="cli-title">claude</span></div>
+<pre class="cli-code"><code><span class="c-prompt">&gt;</span> How much of the Q4 budget is left? Add a
+  task to cut whatever is over.
+
+<span class="c-com">⏺</span> <span class="c-tool">nodio</span> · get_table <span class="c-com">(work/Q4 Budget.md, budget)</span>
+<span class="c-com">  ⎿</span> <span class="c-ok">4 rows · Total 9,200 € planned, 8,180 € spent</span>
+<span class="c-com">⏺</span> <span class="c-tool">nodio</span> · append_to_note <span class="c-com">(work/Q4 Budget.md)</span>
+<span class="c-com">  ⎿</span> <span class="c-ok">appended · no problems found</span>
+
+<b>1,020 €</b> is left. Marketing is 400 € over,
+so I added "Cut the marketing spend" to
+Next steps. Press ⌘Z in nodio to undo.</code></pre>
+        </div>
+        <div class="agents-side">
+          <div class="cli-window reveal">
+            <div class="cli-bar"><span class="lights"><i></i><i></i><i></i></span><span class="cli-title">connect</span></div>
+<pre class="cli-code"><code><span class="c-prompt">$</span> claude mcp add --scope user nodio -- \
+    /Applications/nodio.app/Contents/MacOS/nodio mcp</code></pre>
+          </div>
+          <div class="tools reveal">
+            <code>syntax_guide</code><code>check_note</code><code>list_notes</code><code>read_note</code><code>read_note_rendered</code><code>search</code><code>list_tasks</code><code>get_table</code><code>eval_formula</code><code>workspace_info</code><code>create_note</code><code>update_note</code><code>append_to_note</code><code>toggle_task</code><code>move_note</code>
+          </div>
+        </div>
+      </div>
+      <div class="notes reveal">
+        <p><strong>Local only.</strong> Listens on 127.0.0.1, rejects browser origins, and needs a bearer token kept in the Keychain.</p>
+        <p><strong>You stay in charge.</strong> Off by default and read only until you choose read &amp; write. There is no delete tool.</p>
+        <p><strong>Agents learn the syntax.</strong> A built-in guide teaches formulas and charts, and every write is checked, so an agent fixes its own <code>#REF!</code>.</p>
+      </div>
+    </section>
+
+    <section id="cli" class="cli">
+      <p class="eyebrow reveal">Command line</p>
+      <h2 class="reveal">Your notes, in the terminal.</h2>
+      <p class="lead reveal">The app doubles as the <code>nodio</code> command, and it works with the app closed too. Homebrew links it for you; with the DMG, use <strong>nodio → Install Command Line Tool…</strong></p>
+      <div class="cli-window config-window reveal">
+        <div class="cli-bar"><span class="lights"><i></i><i></i><i></i></span><span class="cli-title">~ — zsh</span></div>
+<pre class="cli-code"><code><span class="c-prompt">$</span> nodio tasks --folder work
+[ ] work/Q4 Budget.md:26  Cut the marketing spend
+[ ] work/Roadmap.md:8  Ship tables grouping
+
+<span class="c-prompt">$</span> nodio table <span class="c-str">"Q4 Budget"</span>
+Area       Plan     Spent    Used
+Design     4,000 €  3,150 €  79%
+Hosting    1,800 €  1,720 €  96%
+Marketing  2,500 €  2,900 €  116%
+Tools        900 €    410 €  46%
+Total      9,200 €  8,180 €  89%
+
+<span class="c-prompt">$</span> nodio eval <span class="c-str">"Q4 Budget"</span> <span class="c-str">'SUM(budget![Plan]) - SUM(budget![Spent])'</span>
+1020
+
+<span class="c-prompt">$</span> echo <span class="c-str">"- [ ] call Anna"</span> | nodio append Inbox
+<span class="c-prompt">$</span> nodio open <span class="c-str">"Q4 Budget"</span>   <span class="c-com"># show it in the app</span></code></pre>
+      </div>
+      <p class="keys-note reveal">List, read, search, create, append, move and check notes; <code>--json</code> everywhere for scripts. <a href="/docs/#cli-commands">Every command →</a></p>
+    </section>
+
+    <section id="keys" class="shortcuts">
+      <p class="eyebrow reveal">Keyboard</p>
+      <h2 class="reveal">Never reach for the mouse.</h2>
+      <dl class="keys reveal">
+        <div><dt>Command palette</dt><dd><kbd>⌘</kbd><kbd>K</kbd></dd></div>
+        <div><dt>Quick open note</dt><dd><kbd>⌘</kbd><kbd>P</kbd></dd></div>
+        <div><dt>Search all notes</dt><dd><kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd></dd></div>
+        <div><dt>New note / new folder</dt><dd><kbd>⌘</kbd><kbd>N</kbd><span class="or">/</span><kbd>⌘</kbd><kbd>⇧</kbd><kbd>N</kbd></dd></div>
+        <div><dt>Toggle preview</dt><dd><kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd></dd></div>
+        <div><dt>Read mode</dt><dd><kbd>⌘</kbd><kbd>E</kbd></dd></div>
+        <div><dt>Focus mode</dt><dd><kbd>⌘</kbd><kbd>⇧</kbd><kbd>J</kbd></dd></div>
+        <div><dt>Toggle task checkbox</dt><dd><kbd>⌘</kbd><kbd>L</kbd></dd></div>
+        <div><dt>Insert table</dt><dd><kbd>⌘</kbd><kbd>⌥</kbd><kbd>T</kbd></dd></div>
+        <div><dt>Next / previous table cell</dt><dd><kbd>Tab</kbd><span class="or">/</span><kbd>⇧</kbd><kbd>Tab</kbd></dd></div>
+        <div><dt>Back / forward</dt><dd><kbd>⌘</kbd><kbd>[</kbd><span class="or">/</span><kbd>⌘</kbd><kbd>]</kbd></dd></div>
+        <div><dt>Home / library</dt><dd><kbd>⌘</kbd><kbd>⇧</kbd><kbd>H</kbd><span class="or">/</span><kbd>⌘</kbd><kbd>⇧</kbd><kbd>Y</kbd></dd></div>
+        <div><dt>Toggle sidebar</dt><dd><kbd>⌘</kbd><kbd>\</kbd></dd></div>
+        <div><dt>Switch appearance</dt><dd><kbd>⌘</kbd><kbd>⇧</kbd><kbd>L</kbd></dd></div>
+        <div><dt>Settings</dt><dd><kbd>⌘</kbd><kbd>,</kbd></dd></div>
+      </dl>
+      <p class="keys-note reveal">Every command is also in the palette, with its shortcut next to it.</p>
+    </section>
+
+    <section id="config" class="config">
+      <p class="eyebrow reveal">Configuration</p>
+      <h2 class="reveal">Tuned in plain text.</h2>
+      <p class="lead reveal">One TOML file, applied on save. Edit it in the Settings panel (<kbd>⌘,</kbd>) or as text, right in nodio.</p>
+      <div class="cli-window config-window reveal">
+        <div class="cli-bar"><span class="lights"><i></i><i></i><i></i></span><span class="cli-title">~/.nodio/config.toml</span></div>
+<pre class="cli-code"><code><span class="c-sec">[workspace]</span>
+path = <span class="c-str">"~/notes"</span>
+
+<span class="c-sec">[home]</span>
+screen = <span class="c-str">"summary"</span>             <span class="c-com"># "last_note" | "library" | "note"</span>
+widgets = [<span class="c-str">"recent"</span>, <span class="c-str">"tasks"</span>, <span class="c-str">"stats"</span>, <span class="c-str">"activity"</span>]
+
+<span class="c-sec">[ui]</span>
+theme = <span class="c-str">"nodio"</span>                <span class="c-com"># or any of the 17 bundled, or ~/.nodio/themes/</span>
+mode = <span class="c-str">"system"</span>               <span class="c-com"># "system" | "light" | "dark"</span>
+side_by_side = <span class="c-num">false</span>          <span class="c-com"># editor and preview side by side</span>
+
+<span class="c-sec">[editor]</span>
+font_family = <span class="c-str">"mono"</span>          <span class="c-com"># "mono" | "system" | font names</span>
+max_line_width = <span class="c-num">72</span>
+vim = <span class="c-num">false</span>
+
+<span class="c-sec">[sheets]</span>
+decimal_separator = <span class="c-str">"."</span>
+currency = <span class="c-str">"€"</span>
+
+<span class="c-sec">[mcp]</span>
+enabled = <span class="c-num">false</span>               <span class="c-com"># the token lives in the Keychain</span>
+access = <span class="c-str">"read"</span>               <span class="c-com"># or "read_write"</span></code></pre>
+      </div>
+    </section>
+
+    <section id="download" class="download">
+      <img class="reveal" src="icon.png" alt="" width="72" height="72">
+      <p class="download-version reveal"><a class="version-pill" href="https://github.com/pwittchen/nodio/releases/tag/v0.4.1">v0.4.1</a></p>
+      <h2 class="reveal">Your knowledge. Your files.</h2>
+      <p class="reveal">Free and open source. For macOS 14 or newer on Apple Silicon.</p>
+      <div class="reveal">
+        <a class="btn btn-primary" href="https://github.com/pwittchen/nodio/releases/latest/download/nodio-macos-aarch64.dmg"><svg class="apple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for Mac</a>
+        <button class="install-cmd" type="button" aria-label="Copy the Homebrew install command"><span class="dollar">$</span><code>brew install --cask pwittchen/tap/nodio</code><svg class="icon-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5"/></svg><svg class="icon-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.5 3.5L13 4.5"/></svg></button>
+        <p class="note">Installs <code>nodio.app</code> and the <code>nodio</code> command. nodio updates itself; <code>brew upgrade --greedy</code> works too.<br><a href="https://github.com/pwittchen/nodio/releases">Release notes &amp; previous versions</a> · <a href="https://github.com/pwittchen/nodio">Source code</a></p>
+      </div>
+    </section>
+
+    <section id="contact" class="contact-section">
+      <p class="eyebrow reveal">Author</p>
+      <h2 class="reveal">Support &amp; consulting.</h2>
+      <p class="lead reveal">nodio is free and open source. No paid tiers, no feature gating, no telemetry.</p>
+      <div class="contact reveal">
+        <img class="contact-avatar" src="avatar.png" alt="Piotr Wittchen" width="120" height="120" loading="lazy">
+        <h3 class="contact-name">Piotr Wittchen</h3>
+        <p class="contact-role">developer · creator of nodio</p>
+        <p class="contact-note">Available for contracts, project development and consulting.</p>
+        <a class="btn btn-primary contact-button" href="mailto:piotr@wittchen.io">Email piotr@wittchen.io</a>
+        <p class="contact-links">
+          <a href="https://wittchen.io" target="_blank" rel="noopener">wittchen.io</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/pwittchen" target="_blank" rel="noopener">github.com/pwittchen</a>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-cols">
+      <div class="footer-brand">
+        <a class="nav-brand" href="#top"><img src="icon.png" alt="" width="22" height="22"><span>nodio</span></a>
+        <p>The minimalistic note taking app for macOS. Free and open source.</p>
+      </div>
+      <div class="footer-col">
+        <p class="footer-title">Product</p>
+        <ul>
+          <li><a href="#download">Download</a></li>
+          <li><a href="https://github.com/pwittchen/nodio/releases">Releases</a></li>
+          <li><a href="https://github.com/pwittchen/nodio">GitHub</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <p class="footer-title">Docs</p>
+        <ul>
+          <li><a href="/docs/">Documentation</a></li>
+          <li><a href="https://github.com/pwittchen/nodio#readme">README</a></li>
+          <li><a href="https://github.com/pwittchen/nodio/blob/master/docs/formulas-and-charts.md">Formulas &amp; charts</a></li>
+          <li><a href="https://github.com/pwittchen/nodio/blob/master/docs/cli.md">Command line</a></li>
+          <li><a href="https://github.com/pwittchen/nodio/blob/master/SPEC.md">Specification</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <p class="footer-title">For AI Agents</p>
+        <ul>
+          <li><a href="/llms.txt">llms.txt</a></li>
+          <li><a href="/llms-full.txt">llms-full.txt</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://wittchen.io" target="_blank" rel="noopener">Piotr Wittchen</a> · <a href="https://vcu.sh/" target="_blank" rel="noopener">VCU</a></span>
+      <span>made in Poland, Europe 🇵🇱 🇪🇺</span>
+    </div>
+  </footer>
+
+  <script type="module" src="./script.js"></script>
+</body>
+</html>
