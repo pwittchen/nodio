@@ -365,9 +365,14 @@ test("emoji: :shortcode completes, :name: converts, slash and Insert open the li
   await page.keyboard.press("Meta+KeyN");
   await expect(page.locator(".cm-content")).toBeFocused();
   const list = page.locator(".cm-tooltip-autocomplete");
+  // CodeMirror ignores Enter for interactionDelay (75 ms) after the list opens: wait past it.
+  const accept = async () => {
+    await page.waitForTimeout(100);
+    await page.keyboard.press("Enter");
+  };
   await page.keyboard.type("Party\n\nYay :tad");
   await expect(list.locator("li").first()).toHaveText(/🎉\s+:tada:/);
-  await page.keyboard.press("Enter");
+  await accept();
   await page.keyboard.type(" ok :+1:");
   await expect.poll(() => mockFile(page, "Party.md"), { timeout: 5000 }).toBe("# Party\n\nYay 🎉 ok 👍");
   // Times and code stay as typed.
@@ -376,10 +381,10 @@ test("emoji: :shortcode completes, :name: converts, slash and Insert open the li
   // Slash menu → the full list.
   await page.keyboard.type("\n\n/emoji");
   await expect(list.locator("li").first()).toHaveText(/Emoji…/);
-  await page.keyboard.press("Enter");
+  await accept();
   await expect(list.locator("li").first()).toHaveText(/😀/);
   await page.keyboard.type("rocke");
   await expect(list.locator("li").first()).toHaveText(/🚀\s+:rocket:/);
-  await page.keyboard.press("Enter");
+  await accept();
   await expect.poll(() => mockFile(page, "Party.md"), { timeout: 5000 }).toBe("# Party\n\nYay 🎉 ok 👍\n\nat 12:30 `:tada:`\n\n🚀");
 });
