@@ -162,6 +162,10 @@ document.querySelectorAll("pre.code, .code-window").forEach((block) => {
   button.ariaLabel = "Copy";
   button.title = "Copy";
   button.innerHTML = COPY_ICONS;
+  if (pre.textContent.trim().startsWith("brew install")) {
+    button.dataset.fastGoal = "copy_brew_command";
+    button.dataset.fastGoalLocation = "docs";
+  }
   let timer;
   button.addEventListener("click", async () => {
     try {
