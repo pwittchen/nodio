@@ -1,5 +1,5 @@
 // Synthesises the film's soundtrack from cues.json (written by film-render.mjs) into a 48 kHz stereo WAV.
-// A low hum and a quiet lo-fi beat under the picture that cut out with it, key clicks, checkbox clicks and subpixel ticks.
+// A low hum and a quiet lo-fi beat under the picture that cut out with it, key clicks and checkbox clicks.
 // usage: node film-audio.mjs <cues.json> <out.wav>
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -115,16 +115,12 @@ const BPM = 80, BEAT = 60 / BPM, BAR = 4 * BEAT, START = 1.9, BAR0 = START + BAR
 
 /* one-shots */
 const SHOTS = {
-  tick(at) { // a subpixel flickering on: tiny, bright, panned somewhere
-    const f = 4000 + rnd() * 5000, pan = rnd() * 1.6 - 0.8, g = 0.04 + rnd() * 0.05;
-    for (let k = 0; k < 0.012 * SR; k++) add(at + k, g * Math.exp(-k / (0.0018 * SR)) * Math.sin(2 * Math.PI * f * k / SR), pan);
-  },
-  key(at, big = false) { // a keyboard click: bright press over a low thock
-    const bp = bandpass(2600 + rnd() * 1400, 1.4), g = (big ? 0.5 : 0.32) * (0.75 + rnd() * 0.5), pan = rnd() * 0.3 - 0.15;
+  key(at, big = false) { // a soft keyboard click: muted press over a low thock
+    const bp = bandpass(1700 + rnd() * 700, 1.4), g = (big ? 0.2 : 0.11) * (0.75 + rnd() * 0.5), pan = rnd() * 0.3 - 0.15;
     for (let k = 0; k < 0.06 * SR; k++) {
       const t = k / SR;
       const click = bp(white()) * Math.exp(-t / 0.004) * 3;
-      const release = k > 0.035 * SR ? bp(white()) * Math.exp(-(t - 0.035) / 0.003) * 1.2 : 0;
+      const release = k > 0.035 * SR ? bp(white()) * Math.exp(-(t - 0.035) / 0.003) * 0.6 : 0;
       const thock = Math.sin(2 * Math.PI * (big ? 150 : 210) * t) * Math.exp(-t / 0.012) * 0.6;
       add(at + k, g * (click + release + thock), pan);
     }
@@ -134,7 +130,7 @@ const SHOTS = {
     const bp = bandpass(1500, 3);
     for (let k = 0; k < 0.03 * SR; k++) add(at + k, 0.22 * bp(white()) * Math.exp(-k / (0.005 * SR)) * 3);
   },
-  pop(at) { // a value updating, a task appearing
+  pop(at) { // a task being ticked
     for (let k = 0; k < 0.5 * SR; k++) {
       const t = k / SR, f = 660 + 330 * Math.min(1, t / 0.05);
       add(at + k, 0.12 * Math.sin(2 * Math.PI * f * t) * Math.exp(-t / 0.11) * smooth(t / 0.004));

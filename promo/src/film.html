@@ -143,7 +143,7 @@ const T = {
   themes: [36.0, 40.4],  // theme roulette
   black: 40.4,           // cut to black
   tag: [40.9, 43.6],     // "your knowledge, your rules."
-  url: [43.8, 47.5],     // github.com/pwittchen/nodio
+  url: [43.8, 47.5],     // getnodio.app
   end: 47.5,
 };
 const CUES = []; // sound cues for the soundtrack: { t, kind }
@@ -198,7 +198,6 @@ function drawPixels(t) {
   pxScene.style.opacity = Math.min(ease(t / 0.8), 1 - ease((t - 4.9) / 0.9));
   pxCanvas.style.filter = `blur(${(ease((t - 4.6) / 1.2) * 10).toFixed(2)}px)`;
 }
-for (let n = 0; n < 26; n++) CUES.push({ t: 0.25 + hash(n, 99) * 3.3, kind: "tick" });
 
 /* ---------- 2. pull back from the checkbox ---------- */
 camScene({
@@ -286,7 +285,6 @@ camScene({
 const PROMPT = "How much of the Q4 budget is left? Add a task to cut whatever is over.";
 const TYPE0 = 0.35, TYPEDT = 0.022, TOOLS = [1.95, 2.3, 2.6, 2.95, 3.35];
 for (let i = 0; i < PROMPT.length; i += 3) CUES.push({ t: T.agent[0] + TYPE0 + i * TYPEDT, kind: "key" });
-CUES.push({ t: T.agent[0] + TOOLS[3], kind: "pop" });
 const TERM_X = 0, TERM_Y = 220, WIN_X = 860;
 function termBody(lt) {
   const n = clamp(Math.floor((lt - TYPE0) / TYPEDT), 0, PROMPT.length), shown = i => +(lt >= TOOLS[i]);
@@ -339,7 +337,7 @@ camScene({
 const tag = document.createElement("div"); tag.className = "card";
 tag.innerHTML = `<span>your knowledge, your <em>rules.</em></span>`; film.append(tag);
 const url = document.createElement("div"); url.className = "card"; film.append(url);
-const URL_TEXT = "github.com/pwittchen/nodio", URL0 = 0.55, URLDT = 0.06;
+const URL_TEXT = "getnodio.app", URL0 = 0.55, URLDT = 0.06;
 for (let i = 0; i < URL_TEXT.length; i++) CUES.push({ t: T.url[0] + URL0 + i * URLDT + hash(i, 5) * 0.025, kind: "key" });
 CUES.push({ t: T.black, kind: "cut" });
 
