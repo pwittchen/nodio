@@ -8,6 +8,8 @@ the minimalistic note taking app for macOS
 
 Your knowledge. Your files. Your rules.
 
+[**getnodio.app**](https://getnodio.app)
+
 [![CI](https://github.com/pwittchen/nodio/actions/workflows/ci.yml/badge.svg)](https://github.com/pwittchen/nodio/actions/workflows/ci.yml)
 
 </div>
