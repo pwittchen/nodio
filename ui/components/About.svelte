@@ -8,6 +8,7 @@
   import { panelIn } from "../lib/util";
   import Icon from "./Icon.svelte";
 
+  const SITE = "https://getnodio.app";
   const REPO = "https://github.com/pwittchen/nodio";
 
   let panel: HTMLElement | undefined = $state();
@@ -53,8 +54,11 @@
       </p>
       <p class="tagline">The minimalistic note taking app for macOS</p>
       <p class="links">
-        <a href={REPO} onclick={(e) => open(e, REPO)}>source code</a>
+        <a href={SITE} onclick={(e) => open(e, SITE)}>getnodio.app</a>
         <span aria-hidden="true">·</span>
+        <a href={REPO} onclick={(e) => open(e, REPO)}>source code</a>
+      </p>
+      <p class="links credits">
         made by Piotr Wittchen
         <span aria-hidden="true">·</span>
         <a href="https://wittchen.io" onclick={(e) => open(e, "https://wittchen.io")}>wittchen.io</a>
@@ -129,7 +133,8 @@
     color: var(--text-muted);
   }
 
-  .links.actions {
+  .links.actions,
+  .links.credits {
     margin-top: 8px;
   }
 
