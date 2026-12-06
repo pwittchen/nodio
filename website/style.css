@@ -910,6 +910,7 @@ kbd {
 .footer-brand p { max-width: 22em; margin: 14px 0 0; line-height: 1.6; }
 .footer-title { margin: 0 0 14px; color: var(--text); font-size: 13px; font-weight: 600; }
 .footer-col ul { margin: 0; padding: 0; list-style: none; }
+.footer-col ul + .footer-title { margin-top: 28px; }
 .footer-col li { margin-bottom: 10px; line-height: 1.4; }
 .footer-bottom {
   display: flex;
