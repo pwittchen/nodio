@@ -74,6 +74,11 @@ pub fn is_note(p: &Path) -> bool {
 
 /// `base.ext`, `base 2.ext`, … — the first name not taken in `dir`.
 pub fn unique_name(dir: &Path, base: &str, ext: &str) -> String {
+    unique_name_sep(dir, base, ext, " ")
+}
+
+/// [`unique_name`] with the separator before the number (`_` for names made from a title).
+fn unique_name_sep(dir: &Path, base: &str, ext: &str, sep: &str) -> String {
     let with_ext = |n: &str| {
         if ext.is_empty() {
             n.to_string()
@@ -86,7 +91,7 @@ pub fn unique_name(dir: &Path, base: &str, ext: &str) -> String {
         return first;
     }
     (2..=u32::MAX)
-        .map(|i| with_ext(&format!("{base} {i}")))
+        .map(|i| with_ext(&format!("{base}{sep}{i}")))
         .find(|n| !exists_ci(dir, n))
         .unwrap_or(first)
 }
@@ -122,8 +127,10 @@ pub fn create_note_titled(
 ) -> Result<String> {
     let d = resolve(root, dir)?;
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    let base = notes::slug(title).unwrap_or_else(|| "Untitled".into());
-    let name = unique_name(&d, &base, "md");
+    let name = match notes::slug(title) {
+        Some(base) => unique_name_sep(&d, &base, "md", "_"),
+        None => unique_name(&d, "Untitled", "md"),
+    };
     let p = d.join(&name);
     let body = content.map_or_else(|| format!("# {}\n", title.trim()), str::to_string);
     write_atomic(&p, body.as_bytes()).map_err(|e| e.to_string())?;
@@ -180,27 +187,41 @@ pub fn rename(root: &Path, path: &str, name: &str) -> Result<String> {
     Ok(rel(root, &dest))
 }
 
-/// Renames an `Untitled…` note after its first heading (SPEC §4.2). `None` when it keeps its name.
-pub fn rename_from_title(root: &Path, path: &str, text: &str) -> Result<Option<String>> {
+/// Renames a note after its title (SPEC §4.2) while its file name follows the title: an
+/// `Untitled…` note, or one whose stem is the slug of `previous` (the text last saved, i.e. the
+/// title before this edit). `None` when it keeps its name.
+pub fn rename_from_title(
+    root: &Path,
+    path: &str,
+    text: &str,
+    previous: Option<&str>,
+) -> Result<Option<String>> {
     let src = resolve(root, path)?;
     let stem = src
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
-    if !notes::is_untitled(&stem) {
+    let follows = notes::is_untitled(&stem)
+        || previous.is_some_and(|p| notes::stem_follows(&stem, &notes::title(p, &stem)));
+    if !follows {
         return Ok(None);
     }
-    let Some(h1) = notes::first_h1(text, notes::front_matter(text).lines) else {
+    let Some(slug) = notes::explicit_title(text).and_then(|t| notes::slug(&t)) else {
         return Ok(None);
     };
-    let Some(slug) = notes::slug(&h1) else {
+    if slug == stem {
         return Ok(None);
-    };
+    }
     let parent = src.parent().ok_or("no parent")?;
     let ext = src
         .extension()
         .map_or("md".into(), |e| e.to_string_lossy().into_owned());
-    let name = unique_name(parent, &slug, &ext);
+    // A change of case only (`lisbon` → `Lisbon`) renames in place on a case-insensitive disk.
+    let name = if slug.to_lowercase() == stem.to_lowercase() {
+        format!("{slug}.{ext}")
+    } else {
+        unique_name_sep(parent, &slug, &ext, "_")
+    };
     let dest = parent.join(name);
     std::fs::rename(&src, &dest).map_err(|e| e.to_string())?;
     Ok(Some(rel(root, &dest)))
@@ -529,13 +550,43 @@ mod tests {
         let a = create_note(d.path(), "", "# ").unwrap();
         let b = create_note(d.path(), "", "# ").unwrap();
         assert_eq!((a.as_str(), b.as_str()), ("Untitled.md", "Untitled 2.md"));
-        let new = rename_from_title(d.path(), &a, "# Trip: Lisbon\n").unwrap();
-        assert_eq!(new.as_deref(), Some("Trip Lisbon.md"));
+        let new = rename_from_title(d.path(), &a, "# Trip: Lisbon\n", None).unwrap();
+        assert_eq!(new.as_deref(), Some("Trip_Lisbon.md"));
+        // Without the previous text a named note keeps its name.
         assert_eq!(
-            rename_from_title(d.path(), "Trip Lisbon.md", "# Other\n").unwrap(),
+            rename_from_title(d.path(), "Trip_Lisbon.md", "# Other\n", None).unwrap(),
             None
         );
-        assert_eq!(rename_from_title(d.path(), &b, "no heading").unwrap(), None);
+        // Its file name follows the title it had: renamed along with it.
+        assert_eq!(
+            rename_from_title(
+                d.path(),
+                "Trip_Lisbon.md",
+                "# Other trip\n",
+                Some("# Trip: Lisbon\n")
+            )
+            .unwrap()
+            .as_deref(),
+            Some("Other_trip.md")
+        );
+        // A file name that does not follow its title stays.
+        std::fs::write(d.path().join("README.md"), "# nodio\n").unwrap();
+        assert_eq!(
+            rename_from_title(d.path(), "README.md", "# nodio app\n", Some("# nodio\n")).unwrap(),
+            None
+        );
+        assert_eq!(
+            rename_from_title(d.path(), &b, "no heading", None).unwrap(),
+            None
+        );
+        // Taken names get a `_2` suffix.
+        let c = create_note(d.path(), "", "# ").unwrap();
+        assert_eq!(
+            rename_from_title(d.path(), &c, "# Other trip\n", None)
+                .unwrap()
+                .as_deref(),
+            Some("Other_trip_2.md")
+        );
     }
 
     #[test]

@@ -5,6 +5,8 @@ import {
   activityLevel,
   activityMonths,
   debounce,
+  stemTitle,
+  withTitle,
   folderOf,
   gitStatusOf,
   isoDate,
@@ -143,5 +145,26 @@ describe("gitStatusOf", () => {
     expect(gitStatusOf(git, "drafts/x/y.md")).toBe("added");
     expect(gitStatusOf(git, "build/out.md")).toBe("ignored");
     expect(gitStatusOf(null, "a.md")).toBeUndefined();
+  });
+});
+
+describe("titles", () => {
+  it("shows underscores of a file name as spaces", () => {
+    expect(stemTitle("trips/Lisbon_trip.md")).toBe("Lisbon trip");
+  });
+
+  it("retitles one note of the tree, sharing the rest", () => {
+    const note = (path: string, title: string) => ({ name: path.split("/").pop()!, path, kind: "note" as const, title, modified: 0, children: [] });
+    const other = note("b.md", "B");
+    const tree = {
+      name: "ws", path: "", kind: "folder" as const, title: "ws", modified: 0,
+      children: [{ name: "f", path: "f", kind: "folder" as const, title: "f", modified: 0, children: [note("f/a.md", "A")] }, other],
+    };
+    const next = withTitle(tree, "f/a.md", "A2");
+    expect(next.children[0].children[0].title).toBe("A2");
+    expect(next.children[1]).toBe(other);
+    expect(tree.children[0].children[0].title).toBe("A");
+    expect(withTitle(next, "f/a.md", "A2")).toBe(next);
+    expect(withTitle(tree, "missing.md", "X")).toBe(tree);
   });
 });

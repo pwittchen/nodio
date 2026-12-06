@@ -1,6 +1,6 @@
 // Small pure helpers shared by the shell (paths, sorting, time, the activity grid).
 
-import type { ActivityDay, GitFileStatus, GitFiles } from "./api";
+import type { ActivityDay, GitFileStatus, GitFiles, TreeNode } from "./api";
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
@@ -37,6 +37,23 @@ export function stem(name: string): string {
   const base = baseName(name);
   const i = base.lastIndexOf(".");
   return i <= 0 ? base : base.slice(0, i);
+}
+
+/** A note's title when its text gives none: the file name, underscores shown as spaces (SPEC §4.2). */
+export function stemTitle(path: string): string {
+  return stem(path).replace(/_/g, " ");
+}
+
+/** `tree` with note `path` titled `title`: a copy along the path to it, the rest shared. */
+export function withTitle(tree: TreeNode, path: string, title: string): TreeNode {
+  if (tree.path === path) return tree.title === title ? tree : { ...tree, title };
+  const i = tree.children.findIndex((c) => c.path === path || path.startsWith(c.path + "/"));
+  if (i < 0) return tree;
+  const child = withTitle(tree.children[i], path, title);
+  if (child === tree.children[i]) return tree;
+  const children = tree.children.slice();
+  children[i] = child;
+  return { ...tree, children };
 }
 
 /** Joins a folder and a name ("" is the root). */

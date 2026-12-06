@@ -1089,22 +1089,22 @@ mod tests {
         .unwrap();
         assert_eq!(
             out,
-            Output::Json(json!({ "path": "Ideas/New idea.md", "title": "New idea" }))
+            Output::Json(json!({ "path": "Ideas/New_idea.md", "title": "New idea" }))
         );
         assert!(w.unwrap().previous.is_none());
         let (out, _) = call(
             &rw,
             "move_note",
-            json!({ "path": "Ideas/New idea.md", "dest_folder": "Archive" }),
+            json!({ "path": "Ideas/New_idea.md", "dest_folder": "Archive" }),
         )
         .unwrap();
         assert_eq!(
             out,
             Output::Json(
-                json!({ "path": "Archive/New idea.md", "previous_path": "Ideas/New idea.md" })
+                json!({ "path": "Archive/New_idea.md", "previous_path": "Ideas/New_idea.md" })
             )
         );
-        assert!(ws.note("Archive/New idea.md").is_some());
+        assert!(ws.note("Archive/New_idea.md").is_some());
         let (out, _) = call(&rw, "list_notes", json!({ "folder": "Archive" })).unwrap();
         let Output::Json(Json::Array(notes)) = out else {
             panic!()

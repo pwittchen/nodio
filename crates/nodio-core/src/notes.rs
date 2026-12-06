@@ -85,13 +85,15 @@ fn unquote(v: &str) -> &str {
 }
 
 /// The note title: front matter `title:`, else the first `# ` heading, else the file name
-/// without extension (`file_stem`).
+/// without extension (`file_stem`), its underscores shown as spaces.
 pub fn title(text: &str, file_stem: &str) -> String {
+    explicit_title(text).unwrap_or_else(|| file_stem.replace('_', " "))
+}
+
+/// The title the note's text gives itself: front matter `title:`, else the first `# ` heading.
+pub fn explicit_title(text: &str) -> Option<String> {
     let fm = front_matter(text);
-    if let Some(t) = fm.title {
-        return t;
-    }
-    first_h1(text, fm.lines).unwrap_or_else(|| file_stem.to_string())
+    fm.title.or_else(|| first_h1(text, fm.lines))
 }
 
 /// The text of the first `# ` heading outside code blocks, starting at `skip` lines.
@@ -224,25 +226,32 @@ pub fn excerpt(text: &str, max: usize) -> String {
     }
 }
 
-/// File name slug for a title (SPEC §4.2): keep letters, digits, spaces, `-`, `_`; collapse
-/// whitespace; max 80 chars. Returns `None` when nothing usable remains.
+/// File name slug for a title (SPEC §4.2): keep letters, digits, `-`, `_`; whitespace and
+/// separators become one `_` (file names carry no spaces); max 80 chars. Returns `None` when
+/// nothing usable remains.
 pub fn slug(title: &str) -> Option<String> {
     let mut s = String::new();
-    let mut last_space = true;
+    let mut last_sep = true;
     for c in strip_inline(title).chars() {
-        if c.is_alphanumeric() || c == '-' || c == '_' {
+        if c.is_alphanumeric() || c == '-' {
             s.push(c);
-            last_space = false;
-        } else if (c.is_whitespace() || matches!(c, '/' | ':' | '.' | ',' | '&' | '+'))
-            && !last_space
+            last_sep = false;
+        } else if (c == '_' || c.is_whitespace() || matches!(c, '/' | ':' | '.' | ',' | '&' | '+'))
+            && !last_sep
         {
-            s.push(' ');
-            last_space = true;
+            s.push('_');
+            last_sep = true;
         }
     }
-    let s: String = s.trim().chars().take(80).collect();
-    let s = s.trim().to_string();
+    let s: String = s.trim_matches('_').chars().take(80).collect();
+    let s = s.trim_matches('_').to_string();
     (!s.is_empty()).then_some(s)
+}
+
+/// Whether a file stem still follows a title: it is the title's slug (also an older slug that
+/// kept spaces, `Lisbon trip.md`), so a new title renames the file along with it.
+pub fn stem_follows(stem: &str, title: &str) -> bool {
+    slug(title).is_some_and(|s| s == stem.replace(' ', "_"))
 }
 
 /// Lowercase slug used for image file names: `Lisbon trip` → `lisbon-trip`.
@@ -348,14 +357,19 @@ mod tests {
         assert_eq!(title("intro\n# **Lisbon** trip\n", "x"), "Lisbon trip");
         assert_eq!(title("```\n# not\n```\nplain", "Oslo"), "Oslo");
         assert_eq!(title("## sub only", "Oslo"), "Oslo");
+        assert_eq!(title("plain", "Oslo_trip"), "Oslo trip");
     }
 
     #[test]
     fn slugs() {
         assert_eq!(
             slug("Trip: Lisbon / 2026!").as_deref(),
-            Some("Trip Lisbon 2026")
+            Some("Trip_Lisbon_2026")
         );
+        assert_eq!(slug("_a  b_").as_deref(), Some("a_b"));
+        assert!(stem_follows("Lisbon_trip", "Lisbon trip"));
+        assert!(stem_follows("Lisbon trip", "Lisbon trip"));
+        assert!(!stem_follows("README", "nodio"));
         assert_eq!(slug("   ").as_deref(), None);
         assert_eq!(slug(&"a".repeat(100)).unwrap().len(), 80);
         assert_eq!(file_slug("Lisbon Trip 2026"), "lisbon-trip-2026");

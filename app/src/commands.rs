@@ -288,6 +288,7 @@ pub fn rename_from_title(
     state: State<AppState>,
     path: String,
     text: String,
+    previous: Option<String>,
 ) -> Res<Option<String>> {
     let ws = state.ws()?;
     if !state.config().notes.rename_from_title {
@@ -297,7 +298,7 @@ pub fn rename_from_title(
         return Ok(None);
     }
     ws.write_note(&path, &text, true)?;
-    let new = fs_ops::rename_from_title(&ws.root, &path, &text)?;
+    let new = fs_ops::rename_from_title(&ws.root, &path, &text, previous.as_deref())?;
     if let Some(n) = &new {
         after_rename(&ws, &path, n, false);
     }

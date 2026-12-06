@@ -369,8 +369,10 @@ export const api = {
   createFolder: (dir: string, name: string) => invoke<string>("create_folder", { dir, name }),
   /** Rename a note / folder; for notes `name` is without extension. Returns the new path. */
   rename: (path: string, name: string) => invoke<string>("rename", { path, name }),
-  /** Auto-rename an Untitled note from its first heading (slug rules, SPEC §4.2); returns the new path or null. */
-  renameFromTitle: (path: string, text: string) => invoke<string | null>("rename_from_title", { path, text }),
+  /** Writes the note and renames it after its title (slug rules, SPEC §4.2) when it is
+   *  `Untitled…` or its file name follows the title of `previous`; returns the new path or null. */
+  renameFromTitle: (path: string, text: string, previous?: string) =>
+    invoke<string | null>("rename_from_title", { path, text, previous: previous ?? null }),
   /** Move a note (images follow, paths rewritten) or folder into destDir; returns the new path. */
   moveEntry: (path: string, destDir: string) => invoke<string>("move_entry", { path, destDir }),
   duplicate: (path: string) => invoke<string>("duplicate", { path }),

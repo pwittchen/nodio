@@ -56,7 +56,9 @@ import {
   remapPath,
   samePath,
   stem,
+  stemTitle,
   tildePath,
+  withTitle,
 } from "./util";
 import { buildPalette, type PaletteKind, type PaletteSource } from "./palettes";
 import { columnAlign, setCellText } from "./editor/table";
@@ -237,6 +239,9 @@ export class App {
   editor: EditorHandle | null = null;
   preview: PreviewHandle | null = null;
   private savedText = "";
+  /** The open note's text as of the last rename check: its file name followed this text's
+   *  title or not (SPEC §4.2), so a later title change renames the file along with it. */
+  private nameBase = "";
   private diskText: string | null = null;
   private loadedPaths = new Set<string>();
   private editorReadyResolve!: () => void;
@@ -297,7 +302,7 @@ export class App {
     const n = this.notes.find((m) => m.path === path);
     if (n) return n.title;
     const node = this.findNode(path);
-    return node ? node.title : stem(path);
+    return node ? node.title : stemTitle(path);
   }
 
   findNode(path: string, node: TreeNode | null = this.tree): TreeNode | null {
@@ -358,6 +363,8 @@ export class App {
     });
     const refreshIndex = debounce(() => {
       this.refreshNotes();
+      // Titles (and the title sort) of edited notes changed.
+      this.refreshTree();
       if (this.view === "home") this.refreshHome();
     }, 150);
     events.indexUpdated(() => refreshIndex());
@@ -477,7 +484,10 @@ export class App {
   async refreshTree(): Promise<void> {
     if (!this.workspace) return;
     try {
-      this.tree = await api.listTree();
+      const tree = await api.listTree();
+      // The open note's title follows its buffer, which may be ahead of the index.
+      const live = this.currentPath && this.rendered ? this.rendered.title : null;
+      this.tree = live && this.currentPath ? withTitle(tree, this.currentPath, live) : tree;
     } catch (e) {
       this.toast(errorMessage(e), { kind: "error" });
     }
@@ -847,7 +857,8 @@ export class App {
   /** Typing paused: autosave, then rename an Untitled note from its heading (SPEC §4.2). */
   private afterPause = debounce(async () => {
     if (this.autosave && this.dirty) await this.save();
-    await this.maybeRenameFromTitle();
+    // Without autosave a named note is renamed on ⌘S only: renaming writes the buffer.
+    await this.maybeRenameFromTitle(!this.autosave);
   }, 600);
 
   private scheduleRender = debounce(() => this.renderNow(), 120);
@@ -861,6 +872,7 @@ export class App {
       const r = await api.renderNote(text, path, this.tableGroups(path));
       if (seq !== this.renderSeq || path !== this.currentPath) return;
       this.rendered = r;
+      this.showTitle(path, r.title);
       if (r.large && !this.largeWarned.has(path)) {
         this.largeWarned.add(path);
         this.toast("Large note — opened without preview features");
@@ -868,6 +880,14 @@ export class App {
       if (this.previewShown) this.preview?.update(r, path);
     } catch (e) {
       if (seq === this.renderSeq) this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** Shows a note's title in the sidebar (and lists) as it is typed, before the index has it. */
+  private showTitle(path: string, title: string): void {
+    if (this.tree && this.findNode(path)?.title !== title) this.tree = withTitle(this.tree, path, title);
+    if (this.notes.some((n) => n.path === path && n.title !== title)) {
+      this.notes = this.notes.map((n) => (n.path === path ? { ...n, title } : n));
     }
   }
 
@@ -943,6 +963,7 @@ export class App {
     this.scheduleRender.cancel();
     this.currentPath = path;
     this.savedText = text;
+    this.nameBase = text;
     this.diskText = null;
     this.dirty = false;
     this.changedOnDisk = false;
@@ -1062,15 +1083,18 @@ export class App {
     await this.maybeRenameFromTitle();
   }
 
-  private async maybeRenameFromTitle(): Promise<void> {
+  /** Renames the open note after its title while its file name follows it (SPEC §4.2): an
+   *  `Untitled…` note, or one named after the title it had. `untitledOnly`: only the former. */
+  private async maybeRenameFromTitle(untitledOnly = false): Promise<void> {
     const path = this.currentPath;
     if (!path || path === CONFIG_PATH || !this.editor) return;
-    if (!this.config.notes.rename_from_title || !isUntitled(path) || this.state.user_named.includes(path)) return;
+    if (!this.config.notes.rename_from_title || this.state.user_named.includes(path)) return;
     const text = this.editor.getText();
-    const heading = /^#\s+(.*\S)/m.exec(text);
-    if (!heading) return;
+    const untitled = isUntitled(path);
+    if (untitled ? !/^#\s+(.*\S)/m.test(text) : untitledOnly || text === this.nameBase) return;
     try {
-      const next = await api.renameFromTitle(path, text);
+      const next = await api.renameFromTitle(path, text, this.nameBase);
+      if (this.currentPath === path || this.currentPath === next) this.nameBase = text;
       if (next && next !== path && this.currentPath === path) {
         this.applyRename(path, next);
         await Promise.all([this.refreshTree(), this.refreshNotes()]);

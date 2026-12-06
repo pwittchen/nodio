@@ -135,7 +135,7 @@ function titleOf(path: string, text: string): string {
   const h = /^#\s+(.+)$/m.exec(text);
   if (h && h[1].trim()) return h[1].trim();
   const base = path.split("/").pop()!;
-  return base.replace(/\.(md|markdown)$/, "");
+  return base.replace(/\.(md|markdown)$/, "").replace(/_/g, " ");
 }
 
 function folderOf(path: string): string {
@@ -391,10 +391,12 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
 
 function slug(title: string): string {
   return title
-    .replace(/[^\p{L}\p{N} \-_]/gu, "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .slice(0, 80);
+    .replace(/[\s/:.,&+_]+/g, "_")
+    .replace(/[^\p{L}\p{N}\-_]/gu, "")
+    .replace(/_+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 80)
+    .replace(/_$/, "");
 }
 
 export function installMock(): MockBackend {
@@ -525,9 +527,9 @@ export function installMock(): MockBackend {
     return root;
   };
 
-  const unique = (dir: string, base: string): string => {
+  const unique = (dir: string, base: string, sep = " "): string => {
     let name = base;
-    for (let k = 2; files.has(dir ? `${dir}/${name}.md` : `${name}.md`); k++) name = `${base} ${k}`;
+    for (let k = 2; files.has(dir ? `${dir}/${name}.md` : `${name}.md`); k++) name = `${base}${sep}${k}`;
     return dir ? `${dir}/${name}.md` : `${name}.md`;
   };
 
@@ -682,7 +684,8 @@ export function installMock(): MockBackend {
       return path;
     },
     create_note_titled: (a) => {
-      const path = unique(a.dir, slug(a.title) || "Untitled");
+      const s = slug(a.title);
+      const path = s ? unique(a.dir, s, "_") : unique(a.dir, "Untitled");
       put(path, `# ${a.title}\n`);
       fsChanged([path], true);
       return path;
@@ -703,14 +706,17 @@ export function installMock(): MockBackend {
       return next;
     },
     rename_from_title: (a) => {
+      const stem = a.path.split("/").pop()!.replace(/\.(md|markdown)$/, "");
+      const follows =
+        /^Untitled( \d+)?$/.test(stem) || (a.previous != null && slug(titleOf(a.path, a.previous)) === stem.replace(/ /g, "_"));
+      if (!follows) return null;
       const h = /^#\s+(.+)$/m.exec(a.text);
       if (!h) return null;
       const s = slug(h[1]);
-      if (!s) return null;
+      if (!s || s === stem) return null;
       const dir = folderOf(a.path);
       const wanted = dir ? `${dir}/${s}.md` : `${s}.md`;
-      if (wanted === a.path) return null;
-      const next = files.has(wanted) ? unique(dir, s) : wanted;
+      const next = files.has(wanted) ? unique(dir, s, "_") : wanted;
       movePath(a.path, next);
       fsChanged([a.path, next], true);
       return next;

@@ -7,9 +7,21 @@ test("⌘N creates a note named from its first heading", async ({ page }) => {
   await expect(page.getByTestId("breadcrumb-title")).toHaveText(/Untitled/);
   await expect(page.locator(".cm-content")).toBeFocused();
   await page.keyboard.type("Shopping list");
-  await expect.poll(() => mockFile(page, "Shopping list.md"), { timeout: 5000 }).toBe("# Shopping list");
+  await expect.poll(() => mockFile(page, "Shopping_list.md"), { timeout: 5000 }).toBe("# Shopping list");
   await expect(page.getByTestId("breadcrumb-title")).toHaveText("Shopping list");
   await expect(page.locator(".sidebar .row.active")).toHaveText(/Shopping list/);
+});
+
+test("the sidebar title follows the heading as it is typed, and the file name with it", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Ideas");
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowUp");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and plans");
+  await expect(page.locator(".sidebar .row.active")).toHaveText(/Ideas and plans/, { timeout: 1000 });
+  await expect.poll(() => mockFile(page, "work/Ideas_and_plans.md"), { timeout: 5000 }).toContain("# Ideas and plans");
+  expect(await mockFile(page, "work/Ideas.md")).toBeUndefined();
 });
 
 test("New Note in the sidebar opens an editor", async ({ page }) => {

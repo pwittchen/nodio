@@ -97,13 +97,16 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
 ### 4.2 Notes
 - A note is a `.md` file (also `.markdown` on read). Encoding UTF-8, line endings preserved.
 - **Title** — first match of: front matter `title:`, the first `# ` heading, the file name
-  without extension. The title is what the sidebar, palette, library and home screen show.
+  without extension (underscores shown as spaces). The title is what the sidebar, palette,
+  library and home screen show; the sidebar follows the open note's title as it is typed.
 - **New note** (`⌘N`, sidebar `+`, palette): creates `Untitled.md` (`Untitled 2.md`, … if
   taken) in the folder selected in the sidebar (or the folder of the open note, or the root)
   and opens it with the cursor after a prefilled `# `.
-  While a note still has its default `Untitled…` name, the file is renamed to its first `#`
-  heading once typing pauses (slug rules: keep letters/digits/spaces/`-`/`_`, max 80 chars,
-  unique within the folder). Off with `[notes] rename_from_title = false`. A note that was ever
+  While a note still has its default `Untitled…` name, or its file name is the slug of its
+  previous title, the file is renamed after its title once typing pauses (with autosave off: on
+  `⌘S`). Slug rules: keep letters/digits/`-`; spaces and separators become one `_` (file names
+  carry no spaces), max 80 chars, unique within the folder (`_2`, `_3`, …). Off with
+  `[notes] rename_from_title = false`. A note that was ever
   renamed by the user is never renamed automatically again.
 - **Autosave**: on by default — 600ms after typing pauses, on switching notes, on losing focus
   and on quit. Writes are atomic (temp file + rename). `[notes] autosave = false` brings back
