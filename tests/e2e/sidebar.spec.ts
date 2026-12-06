@@ -177,3 +177,52 @@ test("git sync confirms the commit message, then reports the commit", async ({ p
   await page.locator("button.git").click();
   await expect(page.getByRole("dialog", { name: "Git repository" }).getByRole("button", { name: "Sync" })).toBeDisabled();
 });
+
+test("git popover keeps its buttons inside the box", async ({ page }) => {
+  await openApp(page);
+  const popover = page.getByRole("dialog", { name: "Git repository" });
+
+  const scenarios = [
+    { name: "github", width: 1280, git: {}, syncing: false },
+    { name: "github-syncing", width: 1280, git: {}, syncing: true },
+    { name: "not-github", width: 1280, git: { is_github: false, github_url: null, remote_url: "ssh://git@example.com/notes.git" }, syncing: false },
+    { name: "no-remote", width: 1280, git: { is_github: false, github_url: null, remote_url: null }, syncing: false },
+    {
+      name: "long-values",
+      width: 1280,
+      git: { remote_url: "git@github-personal:someone/a-very-long-repository-name-for-notes.git", last_commit: { subject: "x".repeat(120), time: Date.now() } },
+      syncing: true,
+    },
+    { name: "narrow-window", width: 330, git: {}, syncing: true },
+  ];
+
+  for (const s of scenarios) {
+    await page.setViewportSize({ width: s.width, height: 800 });
+    await page.locator("button.git").click();
+    await expect(popover).toBeVisible();
+    // Opening refreshes the git info; override it afterwards.
+    await page.evaluate(async ({ git, syncing }) => {
+      const { app } = await import("/lib/stores.svelte.ts");
+      await new Promise((r) => setTimeout(r, 200));
+      app.git = { ...app.git!, ...git };
+      app.gitSyncing = syncing;
+    }, s);
+    await expect(popover.getByRole("button", { name: s.syncing ? "Syncing…" : "Sync" })).toBeVisible();
+    await expect(popover.getByRole("button", { name: "Open on GitHub" })).toHaveCount("github_url" in s.git ? 0 : 1);
+    await expect(popover).toHaveCSS("opacity", "1");
+    await page.screenshot({ path: `test-results/git-popover-${s.name}.png` });
+
+    const box = (await popover.boundingBox())!;
+    expect(box.x, s.name).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, s.name).toBeLessThanOrEqual(s.width);
+    for (const button of await popover.getByRole("button").all()) {
+      const b = (await button.boundingBox())!;
+      const label = `${s.name}: ${await button.textContent()}`;
+      expect(b.x, label).toBeGreaterThanOrEqual(box.x);
+      expect(b.x + b.width, label).toBeLessThanOrEqual(box.x + box.width);
+      expect(b.y + b.height, label).toBeLessThanOrEqual(box.y + box.height);
+    }
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
+  }
+});

@@ -7,6 +7,8 @@
   const git = $derived(app.git);
   let anchor: HTMLElement | undefined = $state();
   let pos = $state({ left: 0, bottom: 0 });
+  const POPOVER_WIDTH = 384;
+  const EDGE = 8;
 
   const label = $derived(git ? (git.branch ?? git.head_short ?? "detached") : "");
   const tooltip = $derived.by(() => {
@@ -21,7 +23,9 @@
   function toggle() {
     if (!anchor) return;
     const r = anchor.getBoundingClientRect();
-    pos = { left: r.left, bottom: window.innerHeight - r.top + 6 };
+    // Keep the popover inside the window (it is at most POPOVER_WIDTH wide).
+    const width = Math.min(POPOVER_WIDTH, window.innerWidth - 2 * EDGE);
+    pos = { left: Math.max(EDGE, Math.min(r.left, window.innerWidth - width - EDGE)), bottom: window.innerHeight - r.top + 6 };
     app.gitPopoverOpen = !app.gitPopoverOpen;
     if (app.gitPopoverOpen) app.refreshGit();
   }
@@ -63,7 +67,7 @@
         <dd title={git.root}>{git.root.replace(/^\/Users\/[^/]+/, "~")}</dd>
         {#if git.remote_url}<dt>Remote</dt><dd title={git.remote_url}>{git.remote_url}</dd>{/if}
         <dt>Branch</dt>
-        <dd>{label}{#if git.ahead || git.behind}<span class="muted"> · ↑{git.ahead} ↓{git.behind}</span>{/if}</dd>
+        <dd>{label}{#if git.ahead || git.behind}<span class="muted">{" · "}↑{git.ahead} ↓{git.behind}</span>{/if}</dd>
         <dt>Changes</dt>
         <dd>{git.dirty === 0 ? "Clean" : `${git.dirty} changed ${git.dirty === 1 ? "file" : "files"}`}</dd>
         {#if git.last_commit}
@@ -72,16 +76,16 @@
         {/if}
       </dl>
       <div class="actions">
-        <button
-          class="btn small primary"
-          disabled={app.gitSyncing || !git.branch || (git.dirty === 0 && git.ahead === 0)}
-          title={git.dirty === 0 && git.ahead === 0 ? "Nothing to sync" : "Commit all changes and push"}
-          onclick={() => app.syncGit()}>{app.gitSyncing ? "Syncing…" : "Sync"}</button
-        >
         {#if git.is_github && git.github_url}
           <button class="btn small" onclick={() => { api.openUrl(git.github_url!); close(); }}><Icon name="github" size={13} />Open on GitHub</button>
         {/if}
         <button class="btn small" onclick={() => { app.revealInFinder(""); close(); }}>Reveal in Finder</button>
+        <button
+          class="btn small primary sync"
+          disabled={app.gitSyncing || !git.branch || (git.dirty === 0 && git.ahead === 0)}
+          title={git.dirty === 0 && git.ahead === 0 ? "Nothing to sync" : "Commit all changes and push"}
+          onclick={() => app.syncGit()}>{app.gitSyncing ? "Syncing…" : "Sync"}</button
+        >
       </div>
     </div>
   {/if}
@@ -133,7 +137,8 @@
   .popover {
     position: fixed;
     z-index: 56;
-    width: 320px;
+    box-sizing: border-box;
+    width: min(384px, calc(100vw - 16px));
     padding: 14px 16px;
   }
 
@@ -161,6 +166,12 @@
 
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
+  }
+
+  /* The primary action sits at the trailing edge (and wraps there when the row is full). */
+  .sync {
+    margin-left: auto;
   }
 </style>
