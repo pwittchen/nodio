@@ -57,7 +57,7 @@ pub struct GitFiles {
 }
 
 /// A `git` binary that runs without side effects (see the module docs).
-fn git_binary() -> Option<&'static Path> {
+pub(crate) fn git_binary() -> Option<&'static Path> {
     static GIT: OnceLock<Option<PathBuf>> = OnceLock::new();
     GIT.get_or_init(|| {
         let installed = ["/opt/homebrew/bin/git", "/usr/local/bin/git"]
@@ -79,7 +79,7 @@ fn git_binary() -> Option<&'static Path> {
 }
 
 /// The working tree root of the repository holding `dir`: the nearest folder with a `.git`.
-fn repo_root(dir: &Path) -> Option<PathBuf> {
+pub(crate) fn repo_root(dir: &Path) -> Option<PathBuf> {
     dir.ancestors()
         .find(|d| d.join(".git").exists())
         .map(Path::to_path_buf)

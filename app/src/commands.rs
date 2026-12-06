@@ -675,6 +675,32 @@ pub async fn git_files(state: State<'_, AppState>) -> Res<Option<crate::git_file
         .map_err(|e| e.to_string())
 }
 
+/// What Git Sync would commit and where it would push (SPEC §4.5).
+#[tauri::command]
+pub async fn git_sync_plan(state: State<'_, AppState>) -> Res<crate::git_sync::SyncPlan> {
+    let ws = state.ws()?;
+    tauri::async_runtime::spawn_blocking(move || crate::git_sync::plan(&ws.root))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Commits the workspace's changes with `message` and pushes (SPEC §4.5).
+#[tauri::command]
+pub async fn git_sync(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    message: String,
+) -> Res<crate::git_sync::SyncResult> {
+    let ws = state.ws()?;
+    let root = ws.root.clone();
+    let result =
+        tauri::async_runtime::spawn_blocking(move || crate::git_sync::run(&root, &message))
+            .await
+            .map_err(|e| e.to_string())?;
+    let _ = app.emit("git://changed", crate::git::status(&ws.root));
+    result
+}
+
 #[derive(Serialize)]
 pub struct ActivityDay {
     date: String,

@@ -43,7 +43,7 @@ labels or decorations. Where details differ, zora's `docs/design.md` "App Direct
 - Databases / relational properties / board / calendar views à la Notion.
 - WYSIWYG / block editing — the source is always Markdown text, rendered side by side.
 - A full spreadsheet: no cell styling, no merged cells, no pivot tables, no macros.
-- Committing, pulling or pushing from the app (read-only git awareness in v1).
+- Pulling, branching, merging or any git workflow beyond Git Sync (commit + push, 4.5).
 - Plugins, scripting, JavaScript in notes.
 - Multiple windows.
 - Intel Macs, Linux, Windows, iOS.
@@ -165,8 +165,28 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   - `↑n ↓m` when the branch is ahead / behind its upstream (from local refs only — nodio
     never fetches).
 - Clicking the indicator opens a small popover: repository root, remote URL, branch, changed
-  files count, last commit (subject, relative time) and **Open on GitHub** (opens the repo /
-  branch page in the browser; only for GitHub remotes) and **Reveal in Finder**.
+  files count, last commit (subject, relative time), **Sync**, **Open on GitHub** (opens the
+  repo / branch page in the browser; only for GitHub remotes) and **Reveal in Finder**.
+- **Git Sync** (popover **Sync**, palette `Git: Sync (Commit & Push)…`) commits the workspace's
+  changes and pushes them:
+  - the open note is saved first; nodio lists the changes below the workspace
+    (`git status --porcelain --untracked-files=all`) and proposes a short commit message: one
+    change is a subject (`Update ideas.md`); up to three are named by kind (`Add b.md, update
+    a.md and c.md`) while that fits in 72 characters, else counted (`Sync 12 files: 9 updated,
+    3 added`); with more than one change a body lists each (`- Update: work/a.md`);
+  - a confirmation dialog shows what happens (`Commit 3 changed files on main and push to
+    origin/main.`) with the message in an editable field (⌘↩ confirms); Cancel does nothing;
+  - on confirm: `git add --all -- <workspace>`, `git commit -m <message> -- <workspace>` (only
+    the workspace's paths, never other staged files of the repo), then `git push` — with
+    `--set-upstream origin <branch>` when the branch has no upstream;
+  - afterwards a dialog reports the result: the short hash, branch, where it was pushed and the
+    commit message; if the push fails (auth, rejected, offline) the commit is kept and the
+    dialog says so with git's error;
+  - with nothing to commit but commits ahead of the upstream, Sync only pushes; with nothing at
+    all a toast says so. Conflicts or a detached HEAD refuse the sync; git never prompts
+    (`GIT_TERMINAL_PROMPT=0`): credentials come from the keychain / SSH agent;
+  - the popover button reads `Syncing…` while it runs and is disabled when the repo is clean
+    and not ahead.
 - **Tree colors** (as in kayet, in the manner of Zed): file and folder names in the sidebar
   tree are colored by their `git status` — added or untracked green (`git-added`), modified
   blue (`git-modified`: staged or unstaged, renamed and deleted included), conflicted red
@@ -177,8 +197,8 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   (never writing the index), after the tree is shown and with every git refresh. Without a
   usable `git` (`/usr/bin/git` is used only when the Command Line Tools are installed, so it
   never asks to install them) the tree has no colors.
-- Status is refreshed on file changes (debounced 2s) and on window focus. Repos are read
-  only; nodio never runs git commands that modify anything.
+- Status is refreshed on file changes (debounced 2s), on window focus and after a sync. Apart
+  from Git Sync, which the user confirms, nodio never runs git commands that modify anything.
 - A non-repository workspace shows nothing extra.
 
 ### 4.6 MCP server
@@ -951,6 +971,7 @@ nodio/
 │   │   ├── fs_ops.rs          # atomic write, create, rename, move (with images), trash
 │   │   ├── git.rs             # gix: discover, branch, remote, status, ahead/behind, activity
 │   │   ├── git_files.rs       # tree colors: git status --porcelain (as in kayet)
+│   │   ├── git_sync.rs        # Git Sync: proposed message, add + commit + push
 │   │   ├── config.rs          # ~/.nodio/config.toml + per-workspace state
 │   │   ├── themes.rs          # bundled + user themes
 │   │   ├── export.rs          # HTML / PDF export
@@ -1016,6 +1037,7 @@ nodio/
 | `home_data(widgets) -> HomeData` | Summary widgets data |
 | `library(query, sort) -> Vec<NoteCard>` | Library listing |
 | `git_status() -> Option<GitInfo>` | Repo, branch, remote kind, dirty count, ahead / behind, last commit |
+| `git_sync_plan() -> SyncPlan` / `git_sync(message) -> SyncResult` | Git Sync: changes + proposed message; commit + push (4.5) |
 | `export_html / export_pdf / export_csv` | Exports |
 | `list_themes / get_theme` | Themes |
 | `check_for_updates / install_update / restart_app` | Updates (5.12) |

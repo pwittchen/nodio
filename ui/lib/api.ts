@@ -319,6 +319,30 @@ export interface GitInfo {
   last_commit: { subject: string; time: number } | null; // unix ms
 }
 
+/** A change Git Sync commits (SPEC §4.5); `path` is workspace-relative. */
+export interface GitChange {
+  kind: "added" | "modified" | "deleted" | "renamed";
+  path: string;
+  from: string | null; // old path of a rename
+}
+
+/** What Git Sync would do: the changes, the proposed message and where it pushes. */
+export interface GitSyncPlan {
+  changes: GitChange[];
+  message: string;
+  branch: string | null;
+  push_to: string | null; // e.g. "origin/main"; null: no remote
+  ahead: number; // commits already waiting to be pushed
+  conflicts: string[];
+}
+
+export interface GitSyncResult {
+  commit: string | null; // short hash; null: nothing was committed, only pushed
+  message: string;
+  pushed_to: string | null;
+  push_error: string | null;
+}
+
 export interface UnusedImage {
   path: string; // relative
   url: string; // nodio-img:// URL
@@ -416,6 +440,10 @@ export const api = {
   gitStatus: () => invoke<GitInfo | null>("git_status"),
   /** Per-file git status for the tree colors (`null`: not in a repository). */
   gitFiles: () => invoke<GitFiles | null>("git_files"),
+  /** What Git Sync would commit and push (read-only). */
+  gitSyncPlan: () => invoke<GitSyncPlan>("git_sync_plan"),
+  /** Commits the workspace's changes with `message` and pushes. */
+  gitSync: (message: string) => invoke<GitSyncResult>("git_sync", { message }),
 
   listThemes: () => invoke<string[]>("list_themes"),
   getTheme: (name: string) => invoke<Theme>("get_theme", { name }),

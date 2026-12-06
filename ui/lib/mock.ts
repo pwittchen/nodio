@@ -9,8 +9,11 @@ import type {
   ActivityDay,
   ColumnOption,
   Config,
+  GitChange,
   GitFiles,
   GitInfo,
+  GitSyncPlan,
+  GitSyncResult,
   HomeData,
   McpStatus,
   NoteMeta,
@@ -874,7 +877,31 @@ export function installMock(): MockBackend {
     },
     list_tasks: (a) => tasks().filter((t) => a.status === "all" || (a.status === "done") === t.checked),
     git_status: () => git,
-    git_files: () => gitFiles,
+    git_files: () => structuredClone(gitFiles),
+    git_sync_plan: (): GitSyncPlan => {
+      const changes = Object.entries(gitFiles.paths)
+        .filter(([p]) => p.endsWith(".md"))
+        .map(([path, s]) => ({ kind: s === "added" ? "added" : "modified", path, from: null }) as GitChange);
+      const name = (p: string) => p.split("/").pop();
+      const message =
+        changes.length === 0
+          ? ""
+          : changes.length === 1
+            ? `Update ${name(changes[0].path)}`
+            : `Sync ${changes.length} files\n\n${changes.map((c) => `- ${c.kind === "added" ? "Add" : "Update"}: ${c.path}`).join("\n")}`;
+      return { changes, message, branch: git.branch, push_to: "origin/main", ahead: git.ahead, conflicts: [] };
+    },
+    git_sync: (a): GitSyncResult => {
+      const committed = git.dirty > 0;
+      if (!committed && git.ahead === 0) throw new Error("Nothing to sync");
+      const message = committed ? String(a.message).trim() : "";
+      if (committed) git.last_commit = { subject: message.split("\n")[0], time: Date.now() };
+      git.dirty = 0;
+      git.ahead = 0;
+      gitFiles.paths = {};
+      setTimeout(() => emit("git://changed", { ...git }), 0);
+      return { commit: committed ? "f00ba47" : null, message, pushed_to: "origin/main", push_error: null };
+    },
     list_themes: () => Object.keys(MOCK_THEMES),
     get_theme: (a) => {
       const t = MOCK_THEMES[a.name];

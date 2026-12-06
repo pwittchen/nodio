@@ -72,6 +72,12 @@
         {/if}
       </dl>
       <div class="actions">
+        <button
+          class="btn small primary"
+          disabled={app.gitSyncing || !git.branch || (git.dirty === 0 && git.ahead === 0)}
+          title={git.dirty === 0 && git.ahead === 0 ? "Nothing to sync" : "Commit all changes and push"}
+          onclick={() => app.syncGit()}>{app.gitSyncing ? "Syncing…" : "Sync"}</button
+        >
         {#if git.is_github && git.github_url}
           <button class="btn small" onclick={() => { api.openUrl(git.github_url!); close(); }}><Icon name="github" size={13} />Open on GitHub</button>
         {/if}

@@ -92,7 +92,16 @@ export interface DialogRequest {
   message?: string;
   buttons: DialogButton[];
   checkbox?: { label: string; checked: boolean };
-  resolve(result: { button: string | null; checked: boolean }): void;
+  /** Preformatted text shown below the message (e.g. a commit message). */
+  detail?: string;
+  /** An editable text field, multi-line with `rows`; its text comes back as `value`. */
+  input?: { value: string; label?: string; rows?: number };
+  resolve(result: DialogResult): void;
+}
+export interface DialogResult {
+  button: string | null;
+  checked: boolean;
+  value?: string;
 }
 
 export interface MenuItem {
@@ -227,6 +236,8 @@ export class App {
   aboutOpen = $state(false);
   imageCleanupOpen = $state(false);
   gitPopoverOpen = $state(false);
+  /** A Git Sync is running (SPEC §4.5). */
+  gitSyncing = $state(false);
   renaming = $state<string | null>(null);
   selected = $state<string | null>(null);
 
@@ -540,6 +551,81 @@ export class App {
         this.#gitFilesPending = false;
         this.refreshGitFiles();
       }
+    }
+  }
+
+  /**
+   * Git Sync (SPEC §4.5): saves the open note, proposes a commit message for the workspace's
+   * changes, and after confirmation commits and pushes; a dialog then reports the commit.
+   */
+  async syncGit(): Promise<void> {
+    if (this.gitSyncing || !this.git) return;
+    this.gitPopoverOpen = false;
+    if (this.dirty && !(await this.saveNow().then(() => !this.dirty))) return;
+    let plan;
+    try {
+      plan = await api.gitSyncPlan();
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+      return;
+    }
+    if (plan.conflicts.length > 0) {
+      await this.ask({
+        title: "Can’t sync",
+        message: `Resolve the conflicts first:\n${plan.conflicts.join("\n")}`,
+        buttons: [{ id: "ok", label: "OK", primary: true }],
+      });
+      return;
+    }
+    if (!plan.branch) {
+      this.toast("HEAD is detached: check out a branch to sync", { kind: "error" });
+      return;
+    }
+    const n = plan.changes.length;
+    if (n === 0 && (plan.ahead === 0 || !plan.push_to)) {
+      this.toast("Nothing to sync: everything is committed and pushed");
+      return;
+    }
+    const files = `${n} changed ${n === 1 ? "file" : "files"}`;
+    const where = plan.push_to ? `push to ${plan.push_to}` : "commit locally (no remote named origin)";
+    const answer = await this.ask({
+      title: "Sync with Git?",
+      message:
+        n === 0
+          ? `Push ${plan.ahead} ${plan.ahead === 1 ? "commit" : "commits"} to ${plan.push_to}.`
+          : `Commit ${files} on ${plan.branch} and ${where}.`,
+      input: n === 0 ? undefined : { value: plan.message, label: "Commit message", rows: Math.min(8, plan.message.split("\n").length) },
+      buttons: [
+        { id: "cancel", label: "Cancel" },
+        { id: "sync", label: n === 0 ? "Push" : "Commit & Push", primary: true },
+      ],
+    });
+    if (answer.button !== "sync") return;
+    const message = answer.value?.trim() ?? "";
+    if (n > 0 && !message) {
+      this.toast("The commit message is empty", { kind: "error" });
+      return;
+    }
+    this.gitSyncing = true;
+    try {
+      const r = await api.gitSync(message);
+      const head = r.commit ? `Committed ${r.commit} on ${plan.branch}` : "Nothing new to commit";
+      const tail = r.pushed_to ? ` and pushed to ${r.pushed_to}.` : r.push_error ? ", but the push failed:" : ".";
+      await this.ask({
+        title: r.push_error ? "Committed, not pushed" : "Synced",
+        message: `${head}${tail}${r.push_error ? `\n${r.push_error}` : ""}`,
+        detail: r.message || undefined,
+        buttons: [{ id: "ok", label: "OK", primary: true }],
+      });
+    } catch (e) {
+      await this.ask({
+        title: "Sync failed",
+        message: errorMessage(e),
+        buttons: [{ id: "ok", label: "OK", primary: true }],
+      });
+    } finally {
+      this.gitSyncing = false;
+      this.refreshGit();
     }
   }
 
@@ -1986,7 +2072,7 @@ export class App {
     else if (t.action?.command) this.runCommand(t.action.command);
   }
 
-  ask(opts: Omit<DialogRequest, "resolve">): Promise<{ button: string | null; checked: boolean }> {
+  ask(opts: Omit<DialogRequest, "resolve">): Promise<DialogResult> {
     return new Promise((resolve) => {
       this.dialog = {
         ...opts,

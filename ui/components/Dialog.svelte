@@ -7,6 +7,7 @@
 
   let sheet: HTMLElement | undefined = $state();
   let checked = $state(false);
+  let value = $state("");
   let previousFocus: Element | null = null;
 
   // Destructive buttons sit on the left, the rest right-aligned (default last).
@@ -15,13 +16,14 @@
 
   onMount(() => {
     checked = request.checkbox?.checked ?? false;
+    value = request.input?.value ?? "";
     previousFocus = document.activeElement;
     sheet?.querySelector<HTMLElement>("button.primary")?.focus();
     return () => (previousFocus as HTMLElement | null)?.focus?.();
   });
 
   function done(button: string | null) {
-    request.resolve({ button, checked });
+    request.resolve({ button, checked, ...(request.input ? { value } : {}) });
   }
 
   function onKey(e: KeyboardEvent) {
@@ -29,8 +31,13 @@
     if (e.key === "Escape") {
       e.preventDefault();
       done(request.buttons.find((b) => b.id === "cancel") ? "cancel" : null);
+    } else if (e.key === "Enter" && e.metaKey && request.input) {
+      // ⌘↩ confirms from the text field (plain ↩ is a new line there).
+      e.preventDefault();
+      const primary = request.buttons.find((b) => b.primary);
+      if (primary) done(primary.id);
     } else if (e.key === "Tab" && sheet) {
-      const focusables = [...sheet.querySelectorAll<HTMLElement>("button, input")];
+      const focusables = [...sheet.querySelectorAll<HTMLElement>("button, input, textarea")];
       const i = focusables.indexOf(document.activeElement as HTMLElement);
       const next = focusables[(i + (e.shiftKey ? -1 : 1) + focusables.length) % focusables.length];
       next?.focus();
@@ -52,6 +59,13 @@
   >
     <h2 id="dialog-title">{request.title}</h2>
     {#if request.message}<p>{request.message}</p>{/if}
+    {#if request.detail}<pre class="detail">{request.detail}</pre>{/if}
+    {#if request.input}
+      <label class="input">
+        {#if request.input.label}<span>{request.input.label}</span>{/if}
+        <textarea class="field" rows={request.input.rows ?? 1} spellcheck="false" bind:value></textarea>
+      </label>
+    {/if}
     {#if request.checkbox}
       <label class="check"><input type="checkbox" bind:checked />{request.checkbox.label}</label>
     {/if}
@@ -90,6 +104,42 @@
     color: var(--text-muted);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+
+  .detail,
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 16px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .detail {
+    max-height: 200px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  textarea {
+    display: block;
+    height: auto;
+    resize: vertical;
+    max-height: 260px;
+  }
+
+  .input span {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
   }
 
   .check {
