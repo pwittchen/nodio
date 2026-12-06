@@ -605,7 +605,19 @@ button.install-cmd code {
 .nw-pv ul.tasks li.done span { color: var(--t-muted); text-decoration: line-through; }
 
 /* theme chips under the window */
-.theme-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 860px; margin: 28px auto 0; }
+/* Two lines of chips (18 themes, 9 a line), read left to right; on a narrow screen both rows
+   scroll sideways together instead of wrapping. */
+.theme-picker {
+  display: grid;
+  grid-template-columns: repeat(9, auto);
+  justify-content: safe center;
+  gap: 6px;
+  margin: 28px auto 0;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.theme-picker::-webkit-scrollbar { display: none; }
 .theme-chip {
   display: inline-flex;
   align-items: center;
@@ -616,6 +628,7 @@ button.install-cmd code {
   background: var(--bg-soft);
   color: var(--text-muted);
   font: 12px var(--font-mono);
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.2s, border-color 0.2s, background-color 0.2s;
 }
