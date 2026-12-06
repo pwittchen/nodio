@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Prepares a release locally: sets the version (scripts/set-version.sh), commits
 # "Release X.Y.Z" and tags vX.Y.Z. Pushing is left to you; the tag starts
-# .github/workflows/release.yml. Pushing a bare tag works too: the workflow then commits the
+# .github/workflows/release.yml, which also deploys the website (with the new version) once the
+# release is published. Pushing a bare tag works too: the workflow then commits the
 # version bump to master itself.
 #
 #   scripts/release.sh 0.2.0
@@ -29,7 +30,7 @@ fi
 
 scripts/set-version.sh "$version" >/dev/null
 
-git add Cargo.toml Cargo.lock package.json package-lock.json
+git add Cargo.toml Cargo.lock package.json package-lock.json website/index.html
 git commit -q -m "Release $version"
 git tag "v$version"
 

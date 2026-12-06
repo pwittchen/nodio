@@ -18,8 +18,9 @@ concurrency:
 
 jobs:
   deploy:
-    # A `#no-deploy` hashtag in a commit pushed to a branch skips the deploy.
-    if: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && contains(github.event.head_commit.message, '#no-deploy')) }}
+    # A `#no-deploy` hashtag in a commit pushed to a branch skips the deploy, and so does a
+    # pushed "Release X.Y.Z" commit: release.yml deploys once the release is published.
+    if: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && (contains(github.event.head_commit.message, '#no-deploy') || startsWith(github.event.head_commit.message, 'Release '))) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

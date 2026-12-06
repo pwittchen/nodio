@@ -22,7 +22,8 @@ bun run preview   # build, then serve dist/ (PORT env var, default 3000)
   filterable contents sidebar with a scroll spy, and code blocks colored by `data-lang`
   (`md` with formulas and chart blocks, `sh`, `toml`, `json`) with copy buttons. Keep it in step
   with SPEC.md and `docs/formulas-and-charts.md`, `docs/cli.md`.
-- The version pill in the download section (`v0.4.1`) is plain HTML; bump it on release.
+- The version pill in the download section is plain HTML, set by `scripts/set-version.sh`
+  (run by `scripts/release.sh` and the release workflow, which then deploys the website).
 - `llms.txt` (an [llmstxt.org](https://llmstxt.org) index) and `llms-full.txt` (features,
   formulas, charts, MCP, CLI, shortcuts and config in plain text), `robots.txt` and `og.png`
   (the share image, from `promo/01-hero.png`) are copied into `dist/` as is. Keep the `llms`

@@ -2,7 +2,8 @@ name: Release
 
 # Pushing a `vX.Y.Z` tag sets the app version to X.Y.Z (committed to master), builds nodio
 # for Apple Silicon, signs it with the Developer ID, notarizes it and publishes
-# `nodio-macos-aarch64.dmg` to GitHub Releases, then updates the Homebrew cask (SPEC §3).
+# `nodio-macos-aarch64.dmg` to GitHub Releases, then updates the Homebrew cask (SPEC §3) and
+# deploys the website, whose download section shows the version (scripts/set-version.sh).
 on:
   push:
     tags:
@@ -154,3 +155,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: gh workflow run update-formulae.yml -R pwittchen/homebrew-tap -f formula=nodio -f version="${GITHUB_REF_NAME#v}"
+
+  # The version bump (website/index.html included) reaches master either from
+  # scripts/release.sh or from bump-version above, whose push starts no workflows; and
+  # deploy-website.yml skips pushed "Release X.Y.Z" commits. So deploy here, once the release
+  # the website links to exists.
+  deploy-website:
+    needs: build
+    uses: ./.github/workflows/deploy-website.yml
+    secrets: inherit

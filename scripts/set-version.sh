@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Sets the app version everywhere it is recorded: the [workspace.package] version in
 # Cargo.toml (the crates and the app bundle take it from there), the workspace crates in
-# Cargo.lock, package.json and package-lock.json. Needs no network; commits nothing.
+# Cargo.lock, package.json, package-lock.json and the website's download version pill
+# (website/index.html). Needs no network; commits nothing.
 #
 #   scripts/set-version.sh 0.2.0
 set -euo pipefail
@@ -39,5 +40,12 @@ awk -v version="$version" '
 ' Cargo.lock > Cargo.lock.new && mv Cargo.lock.new Cargo.lock
 
 npm version "$version" --no-git-tag-version --allow-same-version >/dev/null
+
+# The website's version pill: <a class="version-pill" href="…/releases/tag/vX.Y.Z">vX.Y.Z</a>.
+sed -i.bak -E "s|(class=\"version-pill\" href=\"[^\"]*/releases/tag/)v[^\"]*\">v[^<]*<|\1v$version\">v$version<|" website/index.html && rm website/index.html.bak
+grep -q "releases/tag/v$version\">v$version<" website/index.html || {
+    echo "error: could not set the version pill in website/index.html" >&2
+    exit 1
+}
 
 echo "version set to $version"
