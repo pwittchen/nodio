@@ -963,11 +963,7 @@ kbd {
 }
 
 /* The section links, each with its # mark, fold away before they reach the logo. */
-@media (max-width: 1000px) {
-  .nav-links { gap: 14px; }
-}
-
-@media (max-width: 880px) {
+@media (max-width: 600px) {
   .nav-links { gap: 12px; }
   .nav-links a:not([aria-label]) { display: none; }
 }
