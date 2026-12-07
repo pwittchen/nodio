@@ -226,3 +226,11 @@ test("git popover keeps its buttons inside the box", async ({ page }) => {
     await expect(popover).toBeHidden();
   }
 });
+
+test("the sidebar's Library item opens the library", async ({ page }) => {
+  await openApp(page);
+  const item = page.getByTestId("sidebar-library");
+  await item.click();
+  await expect(page.getByTestId("library")).toBeVisible();
+  await expect(item).toHaveClass(/active/);
+});

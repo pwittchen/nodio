@@ -256,6 +256,9 @@
     <button class="nav-item" class:active={app.view === "home" && app.homeKind === "summary"} onclick={() => app.goHome()}>
       <Icon name="home" /><span>Home</span>
     </button>
+    <button class="nav-item" data-testid="sidebar-library" class:active={app.view === "home" && app.homeKind === "library"} onclick={() => app.showHome("library")}>
+      <Icon name="library" /><span>Library</span>
+    </button>
     <button class="nav-item" onclick={() => app.togglePalette("search")}>
       <Icon name="search" /><span>Search</span>
     </button>

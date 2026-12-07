@@ -378,7 +378,7 @@ Three regions, left to right:
   draws no line of its own, only a small grip (4 × 32 px, `--border`, `--text-muted` on hover
   and while dragging) in its vertical middle; the whole edge height is draggable.
   Hidden / shown with `⌘\`, the title bar icon, `View → Sidebar` or the palette; state persisted.
-- Top items (icon + label): **Home** (`⌘⇧H`), **Search** (`⌘⇧F`), **New Note** (`⌘N`),
+- Top items (icon + label): **Home** (`⌘⇧H`), **Library** (`⌘⇧Y`), **Search** (`⌘⇧F`), **New Note** (`⌘N`),
   **New Folder** (`⌘⇧N`).
 - **Where new notes and folders go** (top items, the Notes header's icons, `⌘N` / `⌘⇧N`,
   `File` menu, palette): inside the selected folder; next to the selected note (a top-level
