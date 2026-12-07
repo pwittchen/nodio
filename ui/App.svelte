@@ -52,7 +52,9 @@
       <TitleBar sidebarShown={sidebarShown} />
       {#if sidebarShown}
         <Sidebar />
-        <div class="sidebar-edge" role="separator" aria-orientation="vertical" onpointerdown={startResize}></div>
+        <div class="sidebar-edge" role="separator" aria-orientation="vertical" onpointerdown={startResize}>
+          <span class="sidebar-grip"></span>
+        </div>
       {/if}
       <main class="main">
         {#if app.view === "home"}
@@ -113,17 +115,39 @@
     cursor: col-resize !important;
   }
 
-  /* No line of its own: the pane's left edge is the divider. Only a grab area for resizing. */
+  /* No line of its own: the pane's left edge is the divider. Only a grab area for resizing,
+     with a small grip in its vertical middle. */
   .sidebar-edge {
     position: relative;
     flex: 0 0 0;
     z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sidebar-grip {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 4px;
+    height: 32px;
+    border-radius: 2px;
+    background: var(--border);
+    pointer-events: none;
+    transform: translateX(-6px);
+    transition: background-color 120ms var(--ease-out);
+  }
+
+  .sidebar-edge:hover .sidebar-grip,
+  .shell.resizing .sidebar-grip {
+    background: var(--text-muted);
   }
 
   .sidebar-edge::after {
     content: "";
     position: absolute;
-    inset: 0 -4px;
+    inset: 0 -4px 0 -10px;
     cursor: col-resize;
   }
 

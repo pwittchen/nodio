@@ -374,7 +374,9 @@ Three regions, left to right:
   hover of the top 52px, as in kayet); `Esc` or `⌘⇧J` leaves it.
 
 ### 5.3 Sidebar
-- Default width 248px, resizable by dragging its 1px edge (min 200, max 420), persisted.
+- Default width 248px, resizable by dragging its edge (min 200, max 420), persisted. The edge
+  draws no line of its own, only a small grip (4 × 32 px, `--border`, `--text-muted` on hover
+  and while dragging) in its vertical middle; the whole edge height is draggable.
   Hidden / shown with `⌘\`, the title bar icon, `View → Sidebar` or the palette; state persisted.
 - Top items (icon + label): **Home** (`⌘⇧H`), **Search** (`⌘⇧F`), **New Note** (`⌘N`),
   **New Folder** (`⌘⇧N`).
