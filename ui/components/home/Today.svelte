@@ -12,7 +12,7 @@
     return () => clearTimeout(timer);
   });
 
-  const time = $derived(now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }));
+  const time = $derived(now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }));
   const date = $derived(now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
 </script>
 

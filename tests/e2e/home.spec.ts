@@ -101,7 +101,7 @@ test("the Today widget shows the date and time when enabled", async ({ page }) =
   });
   const today = home.getByTestId("today-widget");
   await expect(home.getByRole("heading", { name: "Today" })).toBeVisible();
-  await expect(today.locator("time")).toHaveText(/\d{1,2}[:.]\d{2}/);
+  await expect(today.locator("time")).toHaveText(/^([01]\d|2[0-3])[:.]\d{2}$/);
   const year = String(new Date().getFullYear());
   await expect(today).toContainText(year);
 });

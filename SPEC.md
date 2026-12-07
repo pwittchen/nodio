@@ -599,8 +599,8 @@ workspace name and a muted one-line description ("214 notes · 38 folders · 52,
 then **widgets**, each a borderless section with a small uppercase muted heading. Widgets and
 their order are configurable (`[home] widgets`, reorder by drag in Settings):
 
-- **Today** — today's date (weekday, day, month, year) and the current time (hours and
-  minutes, ticking each minute), in the system's locale. Off by default.
+- **Today** — today's date (weekday, day, month, year) in the system's locale and the current
+  time on a 24-hour clock (`HH:MM`, ticking each minute). Off by default.
 - **Recent** — the 8 most recently modified notes: title, folder, relative time, first line
   excerpt. Click opens.
 - **Pinned** — pinned notes as compact cards.
