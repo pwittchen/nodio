@@ -623,7 +623,9 @@ Default widgets: `["recent", "tasks", "stats", "activity"]`.
 ### 7.2 Library
 - All notes of the workspace as a list (default) or grid of cards (toggle top-right,
   persisted). Each item: title, folder path (muted), excerpt (first ~140 chars of body text),
-  tags, modified date, word count; grid cards also show the first image as a thumbnail.
+  tags, modified date, word count. Grid cards are taller (min 220px, excerpt up to 8 lines),
+  show the first image as a thumbnail on top (nothing when the note has no image) and leave
+  out the folder path.
 - Toolbar: filter field (title, tags, folder), folder filter (dropdown with the tree), tag
   filter, sort by Modified / Created / Title / Words (asc / desc). Settings persisted.
 - Keyboard: `↑` / `↓` / arrows in grid, `↵` opens, `Space` quick-looks the rendered note in a

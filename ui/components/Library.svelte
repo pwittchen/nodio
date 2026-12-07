@@ -181,15 +181,13 @@
           app.entryMenu(e.clientX, e.clientY, app.findNode(n.path));
         }}
       >
-        {#if view === "grid"}
-          <div class="thumb">
-            {#if n.first_image}<img src={n.first_image} alt="" loading="lazy" />{:else}<Icon name="file" size={22} />{/if}
-          </div>
+        {#if view === "grid" && n.first_image}
+          <div class="thumb"><img src={n.first_image} alt="" loading="lazy" /></div>
         {/if}
         <div class="meta">
           <div class="line1">
             <button class="title" onclick={() => app.openNote(n.path)}>{n.title}</button>
-            {#if n.folder}<span class="muted small">{n.folder}</span>{/if}
+            {#if n.folder && view !== "grid"}<span class="muted small">{n.folder}</span>{/if}
           </div>
           {#if n.excerpt}<p class="excerpt muted">{n.excerpt}</p>{/if}
           <div class="line3 muted small">
@@ -267,6 +265,7 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     overflow: hidden;
+    min-height: 220px;
   }
 
   .row:hover,
@@ -299,7 +298,16 @@
   }
 
   .card .meta {
-    padding: 10px 12px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 14px;
+  }
+
+  .card .excerpt {
+    flex: 1;
+    -webkit-line-clamp: 8;
+    line-clamp: 8;
   }
 
   .line1 {
