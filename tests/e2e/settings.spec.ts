@@ -187,3 +187,28 @@ test("preview links are clickable by default and can be turned off in Settings â
   await link.click();
   await expect(page.getByTestId("breadcrumb-title")).toHaveText("Lisbon");
 });
+
+test("summary widgets reorder by dragging with the mouse; a click still toggles", async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press("Meta+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const rows = settings.locator(".widgets li");
+  await expect(rows.nth(3)).toContainText("Activity");
+  const from = (await rows.nth(3).boundingBox())!;
+  const to = (await rows.nth(0).boundingBox())!;
+  await page.mouse.move(from.x + 40, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 30, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(rows.nth(0)).toContainText("Activity");
+  await expect(rows.nth(0).getByRole("checkbox")).toBeChecked();
+  const widgets = () =>
+    page.evaluate(async () => {
+      const { app } = await import("/lib/stores.svelte.ts");
+      return [...app.config.home.widgets];
+    });
+  expect(await widgets()).toEqual(["activity", "recent", "tasks", "stats"]);
+
+  await settings.getByText("Today", { exact: true }).click();
+  expect(await widgets()).toContain("today");
+});
