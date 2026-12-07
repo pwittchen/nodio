@@ -293,6 +293,27 @@ test("a preview table groups by a column, is remembered, and ungroups — the Ma
   expect(await mockFile(page, "Welcome.md")).toBe(before);
 });
 
+test("cells of a grouped preview table are edited in place, editing text in the preview off", async ({ page }) => {
+  await openApp(page);
+  await sideBySide(page);
+  await openNote(page, "Welcome to nodio");
+  const preview = page.getByTestId("preview-pane");
+  await preview.locator('.nodio-table[data-table="0"] th[data-col="0"]').click();
+  await page.locator(".nodio-menu").getByText("Group by Month").click();
+  await expect(preview.locator(".nodio-group")).toHaveCount(2);
+  const jan = preview.locator('.nodio-group[data-group="1"]');
+  await jan.locator('td[data-row="1"][data-col="1"]').click();
+  const input = preview.locator("input.nodio-cell-edit");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Food");
+  await input.fill("Books");
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveCount(0);
+  await expect(jan.locator('td[data-row="1"][data-col="1"]')).toHaveText("Books");
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain("| Jan   | Books    | 430.5  |\n");
+  await expect(preview.locator(".nodio-group")).toHaveCount(2);
+});
+
 test("one at a time: the width arrows stay in one place when the editor and the preview swap", async ({ page }) => {
   await openApp(page);
   await openNote(page, "Welcome to nodio");

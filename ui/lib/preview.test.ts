@@ -337,10 +337,28 @@ describe("editing table cells in the preview", () => {
   const td = (c: HTMLElement, row: number, col: number) => c.querySelector<HTMLElement>(`td[data-row="${row}"][data-col="${col}"]`)!;
   const key = (el: Element, k: string, init: KeyboardEventInit = {}) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
 
-  it("does nothing on click when turned off", () => {
+  it("edits cells with editing text blocks turned off", () => {
     const { container } = setupCells(false);
     click(td(container, 0, 0));
-    expect(container.querySelector("input.nodio-cell-edit")).toBeNull();
+    expect(container.querySelector<HTMLInputElement>("input.nodio-cell-edit")!.value).toBe("Coffee");
+  });
+
+  it("edits cells of a grouped table and keeps a group's summary cell across a re-render", () => {
+    const group = (g: number, rows: string) =>
+      `<div class="nodio-table nodio-group" data-table="0" data-group="${g}"><table><thead><tr><th data-col="0">Item</th><th data-col="1">Amount</th></tr></thead><tbody>${rows}` +
+      `<tr class="summary" data-line="4"><td data-row="2" data-col="0">Total</td><td data-row="2" data-col="1" class="num formula">${g}</td></tr></tbody></table></div>`;
+    const grouped = `<div class="nodio-table-groups" data-table="0" data-line="0" data-group-col="0">${group(0, '<tr data-line="2"><td data-row="0" data-col="0">Coffee</td><td data-row="0" data-col="1">3.5</td></tr>')}${group(1, '<tr data-line="3"><td data-row="1" data-col="0">Rent</td><td data-row="1" data-col="1">1,200</td></tr>')}</div>`;
+    const { container, host, preview } = setupCells(false);
+    preview.update(rendered(grouped, []), "notes/a.md");
+    const summary = () => container.querySelector<HTMLElement>('[data-group="1"] td[data-row="2"][data-col="1"]')!;
+    click(summary());
+    const input = container.querySelector<HTMLInputElement>("input.nodio-cell-edit")!;
+    expect(input.value).toBe("=SUM([Amount])");
+    preview.update(rendered(grouped, []), "notes/a.md");
+    expect(input.closest("td")).toBe(summary());
+    input.value = "=MAX([Amount])";
+    key(input, "Enter");
+    expect(host.onEditCell).toHaveBeenCalledWith(4, 2, 1, "| Total | =SUM([Amount]) |", "=MAX([Amount])");
   });
 
   it("edits a cell's source, formulas included, and writes it on Enter", () => {

@@ -34,7 +34,7 @@
 - Preview: CommonMark + GFM tables, task lists, strikethrough, footnotes, autolinks, callouts
   (`> [!NOTE]`), images; HTML sanitized, no scripts from notes.
 - Clickable checkboxes in the preview update the file (one undoable edit, saved immediately).
-- Optional editing in the preview: click a block or a table cell to edit its Markdown in place.
+- Editing in the preview: click a table cell (always) or, optionally, a block to edit its Markdown in place.
 - Smart Markdown: lists continue, ⌘B / ⌘I / ⌘⇧X / ⌘⇧C, ⌘L toggles a task, a slash menu inserts
   blocks (heading, list, task list, quote, code, divider, table, chart, image, callout, emoji),
   `:shortcode` emoji, tables align themselves, Tab / ⇧Tab move between cells.

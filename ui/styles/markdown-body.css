@@ -958,8 +958,8 @@
   display: none !important;
 }
 
-/* A table cell edited in the preview: a borderless input filling the cell. */
-.nodio-preview.editable td[data-row] {
+/* A table cell edited in the preview (always on, SPEC §8.9): a borderless input filling the cell. */
+.nodio-preview td[data-row]:not(.select) {
   cursor: text;
 }
 

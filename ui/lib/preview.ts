@@ -261,6 +261,8 @@ interface CellEdit {
   table: number;
   row: number;
   col: number;
+  /** The group of a grouped table the cell is in: summary rows repeat in every group. */
+  group: string | undefined;
   /** 0-based source line of the row and its text when the edit started. */
   line: number;
   expected: string;
@@ -584,15 +586,14 @@ class Preview implements PreviewHandle {
       return;
     }
 
-    if (this.editable) {
-      const td = target.closest<HTMLElement>("td[data-row][data-col]");
-      const selected = !(window.getSelection()?.isCollapsed ?? true);
-      if (td && this.body.contains(td) && !selected) {
-        if (td.contains(this.cell?.input ?? null)) return;
-        e.preventDefault();
-        this.startCellEdit(td);
-        return;
-      }
+    // Table cells are edited in place whether or not editing text blocks is on (SPEC §8.9),
+    // grouped tables included.
+    const td = target.closest<HTMLElement>("td[data-row][data-col]");
+    if (td && this.body.contains(td) && (window.getSelection()?.isCollapsed ?? true)) {
+      if (td.contains(this.cell?.input ?? null)) return;
+      e.preventDefault();
+      this.startCellEdit(td);
+      return;
     }
 
     if (this.editable) {
@@ -666,7 +667,8 @@ class Preview implements PreviewHandle {
     input.value = source;
     // Width comes from the column, not from the input's default size.
     input.size = 1;
-    const edit: CellEdit = { input, td, table, row, col, line, expected, source, saved: td.innerHTML };
+    const group = td.closest<HTMLElement>(".nodio-group[data-group]")?.dataset.group;
+    const edit: CellEdit = { input, td, table, row, col, group, line, expected, source, saved: td.innerHTML };
     this.cell = edit;
     input.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
@@ -695,7 +697,7 @@ class Preview implements PreviewHandle {
 
   /** A render arrived while a cell is edited: move the input into the same cell of it. */
   private reattachCell(edit: CellEdit) {
-    const td = this.cellAt(edit.table, edit.row, edit.col);
+    const td = this.cellAt(edit.table, edit.row, edit.col, edit.group);
     if (!td) {
       this.cell = null;
       return;
@@ -711,8 +713,14 @@ class Preview implements PreviewHandle {
     this.moving = false;
   }
 
-  private cellAt(table: number, row: number, col: number): HTMLElement | null {
-    return this.body.querySelector<HTMLElement>(`[data-table="${table}"] td[data-row="${row}"][data-col="${col}"]`);
+  /** A cell of a table; in a grouped table the one in `group` first (summary rows repeat in
+   *  every group), else wherever the row is now (an edit can move a data row to another group). */
+  private cellAt(table: number, row: number, col: number, group?: string): HTMLElement | null {
+    const cell = `td[data-row="${row}"][data-col="${col}"]`;
+    return (
+      (group === undefined ? null : this.body.querySelector<HTMLElement>(`.nodio-group[data-table="${table}"][data-group="${group}"] ${cell}`)) ??
+      this.body.querySelector<HTMLElement>(`[data-table="${table}"] ${cell}`)
+    );
   }
 
   /** Ends a cell edit; `commit` writes a changed value, `move` then edits the next / previous cell. */
@@ -726,14 +734,16 @@ class Preview implements PreviewHandle {
     const cells = unit ? Array.from(unit.querySelectorAll<HTMLElement>("td[data-row][data-col]")).filter((x) => !x.closest("tr")?.hidden) : [];
     const at = cells.indexOf(edit.td);
     const next = move && at >= 0 ? cells[at + move] : undefined;
-    const target = next ? { row: Number(next.dataset.row), col: Number(next.dataset.col) } : null;
+    const target = next
+      ? { row: Number(next.dataset.row), col: Number(next.dataset.col), group: next.closest<HTMLElement>(".nodio-group[data-group]")?.dataset.group }
+      : null;
     this.moving = true;
     edit.td.classList.remove("editing");
     edit.td.innerHTML = edit.saved;
     this.moving = false;
     if (commit && value !== edit.source) this.host.onEditCell(edit.line, edit.row, edit.col, edit.expected, value);
     if (target) {
-      const td = this.cellAt(edit.table, target.row, target.col);
+      const td = this.cellAt(edit.table, target.row, target.col, target.group);
       if (td) this.startCellEdit(td);
     }
   }
@@ -1321,10 +1331,7 @@ class Preview implements PreviewHandle {
   setEditable(editable: boolean): void {
     this.editable = editable;
     this.container.classList.toggle("editable", editable);
-    if (!editable) {
-      this.endEdit(true);
-      this.endCellEdit(true);
-    }
+    if (!editable) this.endEdit(true);
   }
 
   destroy(): void {

@@ -874,7 +874,8 @@ legend: auto         # auto | top | bottom | none
 - `Export Table as CSV…` for the table under the cursor (computed values).
 
 ### 8.9 Editing in the preview
-- **Off by default**; turned on in Settings → Editor (`[ui] edit_in_preview`).
+- Text blocks: **off by default**; turned on in Settings → Editor (`[ui] edit_in_preview`).
+  Table cells are always editable (below).
 - When on, clicking a text block in the preview — paragraph, heading, list item, quote, callout,
   code block, footnote — replaces it in place with a text box holding **its Markdown source
   lines** (as written, markers included). Every block carries `data-end` (its exclusive end
@@ -884,7 +885,8 @@ legend: auto         # auto | top | bottom | none
 - The change replaces only that block's lines: applied to the editor buffer as one undoable
   edit and saved immediately, like checkboxes (8.2). Before writing, the lines are checked to
   still read as when the edit started; otherwise nothing is written and a toast says so.
-- **Table cells** are edited in place too: clicking a data or summary cell puts a text input
+- **Table cells** are edited in place **whether or not the setting is on**, in grouped tables
+  too (a summary cell of a group edits the table's summary row): clicking a data or summary cell puts a text input
   with the cell's source (its value or `=formula`) into the cell. `Enter` or clicking elsewhere
   applies, `Esc` cancels, `Tab` / `⇧Tab` apply and move to the next / previous cell (grouped
   and filtered tables: the cells as shown). Only the row's line changes: the cell keeps its

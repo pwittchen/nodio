@@ -138,14 +138,9 @@ test("editing in the preview is off by default and edits a block's Markdown when
   await expect.poll(() => mockFile(page, "work/Ideas.md")).toMatch(/^# Renamed in preview\n/);
 });
 
-test("with editing in the preview on, table cells are edited in place", async ({ page }) => {
+test("table cells are edited in place, with editing text in the preview off", async ({ page }) => {
   await openApp(page);
   await openNote(page, "Welcome to nodio");
-  await page.evaluate(async () => {
-    const { app } = await import("/lib/stores.svelte.ts");
-    app.config.ui.edit_in_preview = true;
-    app.configChanged();
-  });
   await page.keyboard.press("Meta+Shift+KeyP");
   const preview = page.locator(".nodio-preview");
   await preview.locator('td[data-row="1"][data-col="1"]').click();
