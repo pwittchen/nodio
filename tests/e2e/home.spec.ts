@@ -90,3 +90,18 @@ test("home summary expands to the full width and narrows back", async ({ page })
   await page.getByRole("button", { name: "Narrow Home" }).click();
   await expect.poll(() => column.evaluate((el) => getComputedStyle(el).maxWidth)).toBe("880px");
 });
+
+test("the Today widget shows the date and time when enabled", async ({ page }) => {
+  await openApp(page);
+  const home = page.getByTestId("home-summary");
+  await expect(home.getByTestId("today-widget")).toHaveCount(0);
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.home.widgets = ["today", ...app.config.home.widgets];
+  });
+  const today = home.getByTestId("today-widget");
+  await expect(home.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(today.locator("time")).toHaveText(/\d{1,2}[:.]\d{2}/);
+  const year = String(new Date().getFullYear());
+  await expect(today).toContainText(year);
+});

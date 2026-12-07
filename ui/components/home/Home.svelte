@@ -4,6 +4,7 @@
   import { formatCount, plainInline, plural, relativeTime } from "../../lib/util";
   import Icon from "../Icon.svelte";
   import ActivityGrid from "./ActivityGrid.svelte";
+  import Today from "./Today.svelte";
 
   const data = $derived(app.home);
   const widgets = $derived<HomeWidget[]>(app.config.home.widgets);
@@ -33,7 +34,12 @@
       </header>
 
       {#each widgets as w (w)}
-        {#if w === "recent"}
+        {#if w === "today"}
+          <section class="widget">
+            <h2 class="section-label">Today</h2>
+            <Today />
+          </section>
+        {:else if w === "recent"}
           <section class="widget">
             <h2 class="section-label">Recent</h2>
             {#if data.recent.length === 0}<p class="muted">No notes yet</p>{/if}

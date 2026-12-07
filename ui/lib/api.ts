@@ -10,7 +10,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 // ───────────────────────────── configuration (SPEC §12) ─────────────────────────────
 
 export type HomeScreen = "summary" | "last_note" | "library" | "note";
-export type HomeWidget = "recent" | "pinned" | "tasks" | "stats" | "activity" | "folders" | "git";
+export type HomeWidget = "today" | "recent" | "pinned" | "tasks" | "stats" | "activity" | "folders" | "git";
 export type Mode = "system" | "light" | "dark";
 
 export interface Config {
