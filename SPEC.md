@@ -620,7 +620,7 @@ Three regions, left to right:
   Markdown (off with it). The macOS Character Viewer (`⌃⌘Space`) works as in any text field.
 - **Table editing** (cursor inside a GFM table):
   - `Tab` / `⇧Tab` move to the next / previous cell (`Tab` in the last cell adds a row),
-    `Enter` moves down a row (adds one at the end), `⌥↑` / `⌥↓` move the row, `⌥⇧←` / `⌥⇧→`
+    `Enter` inserts a row below (on an empty last row it leaves the table), `⌥↑` / `⌥↓` move the row, `⌥⇧←` / `⌥⇧→`
     move the column.
   - The table is re-aligned (pipes padded so columns line up; wide CJK/emoji aware) when the
     cursor leaves it or on save. Off with `[editor] table_autoformat = false`. Alignment colons

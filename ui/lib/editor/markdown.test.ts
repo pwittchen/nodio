@@ -106,9 +106,13 @@ describe("table keys", () => {
     expect(s.sliceDoc(s.selection.main.from, s.selection.main.to)).toBe("B");
   });
 
-  it("Enter moves down a row and adds one at the end", () => {
-    const s = run(enterRow, stateOf("| A | B‸|\n| - | - |\n| 1 | 2 |")).state;
-    expect(s.doc.lineAt(s.selection.main.head).number).toBe(3);
+  it("Enter inserts a row below the current one", () => {
+    const mid = run(enterRow, stateOf("| A | B |\n| - | - |\n| 1‸ | 2 |\n| 3 | 4 |")).state;
+    expect(mid.doc.toString()).toBe("| A   | B   |\n| --- | --- |\n| 1   | 2   |\n|     |     |\n| 3   | 4   |");
+    expect(mid.doc.lineAt(mid.selection.main.head).number).toBe(4);
+    const head = run(enterRow, stateOf("| A | B‸|\n| - | - |\n| 1 | 2 |")).state;
+    expect(head.doc.toString()).toBe("| A   | B   |\n| --- | --- |\n|     |     |\n| 1   | 2   |");
+    expect(head.doc.lineAt(head.selection.main.head).number).toBe(3);
     const end = run(enterRow, stateOf(table + "‸")).state;
     expect(end.doc.lines).toBe(4);
   });

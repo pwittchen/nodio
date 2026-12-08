@@ -146,8 +146,9 @@ export const prevCell: StateCommand = ({ state, dispatch }) => {
 };
 
 /**
- * Enter: the same cell one row down; past the last row a row is added. Enter on an empty last
- * row removes it and leaves the table (a blank line below).
+ * Enter: inserts an empty row below the cursor's row (below the header from the header or
+ * delimiter) and moves to the same cell in it. Enter on an empty last row removes it and leaves
+ * the table (a blank line below).
  */
 export const enterRow: StateCommand = ({ state, dispatch }) => {
   const ctx = tableContext(state);
@@ -169,12 +170,8 @@ export const enterRow: StateCommand = ({ state, dispatch }) => {
     );
     return true;
   }
-  const next = ctx.row === 0 ? 2 : ctx.row + 1;
-  if (next >= ctx.lines.length) {
-    replaceTable(state, dispatch, ctx, T.formatTable(T.insertRow(t, t.rows.length)), { row: next, col: ctx.col });
-    return true;
-  }
-  replaceTable(state, dispatch, ctx, ctx.lines, { row: next, col: ctx.col }, "select");
+  const at = r === null ? 0 : r + 1;
+  replaceTable(state, dispatch, ctx, T.formatTable(T.insertRow(t, at)), { row: lineOfRow(at), col: ctx.col });
   return true;
 };
 
