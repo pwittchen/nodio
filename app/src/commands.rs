@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use nodio_core::index::{NoteEntry, TaskFilter};
 use nodio_core::markdown::{self, ImageMode, RenderOptions};
+use nodio_core::notes;
 use nodio_core::patch::Patch;
 use nodio_core::tables::{self, Sheets, TableAction};
 
@@ -251,6 +252,101 @@ pub fn create_note_titled(state: State<AppState>, dir: String, title: String) ->
     Ok(p)
 }
 
+/// A note created from a template or opened as the daily note.
+#[derive(Serialize)]
+pub struct CreatedNote {
+    pub path: String,
+    /// False: the daily note already existed and was only opened.
+    pub created: bool,
+}
+
+/// The workspace path of `name` in the templates folder, matched case-insensitively.
+fn template_path(ws: &workspace::Workspace, folder: &str, name: &str) -> Option<String> {
+    let want = if folder.is_empty() {
+        name.to_string()
+    } else {
+        format!("{folder}/{name}")
+    };
+    let idx = ws.index.read().ok()?;
+    idx.notes
+        .keys()
+        .find(|p| nodio_core::links::same_path(p, &want))
+        .cloned()
+}
+
+/// Today's daily note (SPEC §4.8): `<daily folder>/<date>.md`, created from the `Daily`
+/// template (else a `# date` heading) when it doesn't exist yet. `date` / `time` come from the
+/// UI's clock (`YYYY-MM-DD`, `HH:MM`).
+#[tauri::command]
+pub fn daily_note(state: State<AppState>, date: String, time: String) -> Res<CreatedNote> {
+    use nodio_core::templates;
+    if !templates::is_date(&date) {
+        return Err(format!("invalid date: {date}"));
+    }
+    let ws = state.ws()?;
+    let cfg = state.config().notes;
+    let folder = config::NotesCfg::folder(&cfg.daily_folder);
+    let path = if folder.is_empty() {
+        format!("{date}.md")
+    } else {
+        format!("{folder}/{date}.md")
+    };
+    let abs = fs_ops::resolve(&ws.root, &path)?;
+    if abs.exists() {
+        return Ok(CreatedNote {
+            path,
+            created: false,
+        });
+    }
+    let templates_folder = config::NotesCfg::folder(&cfg.templates_folder);
+    let template =
+        template_path(&ws, &templates_folder, "Daily.md").and_then(|p| ws.read_note(&p).ok());
+    let text = templates::daily_text(template.as_deref(), &date, &time);
+    if let Some(dir) = abs.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    fs_ops::write_note(&ws.root, &path, &text)?;
+    ws.rescan();
+    Ok(CreatedNote {
+        path,
+        created: true,
+    })
+}
+
+/// A new note in `dir` from the template note `template` (SPEC §4.8), its placeholders filled
+/// in. Named after its title when the template gives one, else `Untitled.md`.
+#[tauri::command]
+pub fn create_from_template(
+    state: State<AppState>,
+    dir: String,
+    template: String,
+    date: String,
+    time: String,
+) -> Res<CreatedNote> {
+    use nodio_core::templates::{Vars, expand};
+    let ws = state.ws()?;
+    let source = ws.read_note(&template)?;
+    let text = expand(
+        &source,
+        &Vars {
+            date: &date,
+            time: &time,
+            title: "",
+        },
+    );
+    let path = match notes::explicit_title(&text) {
+        Some(title) if notes::slug(&title).is_some() => {
+            fs_ops::create_note_titled(&ws.root, &dir, &title, Some(&text))?
+        }
+        _ => fs_ops::create_note(&ws.root, &dir, &text)?,
+    };
+    ws.rescan();
+    Ok(CreatedNote {
+        path,
+        created: true,
+    })
+}
+
 #[tauri::command]
 pub fn create_folder(state: State<AppState>, dir: String, name: String) -> Res<String> {
     let ws = state.ws()?;
@@ -259,7 +355,15 @@ pub fn create_folder(state: State<AppState>, dir: String, name: String) -> Res<S
     Ok(p)
 }
 
-fn after_rename(ws: &workspace::Workspace, old: &str, new: &str, user_named: bool) {
+/// Keeps the workspace state and index in step with a rename / move, then rewrites the links to
+/// what moved (`[notes] update_links`). Returns the number of notes whose links were updated.
+fn after_rename(
+    ws: &workspace::Workspace,
+    old: &str,
+    new: &str,
+    user_named: bool,
+    update_links: bool,
+) -> usize {
     if let Ok(mut s) = ws.state.lock() {
         s.rename_path(old, new);
         if user_named && !s.user_named.iter().any(|p| p == new) {
@@ -268,18 +372,38 @@ fn after_rename(ws: &workspace::Workspace, old: &str, new: &str, user_named: boo
     }
     ws.save_state();
     ws.rescan();
+    if update_links {
+        ws.relink(old, new).len()
+    } else {
+        0
+    }
+}
+
+/// "Updated links in 3 notes" after a rename or move the user made.
+fn links_notice(app: &AppHandle, count: usize) {
+    if count > 0 {
+        let notes = if count == 1 { "note" } else { "notes" };
+        notice(
+            app,
+            format!("Updated links in {count} {notes}"),
+            "info",
+            None,
+        );
+    }
 }
 
 #[tauri::command]
-pub fn rename(state: State<AppState>, path: String, name: String) -> Res<String> {
+pub fn rename(app: AppHandle, state: State<AppState>, path: String, name: String) -> Res<String> {
     let ws = state.ws()?;
     let new = fs_ops::rename(&ws.root, &path, &name)?;
-    after_rename(
+    let count = after_rename(
         &ws,
         &path,
         &new,
         fs_ops::is_note(std::path::Path::new(&new)),
+        state.config().notes.update_links,
     );
+    links_notice(&app, count);
     Ok(new)
 }
 
@@ -291,7 +415,8 @@ pub fn rename_from_title(
     previous: Option<String>,
 ) -> Res<Option<String>> {
     let ws = state.ws()?;
-    if !state.config().notes.rename_from_title {
+    let cfg = state.config();
+    if !cfg.notes.rename_from_title {
         return Ok(None);
     }
     if ws.state.lock().is_ok_and(|s| s.user_named.contains(&path)) {
@@ -300,20 +425,26 @@ pub fn rename_from_title(
     ws.write_note(&path, &text, true)?;
     let new = fs_ops::rename_from_title(&ws.root, &path, &text, previous.as_deref())?;
     if let Some(n) = &new {
-        after_rename(&ws, &path, n, false);
+        after_rename(&ws, &path, n, false, cfg.notes.update_links);
     }
     Ok(new)
 }
 
 #[tauri::command]
-pub fn move_entry(state: State<AppState>, path: String, dest_dir: String) -> Res<String> {
+pub fn move_entry(
+    app: AppHandle,
+    state: State<AppState>,
+    path: String,
+    dest_dir: String,
+) -> Res<String> {
     let ws = state.ws()?;
     let ws2 = ws.clone();
     let p2 = path.clone();
     let new = fs_ops::move_entry(&ws.root, &path, &dest_dir, &move |img| {
         ws2.image_referenced_by_others(img, &p2)
     })?;
-    after_rename(&ws, &path, &new, false);
+    let count = after_rename(&ws, &path, &new, false, state.config().notes.update_links);
+    links_notice(&app, count);
     Ok(new)
 }
 
@@ -533,13 +664,18 @@ pub async fn render_note(
     groups: Option<Vec<(String, String)>>,
 ) -> Res<nodio_core::Rendered> {
     let cfg = state.config();
+    let ws = state.ws()?;
     tauri::async_runtime::spawn_blocking(move || {
         let groups = groups.unwrap_or_default();
         let opts = RenderOptions {
             groups: &groups,
             ..render_opts(&cfg, &path)
         };
-        nodio_core::render(&text, &opts)
+        let mut r = nodio_core::render(&text, &opts);
+        if let Ok(idx) = ws.index.read() {
+            r.backlinks = idx.backlinks(&path);
+        }
+        r
     })
     .await
     .map_err(|e| e.to_string())
@@ -654,8 +790,25 @@ pub fn list_tasks(
     status: TaskFilter,
 ) -> Res<Vec<nodio_core::index::TaskItem>> {
     let ws = state.ws()?;
+    let templates = templates_prefix(&state.config());
     let idx = ws.index.read().map_err(|e| e.to_string())?;
-    Ok(idx.tasks(status, None))
+    let mut tasks = idx.tasks(status, None);
+    tasks.retain(|t| !in_templates(templates.as_deref(), &t.path));
+    Ok(tasks)
+}
+
+/// `Templates/`: the templates folder as a path prefix (`None`: templates at the root).
+fn templates_prefix(cfg: &Config) -> Option<String> {
+    let f = config::NotesCfg::folder(&cfg.notes.templates_folder);
+    (!f.is_empty()).then(|| format!("{f}/"))
+}
+
+/// Whether a note is a template: its checkboxes are not tasks (SPEC §4.8).
+fn in_templates(prefix: Option<&str>, path: &str) -> bool {
+    prefix.is_some_and(|p| {
+        path.get(..p.len())
+            .is_some_and(|h| nodio_core::links::same_path(h, p))
+    })
 }
 
 #[tauri::command]
@@ -737,12 +890,13 @@ pub struct HomeData {
 #[tauri::command]
 pub async fn home_data(state: State<'_, AppState>) -> Res<HomeData> {
     let ws = state.ws()?;
-    tauri::async_runtime::spawn_blocking(move || compute_home(&ws))
+    let templates = templates_prefix(&state.config());
+    tauri::async_runtime::spawn_blocking(move || compute_home(&ws, templates.as_deref()))
         .await
         .map_err(|e| e.to_string())
 }
 
-fn compute_home(ws: &workspace::Workspace) -> HomeData {
+fn compute_home(ws: &workspace::Workspace, templates: Option<&str>) -> HomeData {
     use chrono::{Duration, Local, NaiveDate, TimeZone};
     let git = crate::git::status(&ws.root);
     let today = Local::now().date_naive();
@@ -785,7 +939,8 @@ fn compute_home(ws: &workspace::Workspace) -> HomeData {
     let words: usize = notes.iter().map(|n| n.words).sum();
     let mut recent: Vec<&NoteEntry> = notes.clone();
     recent.sort_by_key(|a| std::cmp::Reverse(a.modified));
-    let all_tasks = idx.tasks(TaskFilter::All, None);
+    let mut all_tasks = idx.tasks(TaskFilter::All, None);
+    all_tasks.retain(|t| !in_templates(templates, &t.path));
     let tasks_open = all_tasks.iter().filter(|t| !t.checked).count();
     let day_of = |ms: i64| {
         Local

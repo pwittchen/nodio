@@ -16,6 +16,8 @@ test("rename from the context menu, then trash with undo", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect.poll(() => mockFile(page, "trips/Lisbon 2027.md")).toContain("# Lisbon");
   expect(await mockFile(page, "trips/Lisbon.md")).toBeUndefined();
+  // The link to it in Welcome.md follows the new name.
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain("See [Lisbon](trips/Lisbon%202027.md) for a trip plan.");
 
   // Title stays "Lisbon" (from the heading).
   const row = sidebar.getByRole("treeitem", { name: "Lisbon" });

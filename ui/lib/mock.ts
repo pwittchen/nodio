@@ -391,8 +391,31 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
     tables: tables.map(({ rows: _rows, ...t }) => t),
     words,
     large: false,
+    backlinks: [],
   };
 }
+
+/** Workspace path a relative link of `notePath` points to (no fragment), or null. */
+function resolveLink(notePath: string, href: string): string | null {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("#") || href.startsWith("/")) return null;
+  const parts = folderOf(notePath).split("/").filter(Boolean);
+  for (const seg of decodeURIComponent(href.split(/[#?]/)[0]).split("/")) {
+    if (seg === "..") parts.pop();
+    else if (seg && seg !== ".") parts.push(seg);
+  }
+  return parts.join("/") || null;
+}
+
+/** Relative path from a folder to a workspace path. */
+function relativeTo(dir: string, to: string): string {
+  const from = dir.split("/").filter(Boolean);
+  const target = to.split("/");
+  let common = 0;
+  while (common < from.length && common < target.length - 1 && from[common] === target[common]) common++;
+  return [...from.slice(common).map(() => ".."), ...target.slice(common)].join("/");
+}
+
+const LINK_RE = /(?<!!)\[[^\]]*\]\((<[^>]+>|[^)\s]+)/g;
 
 function slug(title: string): string {
   return title
@@ -432,7 +455,7 @@ export function installMock(): MockBackend {
       library_view: "list", strike_done_tasks: true, clickable_links: true, ui_font_size: 13, editor_full_width: false, preview_full_width: false, home_full_width: false,
     },
     sidebar: { sort: "name", show_other_files: false },
-    notes: { autosave: true, rename_from_title: true },
+    notes: { autosave: true, rename_from_title: true, update_links: true, daily_folder: "Daily", templates_folder: "Templates" },
     editor: {
       font_family: "mono", font_size: 15, line_height: 1.6, max_line_width: 72, line_numbers: false, line_wrapping: true,
       spell_check: true,
@@ -568,6 +591,46 @@ export function installMock(): MockBackend {
     }
   };
 
+  /** Notes linking to `path` (SPEC §4.2), as the Rust index does. */
+  const backlinksOf = (path: string): Rendered["backlinks"] => {
+    const out: Rendered["backlinks"] = [];
+    for (const [p, text] of files) {
+      if (p === path) continue;
+      const ls = lines(text);
+      const line = ls.findIndex((l) => [...l.matchAll(LINK_RE)].some((m) => resolveLink(p, m[1].replace(/^<|>$/g, "")) === path));
+      if (line >= 0) out.push({ path: p, title: titleOf(p, text), line, context: ls[line].trim() });
+    }
+    return out.sort((a, b) => a.title.localeCompare(b.title));
+  };
+
+  /** After `from` became `to`: rewrites links to what moved, and the moved notes' own links. */
+  const relink = (from: string, to: string) => {
+    const moved = (p: string) => (p === from ? to : p.startsWith(from + "/") ? to + p.slice(from.length) : null);
+    let count = 0;
+    for (const [path, text] of [...files]) {
+      const before = path === to ? from : path.startsWith(to + "/") ? from + path.slice(to.length) : path;
+      const next = text.replace(LINK_RE, (m, dest: string) => {
+        const angle = dest.startsWith("<");
+        const raw = angle ? dest.slice(1, -1) : dest;
+        const target = resolveLink(before, raw);
+        if (!target || !/\.md$/.test(target)) return m;
+        const now = moved(target) ?? target;
+        if (resolveLink(path, raw) === now) return m;
+        const hash = raw.includes("#") ? raw.slice(raw.indexOf("#")) : "";
+        const rel = relativeTo(folderOf(path), now);
+        return m.slice(0, m.length - dest.length) + (angle ? `<${rel}${hash}>` : rel.replace(/ /g, "%20") + hash);
+      });
+      if (next !== text) {
+        files.set(path, next);
+        count++;
+      }
+    }
+    if (count) setTimeout(() => emit("notice", { message: `Updated links in ${count} ${count === 1 ? "note" : "notes"}`, kind: "info", action: null }), 0);
+  };
+
+  const templatesFolder = () => config.notes.templates_folder.replace(/^\/+|\/+$/g, "");
+  const isTemplate = (path: string) => !!templatesFolder() && path.toLowerCase().startsWith(templatesFolder().toLowerCase() + "/");
+
   const tableAction = (text: string, index: number, action: TableAction): Patch | null => {
     const t = findTables(text)[index];
     if (!t) return null;
@@ -696,6 +759,28 @@ export function installMock(): MockBackend {
       fsChanged([path], true);
       return path;
     },
+    daily_note: (a) => {
+      const dir = config.notes.daily_folder.replace(/^\/+|\/+$/g, "");
+      const path = dir ? `${dir}/${a.date}.md` : `${a.date}.md`;
+      if (files.has(path)) return { path, created: false };
+      const tpl = templatesFolder() ? files.get(`${templatesFolder()}/Daily.md`) : undefined;
+      const fill = (t: string) => t.replace(/\{\{\s*(date|time|title)\s*\}\}/gi, (_m, k: string) => (k.toLowerCase() === "time" ? a.time : a.date));
+      put(path, tpl !== undefined ? fill(tpl) : `# ${a.date}\n\n`);
+      if (dir) folders.add(dir);
+      fsChanged([path], true);
+      return { path, created: true };
+    },
+    create_from_template: (a) => {
+      const tpl = files.get(a.template);
+      if (tpl === undefined) throw new Error("No such template");
+      const text = tpl.replace(/\{\{\s*(date|time|title)\s*\}\}/gi, (_m, k: string) => ({ date: a.date, time: a.time, title: "" })[k.toLowerCase() as "date"]);
+      const h = /^#\s+(.+)$/m.exec(text);
+      const s = h ? slug(h[1]) : "";
+      const path = s ? unique(a.dir, s, "_") : unique(a.dir, "Untitled");
+      put(path, text);
+      fsChanged([path], true);
+      return { path, created: true };
+    },
     create_folder: (a) => {
       const path = a.dir ? `${a.dir}/${a.name}` : a.name;
       folders.add(path);
@@ -708,11 +793,13 @@ export function installMock(): MockBackend {
       const next = isNote ? (dir ? `${dir}/${a.name}.md` : `${a.name}.md`) : dir ? `${dir}/${a.name}` : a.name;
       if (next !== a.path && (files.has(next) || folders.has(next))) throw new Error(`“${a.name}” already exists`);
       movePath(a.path, next);
+      if (config.notes.update_links) relink(a.path, next);
       fsChanged([a.path, next], true);
       return next;
     },
     rename_from_title: (a) => {
       const stem = a.path.split("/").pop()!.replace(/\.(md|markdown)$/, "");
+      if (/^\d{4}-\d{2}-\d{2}$/.test(stem)) return null; // a daily note keeps its name
       const follows =
         /^Untitled( \d+)?$/.test(stem) || (a.previous != null && slug(titleOf(a.path, a.previous)) === stem.replace(/ /g, "_"));
       if (!follows) return null;
@@ -732,6 +819,7 @@ export function installMock(): MockBackend {
       const next = a.destDir ? `${a.destDir}/${name}` : name;
       if (next === a.path) return next;
       movePath(a.path, next);
+      if (config.notes.update_links) relink(a.path, next);
       fsChanged([a.path, next], true);
       return next;
     },
@@ -788,7 +876,7 @@ export function installMock(): MockBackend {
     },
     download_remote_images: () => null,
     weather: () => ({ city: "Lisbon", temperature: 17.6, high: 19.2, low: 12.4, code: 2, is_day: true }),
-    render_note: (a) => renderMarkdown(a.text, a.path, a.groups ?? []),
+    render_note: (a) => ({ ...renderMarkdown(a.text, a.path, a.groups ?? []), backlinks: backlinksOf(a.path) }),
     toggle_task: (a) => {
       const l = lines(a.text)[a.line];
       const t = l !== undefined ? TASK_RE.exec(l) : null;
@@ -840,7 +928,7 @@ export function installMock(): MockBackend {
     },
     home_data: (): HomeData => {
       const ns = notes();
-      const ts = tasks();
+      const ts = tasks().filter((t) => !isTemplate(t.path));
       const activity: ActivityDay[] = [];
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -879,7 +967,7 @@ export function installMock(): MockBackend {
         git,
       };
     },
-    list_tasks: (a) => tasks().filter((t) => a.status === "all" || (a.status === "done") === t.checked),
+    list_tasks: (a) => tasks().filter((t) => !isTemplate(t.path) && (a.status === "all" || (a.status === "done") === t.checked)),
     git_status: () => git,
     git_files: () => structuredClone(gitFiles),
     git_sync_plan: (): GitSyncPlan => {

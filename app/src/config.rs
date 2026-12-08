@@ -119,6 +119,12 @@ impl Default for SidebarCfg {
 pub struct NotesCfg {
     pub autosave: bool,
     pub rename_from_title: bool,
+    /// Renaming or moving a note or folder rewrites the links to it (SPEC §4.2).
+    pub update_links: bool,
+    /// Folder of the daily notes (SPEC §4.8), relative to the workspace; `""`: the root.
+    pub daily_folder: String,
+    /// Folder of the note templates (SPEC §4.8), relative to the workspace.
+    pub templates_folder: String,
 }
 
 impl Default for NotesCfg {
@@ -126,7 +132,17 @@ impl Default for NotesCfg {
         NotesCfg {
             autosave: true,
             rename_from_title: true,
+            update_links: true,
+            daily_folder: "Daily".into(),
+            templates_folder: "Templates".into(),
         }
+    }
+}
+
+impl NotesCfg {
+    /// A configured folder as a workspace-relative path (`/` trimmed, `""`: the root).
+    pub fn folder(path: &str) -> String {
+        path.trim().trim_matches('/').to_string()
     }
 }
 

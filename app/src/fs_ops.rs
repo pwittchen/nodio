@@ -201,6 +201,11 @@ pub fn rename_from_title(
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
+    // A dated file (`2026-12-08.md`, a daily note, SPEC §4.8) keeps its name: Open Today's Note
+    // finds it by that name.
+    if nodio_core::templates::is_date(&stem) {
+        return Ok(None);
+    }
     let follows = notes::is_untitled(&stem)
         || previous.is_some_and(|p| notes::stem_follows(&stem, &notes::title(p, &stem)));
     if !follows {
@@ -586,6 +591,18 @@ mod tests {
                 .unwrap()
                 .as_deref(),
             Some("Other_trip_2.md")
+        );
+        // A daily note keeps its dated name when its heading is edited.
+        std::fs::write(d.path().join("2026-12-08.md"), "# 2026-12-08\n").unwrap();
+        assert_eq!(
+            rename_from_title(
+                d.path(),
+                "2026-12-08.md",
+                "# 2026-12-08 Tuesday\n",
+                Some("# 2026-12-08\n")
+            )
+            .unwrap(),
+            None
         );
     }
 

@@ -30,6 +30,10 @@ export interface EditorHost {
   functions(): Promise<FunctionInfo[]>;
   /** Table ids + headers of the current note for autocomplete (from the last render). */
   tables(): Rendered["tables"];
+  /** Notes `[[` link autocomplete offers (SPEC §4.2): workspace path and title. */
+  linkTargets(): { path: string; title: string }[];
+  /** Workspace path of the open note (links are relative to it); null: none / not a note. */
+  notePath(): string | null;
   /** Open the command palette pre-filtered (e.g. slash menu "Image…" → pickImage instead). */
   notify(message: string): void;
 }

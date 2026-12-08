@@ -91,7 +91,7 @@ the libraries do no I/O beyond what `nodio-core` needs to walk a workspace.
 |-------|-------------------|---------------------|
 | `nodio-sheet` | `chrono` | `Workbook::new(tables, locale).evaluate()`, `eval_formula`, `format_value`, `functions()`, `matches_criterion` |
 | `nodio-chart` | — | `parse_spec(src)`, `render(...)`, `sparkline(values)` |
-| `nodio-core`  | `pulldown-cmark`, `ammonia` | `render(text, opts) -> Rendered`, `Patch`, `tables::*`, `check`, `index::Index` |
+| `nodio-core`  | `pulldown-cmark`, `ammonia` | `render(text, opts) -> Rendered`, `Patch`, `tables::*`, `check`, `index::Index`, `links`, `templates` |
 | `app`         | `tauri`, `notify`, `gix`, `rmcp`, `axum`, `tokio`, `trash`, `ureq`, `security-framework` | `main.rs` |
 
 `nodio-sheet` and `nodio-chart` each declare a **public contract** at the top of their `lib.rs`.

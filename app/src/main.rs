@@ -120,6 +120,8 @@ fn main() {
             commands::write_note,
             commands::create_note,
             commands::create_note_titled,
+            commands::daily_note,
+            commands::create_from_template,
             commands::create_folder,
             commands::rename,
             commands::rename_from_title,

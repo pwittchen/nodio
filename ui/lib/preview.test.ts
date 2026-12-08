@@ -46,7 +46,7 @@ const tables: TableInfo[] = [
   { index: 0, id: "table1", start_line: 4, end_line: 9, directive_line: null, headers: ["Item", "Amount", "Paid"], kinds: ["text", "number", "text"], has_summary: true, options: [null, null, null] },
 ];
 
-const rendered = (html = HTML, t = tables): Rendered => ({ html, title: "Title", headings: [], tables: t, words: 3, large: false });
+const rendered = (html = HTML, t = tables): Rendered => ({ html, title: "Title", headings: [], tables: t, words: 3, large: false, backlinks: [] });
 
 function setup() {
   const container = document.createElement("div");
@@ -98,6 +98,33 @@ describe("preview delegation", () => {
     expect(container.querySelector(".markdown-body h1")?.textContent).toBe("Title");
     expect(container.querySelectorAll(".nodio-table-tools button")).toHaveLength(6);
     expect(container.querySelectorAll(".nodio-chart-tools button")).toHaveLength(4);
+  });
+
+  it("lists backlinks below the content; a click opens the note, never edits", () => {
+    const { container, host, preview } = setup();
+    expect(container.querySelector(".nodio-backlinks")).toBeNull();
+    preview.setEditable(true);
+    preview.update(
+      {
+        ...rendered(),
+        backlinks: [
+          { path: "Home.md", title: "Home", line: 3, context: "- [ ] see [the plan](notes/a.md) **today**" },
+          { path: "x/Log.md", title: "Log", line: 0, context: "[a](../notes/a.md)" },
+        ],
+      },
+      "notes/a.md",
+    );
+    const section = container.querySelector(".markdown-body > .nodio-backlinks:last-child")!;
+    expect(section.querySelector(".nodio-backlinks-title")?.textContent).toBe("Linked from 2 notes");
+    const links = Array.from(section.querySelectorAll<HTMLElement>("[data-backlink]"));
+    expect(links.map((a) => [a.dataset.backlink, a.querySelector(".nodio-backlink-context")?.textContent])).toEqual([
+      ["Home.md", "see the plan today"],
+      ["x/Log.md", "a"],
+    ]);
+    click(links[1]);
+    expect(host.onOpenNote).toHaveBeenCalledWith("x/Log.md");
+    click(section.querySelector(".nodio-backlinks-title")!);
+    expect(container.querySelector(".nodio-block-edit")).toBeNull();
   });
 
   it("task checkbox click toggles via the host", () => {

@@ -932,6 +932,73 @@
   display: none;
 }
 
+/* "Linked from" (SPEC §4.2): notes linking to this one, after the content. */
+.markdown-body .nodio-backlinks {
+  margin-top: 3em;
+  padding-top: 1em;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, sans-serif);
+  font-size: 0.8125em;
+}
+
+.markdown-body .nodio-backlinks-title {
+  margin-bottom: 0.5em;
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.markdown-body .nodio-backlinks-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.markdown-body .nodio-backlinks-list li {
+  margin: 0;
+}
+
+.markdown-body .nodio-backlink {
+  display: flex;
+  gap: 0.75em;
+  align-items: baseline;
+  min-width: 0;
+  margin: 0 -0.5em;
+  padding: 0.3em 0.5em;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.markdown-body .nodio-backlink:hover {
+  background: var(--hover);
+  text-decoration: none;
+}
+
+/* Backlinks stay clickable with `[ui] clickable_links = false`. */
+.links-off .markdown-body a.nodio-backlink {
+  cursor: pointer;
+}
+
+.markdown-body .nodio-backlink-title {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-body .nodio-backlink-context {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Below the content (over the body's bottom padding): a click adds text at the end. */
 .nodio-append {
   position: relative;

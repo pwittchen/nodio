@@ -57,6 +57,8 @@ pub struct Rendered {
     pub tables: Vec<TableInfo>,
     pub words: usize,
     pub large: bool,
+    /// Notes linking to this one (SPEC §4.2): filled in by the app from the workspace index.
+    pub backlinks: Vec<crate::links::Backlink>,
 }
 
 /// How images are referenced in the output.
@@ -108,6 +110,7 @@ pub fn render(text: &str, opts: &RenderOptions) -> Rendered {
             tables: Vec::new(),
             words: crate::notes::word_count(text),
             large: true,
+            backlinks: Vec::new(),
         };
     }
     let sheets = Sheets::analyze(text, &opts.locale);
@@ -140,6 +143,7 @@ pub fn render(text: &str, opts: &RenderOptions) -> Rendered {
         tables,
         words: crate::notes::word_count(text),
         large: false,
+        backlinks: Vec::new(),
     }
 }
 

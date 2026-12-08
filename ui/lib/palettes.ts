@@ -1,12 +1,12 @@
 // Sources for the palette panel (SPEC §5.5): commands, quick open, search, headings,
-// themes / appearance (live preview), move to folder, export, sort column.
+// themes / appearance (live preview), move to folder, export, sort column, note templates.
 
 import { api, type Mode } from "./api";
 import { paletteCommands, pushRecent } from "./commands";
 import { fuzzyFilter, fuzzyMatch, rangesToIndices } from "./fuzzy";
 import type { App } from "./stores.svelte";
 import { BUILTIN_THEME } from "./theme";
-import { debounce, errorMessage, folderOf } from "./util";
+import { debounce, errorMessage, folderOf, stemTitle } from "./util";
 
 export type PaletteKind =
   | "commands"
@@ -17,7 +17,8 @@ export type PaletteKind =
   | "appearance"
   | "move"
   | "export"
-  | "sort_column";
+  | "sort_column"
+  | "templates";
 
 export interface PaletteItem {
   key: string;
@@ -86,6 +87,8 @@ export function buildPalette(app: App, kind: PaletteKind): PaletteSource {
       return exportSource(app);
     case "sort_column":
       return sortSource(app);
+    case "templates":
+      return templatesSource(app);
   }
 }
 
@@ -334,6 +337,38 @@ function moveSource(app: App): PaletteSource {
               label: f || `${app.workspace?.name ?? "Workspace"} (root)`,
               marks: f ? match.indices : [],
               run: () => app.moveEntry(path, f),
+            })),
+        },
+      ];
+    },
+  };
+}
+
+/** A template's name: its title, or its file name when the title is a placeholder (`# {{title}}`). */
+const templateName = (n: { path: string; title: string }) => (n.title.includes("{{") || !n.title.trim() ? stemTitle(n.path) : n.title);
+
+/** New Note from Template… (SPEC §4.8): the notes of the templates folder. */
+function templatesSource(app: App): PaletteSource {
+  let templates: ReturnType<App["templates"]> | null = null;
+  const folder = app.templatesFolder();
+  return {
+    kind: "templates",
+    placeholder: "New note from template…",
+    empty: folder ? `No templates: add notes to the “${folder}” folder` : "No templates folder set in Settings",
+    hints: baseHints,
+    async sections(query) {
+      // The index as it is now (a template may have just been added).
+      templates ??= app.templates(await api.listNotes().catch(() => app.notes));
+      return [
+        {
+          items: fuzzyFilter(templates, query, templateName)
+            .slice(0, MAX)
+            .map(({ item: n, match }) => ({
+              key: n.path,
+              label: templateName(n),
+              marks: match.indices,
+              detail: n.path.slice(folder.length + 1).includes("/") ? folderOf(n.path.slice(folder.length + 1)) : undefined,
+              run: () => app.newNoteFromTemplate(n.path),
             })),
         },
       ];

@@ -38,7 +38,16 @@ export interface Config {
     home_full_width: boolean;
   };
   sidebar: { sort: "name" | "modified"; show_other_files: boolean };
-  notes: { autosave: boolean; rename_from_title: boolean };
+  notes: {
+    autosave: boolean;
+    rename_from_title: boolean;
+    /** Renaming / moving a note or folder rewrites the links to it (SPEC §4.2). */
+    update_links: boolean;
+    /** Folder of the daily notes, workspace-relative ("" = the root) (SPEC §4.8). */
+    daily_folder: string;
+    /** Folder of the note templates, workspace-relative (SPEC §4.8). */
+    templates_folder: string;
+  };
   editor: {
     font_family: string; // "mono" | "system" | a font name
     font_size: number;
@@ -177,6 +186,22 @@ export interface Rendered {
   words: number;
   /** True when the note is over ~5MB and was rendered as plain text (SPEC §6). */
   large: boolean;
+  /** Notes linking to this one, by title (SPEC §4.2). */
+  backlinks: Backlink[];
+}
+
+/** A note linking to the open one, with its first linking line (0-based) and that line's text. */
+export interface Backlink {
+  path: string;
+  title: string;
+  line: number;
+  context: string;
+}
+
+/** A note made by `dailyNote` / `createFromTemplate`; `created` is false for an existing daily note. */
+export interface CreatedNote {
+  path: string;
+  created: boolean;
 }
 
 /*
@@ -404,6 +429,11 @@ export const api = {
   createNote: (dir: string) => invoke<string>("create_note", { dir }),
   /** Create a note with a given title (quick open "Create note …"). */
   createNoteTitled: (dir: string, title: string) => invoke<string>("create_note_titled", { dir, title }),
+  /** Today's daily note, created from the Daily template when missing (SPEC §4.8). */
+  dailyNote: (date: string, time: string) => invoke<CreatedNote>("daily_note", { date, time }),
+  /** A new note in `dir` from a template note, placeholders filled in (SPEC §4.8). */
+  createFromTemplate: (dir: string, template: string, date: string, time: string) =>
+    invoke<CreatedNote>("create_from_template", { dir, template, date, time }),
   createFolder: (dir: string, name: string) => invoke<string>("create_folder", { dir, name }),
   /** Rename a note / folder; for notes `name` is without extension. Returns the new path. */
   rename: (path: string, name: string) => invoke<string>("rename", { path, name }),

@@ -7,6 +7,7 @@ import { OPTION_COLORS, type CalcFunc, type ColumnOption, type Rendered, type Ta
 import { icons } from "./editor/icons";
 import { cellSource } from "./editor/table";
 import type { MountPreview, PreviewHandle, PreviewHost } from "./editor/types";
+import { plainInline } from "./util";
 
 // ───────────────────────────── pure helpers ─────────────────────────────
 
@@ -368,9 +369,32 @@ class Preview implements PreviewHandle {
     this.decorate(rendered);
     // An empty note shows where to click to write.
     this.tail.classList.toggle("empty", !this.body.textContent?.trim() && !this.body.querySelector("img, svg, hr, table"));
+    this.showBacklinks(rendered.backlinks ?? []);
     this.container.scrollTop = scrollTop;
     this.anchors = null;
     if (cell && this.cell === cell) this.reattachCell(cell);
+  }
+
+  /** "Linked from" (SPEC §4.2): the notes linking to this one, below its content. */
+  private showBacklinks(links: Rendered["backlinks"]) {
+    if (links.length === 0) return;
+    const section = el("section", "nodio-backlinks", { "aria-label": "Linked from" });
+    const title = el("div", "nodio-backlinks-title");
+    title.textContent = `Linked from ${links.length === 1 ? "1 note" : `${links.length} notes`}`;
+    const list = el("ul", "nodio-backlinks-list");
+    for (const b of links) {
+      const a = el("a", "nodio-backlink", { href: "#", "data-backlink": b.path, title: b.path });
+      const name = el("span", "nodio-backlink-title");
+      name.textContent = b.title;
+      const context = el("span", "nodio-backlink-context");
+      context.textContent = plainInline(b.context.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|#{1,6}\s+|>\s*)/, ""));
+      a.append(name, context);
+      const li = el("li", "");
+      li.append(a);
+      list.append(li);
+    }
+    section.append(title, list);
+    this.body.append(section);
   }
 
   private headerSig(table: Element, index: number, rendered: Rendered): string {
@@ -531,6 +555,17 @@ class Preview implements PreviewHandle {
     const target = e.target as Element | null;
     if (!target || !(target instanceof Element)) return;
     if (this.menu?.contains(target)) return;
+
+    // Backlinks open the linking note; the section is never edited.
+    const backlinks = target.closest<HTMLElement>(".nodio-backlinks");
+    if (backlinks) {
+      const link = target.closest<HTMLElement>("[data-backlink]");
+      if (link?.dataset.backlink) {
+        e.preventDefault();
+        this.host.onOpenNote(link.dataset.backlink);
+      }
+      return;
+    }
 
     const tool = target.closest<HTMLElement>("[data-tool]");
     if (tool && this.body.contains(tool)) {

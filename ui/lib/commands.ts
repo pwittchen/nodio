@@ -53,6 +53,8 @@ export const commands: Command[] = [
   // ── notes & folders
   { id: "new_note", title: "New Note", shortcut: "⌘N", menu: true, when: ws, run: (c) => c.newNote() },
   { id: "new_folder", title: "New Folder", shortcut: "⌘⇧N", menu: true, when: ws, run: (c) => c.newFolder() },
+  { id: "daily_note", title: "Open Today’s Note", shortcut: "⌘⇧T", menu: true, when: ws, run: (c) => c.openDailyNote() },
+  { id: "new_from_template", title: "New Note from Template…", menu: true, when: ws, run: (c) => c.togglePalette("templates") },
   { id: "close_note", title: "Close Note", shortcut: "⌘W", menu: true, when: note, run: (c) => c.closeNote() },
   { id: "save", title: "Save", shortcut: "⌘S", menu: true, when: note, run: (c) => c.saveNow() },
   { id: "pin_note", title: "Pin / Unpin Note", shortcut: "⌘⇧D", when: textNote, run: (c) => c.togglePin(c.currentPath!) },
@@ -150,7 +152,7 @@ export function pushRecent(recent: string[], id: string): string[] {
 
 /** Ids the native menu sends (events.menu); each must be a registry id. */
 export const MENU_IDS = [
-  "about", "settings", "check_for_updates", "new_note", "new_folder", "open_workspace", "quick_open", "close_note", "save",
+  "about", "settings", "check_for_updates", "new_note", "new_folder", "daily_note", "new_from_template", "open_workspace", "quick_open", "close_note", "save",
   "export_html", "export_pdf", "export_csv", "find", "replace", "toggle_sidebar", "toggle_preview", "read_mode",
   "focus_mode", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
   "switch_appearance", "insert_image", "insert_table", "insert_chart", "insert_emoji", "back", "forward", "go_to_heading",

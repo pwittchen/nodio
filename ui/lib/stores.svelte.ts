@@ -51,6 +51,7 @@ import {
   gitStatusOf,
   isImagePath,
   isInside,
+  isoDate,
   isUntitled,
   naturalCompare,
   remapPath,
@@ -146,7 +147,7 @@ export function defaultConfig(): Config {
       home_full_width: false,
     },
     sidebar: { sort: "name", show_other_files: false },
-    notes: { autosave: true, rename_from_title: true },
+    notes: { autosave: true, rename_from_title: true, update_links: true, daily_folder: "Daily", templates_folder: "Templates" },
     editor: {
       font_family: "mono",
       font_size: 15,
@@ -892,6 +893,8 @@ export class App {
       formatTables: (text, skipLine) => api.formatTables(text, skipLine),
       functions: () => (this.functionsCache ??= api.functions().catch(() => [])),
       tables: () => this.rendered?.tables ?? [],
+      linkTargets: () => this.notes,
+      notePath: () => (this.currentPath && !this.isConfigNote ? this.currentPath : null),
       notify: (message) => this.toast(message),
     };
   }
@@ -1365,6 +1368,62 @@ export class App {
       if (await this.openNote(path)) {
         await tick();
         this.editor?.cursorToEndOfFirstLine();
+        this.editor?.focus();
+      }
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** Today's daily note (SPEC §4.8): opened, or created from the Daily template first. */
+  async openDailyNote(): Promise<void> {
+    if (!this.workspace) return;
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    try {
+      const { path, created } = await api.dailyNote(isoDate(now), time);
+      if (created) await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      if (await this.openNote(path)) {
+        await tick();
+        // A new daily note: the cursor at its end, ready to write.
+        if (created && this.editor) this.editor.revealLine(this.editor.getText().split("\n").length - 1, Infinity);
+        this.editor?.focus();
+      }
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** The templates folder, workspace-relative (`[notes] templates_folder`). */
+  templatesFolder(): string {
+    return this.config.notes.templates_folder.trim().replace(/^\/+|\/+$/g, "");
+  }
+
+  /** The notes of the templates folder (SPEC §4.8), by title. */
+  templates(notes: NoteMeta[] = this.notes): NoteMeta[] {
+    const folder = this.templatesFolder().toLowerCase();
+    if (!folder) return [];
+    return notes
+      .filter((n) => n.path.toLowerCase().startsWith(folder + "/"))
+      .sort((a, b) => naturalCompare(a.path, b.path));
+  }
+
+  /** New Note from Template… (SPEC §4.8): a note in the target folder from `template`. */
+  async newNoteFromTemplate(template: string, dir: string = this.targetFolder()): Promise<void> {
+    if (!this.workspace) return;
+    if (!(await this.leaveCurrent())) return;
+    // A note made from a template doesn't land in the templates folder itself.
+    if (isInside(dir, this.templatesFolder()) && this.templatesFolder()) dir = "";
+    const now = new Date();
+    const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    try {
+      const { path } = await api.createFromTemplate(dir, template, isoDate(now), time);
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      if (dir) this.expand(dir, true);
+      if (await this.openNote(path)) {
+        await tick();
+        // An empty title (`# {{title}}`): type it, as in a new note.
+        if (/^#\s*$/.test(this.editor?.getText().split("\n")[0] ?? "")) this.editor?.cursorToEndOfFirstLine();
         this.editor?.focus();
       }
     } catch (e) {

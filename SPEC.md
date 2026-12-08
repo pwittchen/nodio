@@ -108,7 +108,8 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   `⌘S`). Slug rules: keep letters/digits/`-`; spaces and separators become one `_` (file names
   carry no spaces), max 80 chars, unique within the folder (`_2`, `_3`, …). Off with
   `[notes] rename_from_title = false`. A note that was ever
-  renamed by the user is never renamed automatically again.
+  renamed by the user is never renamed automatically again, nor is a note named as a date
+  (`2026-12-08.md`, a daily note, 4.8).
 - **Autosave**: on by default — 600ms after typing pauses, on switching notes, on losing focus
   and on quit. Writes are atomic (temp file + rename). `[notes] autosave = false` brings back
   `⌘S` with an unsaved-changes dialog.
@@ -125,6 +126,25 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   them does nothing (with editing in the preview on, a click edits the block).
 - Front matter (`---` YAML block at the top) is optional, preserved untouched, hidden from the
   preview, and only `title` and `tags` are read (tags show in the library and are searchable).
+- **Links between notes** are plain relative Markdown links (`[Budget](../work/Budget.md#q1)`),
+  so they work on GitHub and in any editor; nodio adds no link syntax of its own.
+  - **Inserting:** typing `[[` in the editor lists the workspace's notes (fuzzy by title, then
+    path; the open note left out; part of smart Markdown). Accepting inserts `[Title](path)`
+    relative to the open note: spaces and parentheses percent-encoded, brackets in the title
+    escaped; a `]]` right after the cursor is replaced too. Never in code.
+  - **Backlinks:** the preview ends with **Linked from N notes**, every note linking to the open
+    one (sorted by title) with the first line that does, as plain text. A click opens that note.
+    It is computed from the index (each note's resolved links to `.md` files, inline links and
+    reference definitions alike), is part of the preview only (never written, never exported)
+    and stays clickable with `clickable_links = false`.
+  - **Renames and moves keep links working** (`[notes] update_links`, on by default, Settings →
+    General): renaming or moving a note or folder, from the sidebar, the palette, the title
+    rename or over MCP / the CLI, rewrites every link to what moved in the other notes, and the
+    moved notes' own relative links to notes that didn't move. Only link destinations change:
+    `#fragment`s, `<…>` brackets and percent-encoding are kept; the rest of each line is
+    untouched. A toast says how many notes changed ("Updated links in 3 notes"; not for the
+    automatic rename from the title). Notes open with unsaved edits get the "Changed on disk"
+    banner, as for any external change. Paths are compared case-insensitively (macOS disks).
 
 ### 4.3 Folders
 - Folders are plain directories. Create (sidebar `+` menu, context menu, palette), rename, move
@@ -252,7 +272,7 @@ agents can read and work with the notes of the open workspace.
   | `update_note(path, content \| patch)` | write | Replace the whole note or apply a text patch |
   | `append_to_note(path, content)` | write | Append Markdown at the end of a note |
   | `toggle_task(path, line, expected_text)` | write | Same safe toggle as 8.2 |
-  | `move_note(path, dest_folder)` | write | Move with images (4.4) |
+  | `move_note(path, dest_folder)` | write | Move with images (4.4); links follow (4.2, `[notes] update_links`) |
 
   Notes are also exposed as **resources** (`nodio://note/<relative path>`), with
   subscriptions driven by the file watcher, and the syntax guide as `nodio://guide/syntax`.
@@ -296,7 +316,7 @@ writable.
   | `toggle <note> <line>` | The safe toggle of 8.2 |
   | `new <title> [--folder F] [--open]` | New note (4.2 naming); content from stdin when piped |
   | `append <note> [text]`, `write <note>` | Append text or stdin; replace with stdin |
-  | `move <note> <folder>` | Move with images (4.4) |
+  | `move <note> <folder>` | Move with images (4.4); links follow (4.2) |
   | `check <note \| ->` | Problems as in `check_note`; exit code 1 when there are any |
   | `table <note> [table] [--csv]` | A table's computed values (aligned text, CSV or JSON) |
   | `eval <note> <formula>` | A formula in the scope of the note's tables (`=` optional) |
@@ -313,6 +333,27 @@ writable.
   `error: …`). When nothing answers, it starts the app (`open` on the bundle) and retries for up
   to 20s. The app keeps the request until the UI picks it up (also at startup), switches
   workspace when needed and opens the note.
+
+### 4.8 Daily notes & templates
+- **Templates** are ordinary notes in the templates folder (`[notes] templates_folder`, default
+  `Templates`, Settings → General; `""` turns templates off). They show in the sidebar like any
+  note, but their checkboxes are not tasks (home Tasks widget, task list).
+- **Placeholders**, filled in when a note is made from a template: `{{date}}` (`YYYY-MM-DD`),
+  `{{time}}` (`HH:MM`, 24-hour) and `{{title}}` — case-insensitive, spaces inside the braces
+  allowed; other `{{…}}` stay as written. Date and time come from the Mac's clock.
+- **New Note from Template…** (palette, File menu) lists the templates (by title, or by file
+  name when the title is a placeholder such as `# {{title}}`) and creates a note in the folder
+  of 4.2's New note (never inside the templates folder itself; the root then), with
+  `{{title}}` empty: a template starting with `# {{title}}` opens with the cursor in that empty
+  heading, as a new note, and is named from it (4.2). A template with a fixed heading names the
+  note after it (slug rules, `_2` when taken).
+- **Open Today's Note** (`⌘⇧T`, File menu, palette) opens `<daily folder>/<YYYY-MM-DD>.md`
+  (`[notes] daily_folder`, default `Daily`; `""` = the root), creating it (and its folder) on
+  first use from the `Daily.md` template of the templates folder (matched case-insensitively;
+  `{{title}}` = the date), else with a `# YYYY-MM-DD` heading. A new daily note opens with the
+  cursor at its end; an existing one is only opened, never rewritten. A note whose file name
+  is a date (`YYYY-MM-DD.md`) is never renamed from its title (4.2), so editing the daily
+  note's heading keeps it findable.
 
 ## 5. Window & Layout
 
@@ -998,6 +1039,8 @@ nodio/
 │   │       ├── tasks.rs       # task list extraction + safe toggle (line + text check)
 │   │       ├── tables.rs      # GFM table model, directive parsing, formatting / alignment
 │   │       ├── images.rs      # .img paths, references, move / orphan detection
+│   │       ├── links.rs       # links between notes: find, rewrite on rename / move, backlinks
+│   │       ├── templates.rs   # template placeholders, daily note text
 │   │       ├── index.rs       # workspace index: titles, tags, tasks, stats, full-text
 │   │       └── sanitize.rs    # ammonia policy (+ SVG allow-list for charts)
 │   ├── nodio-sheet/           # formula lexer/parser, values, functions, dependency graph, formats
@@ -1063,11 +1106,12 @@ nodio/
 | `list_tree() -> Tree` | Folders and notes with titles |
 | `read_note(path) -> String` / `write_note(path, text)` | Atomic read / write |
 | `create_note(dir) -> path` / `create_folder(dir, name)` | Create |
-| `rename(path, name)` / `move_entry(path, dest_dir)` | Rename / move (images follow) |
+| `daily_note(date, time) -> CreatedNote` / `create_from_template(dir, template, date, time)` | Daily notes & templates (4.8) |
+| `rename(path, name)` / `move_entry(path, dest_dir)` | Rename / move (images and links follow) |
 | `trash(path, with_images)` | Move to macOS Trash |
 | `import_image(note, bytes \| path) -> rel_path` | Save into `<note dir>/.img/` |
 | `unused_images() -> Vec<Image>` | For Clean Up Unused Images |
-| `render_note(text, path) -> Rendered` | HTML + table / chart / task maps |
+| `render_note(text, path) -> Rendered` | HTML + table / chart / task maps, backlinks |
 | `toggle_task(text, line) -> Patch` | Checkbox toggle patch for the buffer |
 | `toggle_task_on_disk(path, line, expected)` | Home Tasks widget (file not open) |
 | `table_action(text, table, action) -> Patch` | Σ row, calculate, format, insert chart, sort, format table |
@@ -1133,6 +1177,9 @@ show_other_files = false
 [notes]
 autosave = true
 rename_from_title = true
+update_links = true              # renaming / moving a note or folder rewrites the links to it (4.2)
+daily_folder = "Daily"           # daily notes (4.8); "" = the workspace root
+templates_folder = "Templates"   # note templates (4.8); "" = none
 
 [editor]
 font_family = "mono"             # "mono" | "system" | font names
@@ -1177,6 +1224,7 @@ open note, note history, library sort / filters, recent palette commands.
 | Search all notes               | `⌘⇧F`           |
 | Go to heading                  | `⌘⇧R`           |
 | New note / new folder          | `⌘N` / `⌘⇧N`    |
+| Open today's note              | `⌘⇧T`           |
 | Close note (→ home)            | `⌘W`            |
 | Home                           | `⌘⇧H`           |
 | Library                        | `⌘⇧Y`           |
@@ -1244,13 +1292,13 @@ open note, note history, library sort / filters, recent palette commands.
 
 ## 17. Future Ideas (post-v1)
 - Tabs / multiple windows; split view of two notes.
-- Git actions: commit, pull, push, per-file status in the sidebar, note history from git.
+- Git: note history from git (commit, pull and push are Git Sync, 4.5).
 - Cross-note references in formulas (`budget.md#expenses![Amount]`) and workspace-wide
   queries (e.g. a table of all notes with tag `#book`).
-- Backlinks and `[[wiki links]]`; renaming a note updates links to it.
+- Broken links in the problems report (`check_note`) and marked in the preview; heading
+  completion after `#` in a link.
 - Math (KaTeX) and Mermaid rendering in the preview.
 - CSV import as a Markdown table; "bake values" (replace formulas with their results).
-- Daily notes / templates.
 - Dropdown columns: multi-select (several tags per cell), renaming an option renames it in the
   cells, grouping and sorting by option order, coloring from the cell picker.
 - Global capture hotkey and menu bar quick note.

@@ -14,6 +14,7 @@ import { searchKeymap } from "@codemirror/search";
 import type { Patch, TableInfo } from "../api";
 import type { CreateEditor, EditorCommand, EditorConfig, EditorHandle, EditorHost } from "./types";
 import { emojiClose, emojiSource, openEmojiPicker } from "./emoji";
+import { linkSource } from "./links";
 import { findBar, openFind } from "./find";
 import { formulaGhost, formulaSource, tableIndexAt } from "./formula";
 import { nodioHighlight } from "./highlight";
@@ -181,6 +182,7 @@ class NodioEditor implements EditorHandle {
           (ctx) => (this.config.smart_markdown ? slashSource({ apply: (v, id, from, to) => this.applySlash(v, id, from, to) })(ctx) : null),
           formulaSource(this.host),
           emojiSource(() => this.config.smart_markdown),
+          linkSource(this.host, () => this.config.smart_markdown),
         ],
         icons: false,
         closeOnBlur: true,

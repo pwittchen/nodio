@@ -36,6 +36,11 @@ function makeHost(): EditorHost & { changes: string[] } {
     formatTables: vi.fn(async () => []),
     functions: vi.fn(async () => []),
     tables: () => [],
+    linkTargets: () => [
+      { path: "work/Budget.md", title: "Budget 2026" },
+      { path: "Notes/Open.md", title: "Open" },
+    ],
+    notePath: () => "Notes/Open.md",
     notify: vi.fn(),
   };
 }

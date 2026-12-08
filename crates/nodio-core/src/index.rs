@@ -9,10 +9,11 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 
 use crate::images;
+use crate::links::{self, Backlink};
 use crate::notes;
 use crate::tasks::{self, Task};
 
-const INDEX_VERSION: u32 = 1;
+const INDEX_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct NoteEntry {
@@ -29,6 +30,9 @@ pub struct NoteEntry {
     pub charts: usize,
     /// Workspace-relative paths of local images referenced.
     pub images: Vec<String>,
+    /// Workspace-relative paths of the notes it links to (SPEC §4.2).
+    #[serde(default)]
+    pub links: Vec<String>,
     pub text: String,
     #[serde(skip)]
     pub lower: String,
@@ -56,6 +60,7 @@ impl NoteEntry {
             tables,
             charts,
             images: images::local_images(path, text),
+            links: links::note_links(path, text),
             text: text.to_string(),
             lower: text.to_lowercase(),
         }
@@ -291,6 +296,32 @@ impl Index {
             .filter(|i| !used.contains(i.as_str()))
             .cloned()
             .collect()
+    }
+
+    /// Notes linking to `path` (SPEC §4.2), each with its first linking line, by title.
+    pub fn backlinks(&self, path: &str) -> Vec<Backlink> {
+        let mut out: Vec<Backlink> = self
+            .notes
+            .values()
+            .filter(|n| !links::same_path(&n.path, path))
+            .filter(|n| n.links.iter().any(|l| links::same_path(l, path)))
+            .filter_map(|n| {
+                let (line, context) = links::first_link_line(&n.text, &n.path, path)?;
+                Some(Backlink {
+                    path: n.path.clone(),
+                    title: n.title.clone(),
+                    line,
+                    context,
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| {
+            a.title
+                .to_lowercase()
+                .cmp(&b.title.to_lowercase())
+                .then_with(|| a.path.cmp(&b.path))
+        });
+        out
     }
 
     /// Search (SPEC §5.6). `open` overrides the indexed text of the open note with its buffer.
@@ -529,6 +560,38 @@ mod tests {
         std::fs::write(r.join(".git/x.md"), "no").unwrap();
         std::fs::write(r.join("node_modules/y.md"), "no").unwrap();
         d
+    }
+
+    #[test]
+    fn backlinks_list_the_notes_linking_to_a_note() {
+        let d = ws();
+        let r = d.path();
+        std::fs::write(
+            r.join("trips/Plan.md"),
+            "# Plan\n\nGo to [Lisbon](Lisbon.md#food).\n",
+        )
+        .unwrap();
+        std::fs::write(
+            r.join("Alpha.md"),
+            "# Alpha\n[l](trips/lisbon.md) [w](Welcome.md)\n",
+        )
+        .unwrap();
+        std::fs::write(r.join("trips/Self.md"), "# Self\n[me](Self.md)\n").unwrap();
+        let idx = Index::build(r, None);
+        assert_eq!(idx.notes["trips/Plan.md"].links, vec!["trips/Lisbon.md"]);
+        let b = idx.backlinks("trips/Lisbon.md");
+        let got: Vec<(&str, usize, &str)> = b
+            .iter()
+            .map(|b| (b.path.as_str(), b.line, b.context.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("Alpha.md", 1, "[l](trips/lisbon.md) [w](Welcome.md)"),
+                ("trips/Plan.md", 2, "Go to [Lisbon](Lisbon.md#food)."),
+            ]
+        );
+        assert_eq!(idx.backlinks("trips/Self.md"), vec![]);
     }
 
     #[test]

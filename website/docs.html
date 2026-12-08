@@ -68,6 +68,8 @@
           <li><a href="#workspace">Your workspace</a></li>
           <li><a href="#window">The window</a></li>
           <li><a href="#notes">Notes &amp; folders</a></li>
+          <li><a href="#links">Links between notes</a></li>
+          <li><a href="#daily">Daily notes &amp; templates</a></li>
           <li><a href="#images">Images</a></li>
         </ul>
         <p class="docs-group">writing</p>
@@ -182,6 +184,26 @@
           <li>Changed by another editor or a <code>git pull</code>? A clean note reloads silently; one with unsaved edits shows <strong>Changed on disk — Reload / Keep mine</strong>.</li>
           <li><strong>Pin</strong> notes (<kbd>⌘⇧D</kbd>) to keep them at the top of the sidebar; drag to reorder.</li>
           <li>Links to other <code>.md</code> files open them in nodio; web links open in the browser.</li>
+        </ul>
+      </section>
+
+      <section class="doc" id="links">
+        <h2><a class="anchor" href="#links">Links between notes</a></h2>
+        <p>Links between notes are ordinary relative Markdown links, so they work on GitHub and in any editor too.</p>
+        <ul class="docs-list">
+          <li>Type <code>[[</code> and part of a title: pick a note to insert <code>[Budget](../work/Budget.md)</code>, relative to the open note.</li>
+          <li>The preview ends with <strong>Linked from</strong>: every note linking to the open one, with the line that does. Click one to open it.</li>
+          <li>Renaming or moving a note or a folder rewrites the links to it in other notes, and the moved notes' own relative links. Only the link targets change; a toast says how many notes were updated. Turn it off with <code>[notes] update_links = false</code>.</li>
+        </ul>
+      </section>
+
+      <section class="doc" id="daily">
+        <h2><a class="anchor" href="#daily">Daily notes &amp; templates</a></h2>
+        <ul class="docs-list">
+          <li><strong>Open Today’s Note</strong> (<kbd>⌘⇧T</kbd>, File menu, palette) opens <code>Daily/2026-12-08.md</code>, creating it on the first call of the day. The folder is <code>[notes] daily_folder</code>.</li>
+          <li>A <strong>template</strong> is any note in the <code>Templates</code> folder (<code>[notes] templates_folder</code>). <strong>New Note from Template…</strong> lists them and creates a note in the selected folder, named after its heading.</li>
+          <li>A new daily note starts from <code>Templates/Daily.md</code> when it exists, else from a <code># date</code> heading.</li>
+          <li>Placeholders: <code>{{date}}</code> (<code>YYYY-MM-DD</code>), <code>{{time}}</code> (<code>HH:MM</code>) and <code>{{title}}</code> (the date for a daily note, empty otherwise, so you type the title). Checkboxes in templates don't count as tasks.</li>
         </ul>
       </section>
 
@@ -1258,6 +1280,7 @@ Summarize my standup notes from this week into a new note.</code></pre>
         <table class="docs-table docs-keys">
           <tbody>
             <tr><td>New note / new folder</td><td><kbd>⌘N</kbd> / <kbd>⌘⇧N</kbd></td></tr>
+            <tr><td>Open today’s note</td><td><kbd>⌘⇧T</kbd></td></tr>
             <tr><td>Close note (go home)</td><td><kbd>⌘W</kbd></td></tr>
             <tr><td>Pin / unpin note</td><td><kbd>⌘⇧D</kbd></td></tr>
             <tr><td>Save (autosave off)</td><td><kbd>⌘S</kbd></td></tr>
@@ -1337,6 +1360,9 @@ show_other_files = false
 [notes]
 autosave = true
 rename_from_title = true
+update_links = true              # renaming / moving rewrites the links to it
+daily_folder = "Daily"           # "" = the workspace root
+templates_folder = "Templates"
 
 [editor]
 font_family = "mono"             # "mono" | "system" | font names

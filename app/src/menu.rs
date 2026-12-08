@@ -44,6 +44,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         &[
             &item(app, "new_note", "New Note", Some("CmdOrCtrl+N"))?,
             &item(app, "new_folder", "New Folder", Some("CmdOrCtrl+Shift+N"))?,
+            &item(
+                app,
+                "daily_note",
+                "Open Today’s Note",
+                Some("CmdOrCtrl+Shift+T"),
+            )?,
+            &item(app, "new_from_template", "New Note from Template…", None)?,
             &sep()?,
             &item(app, "quick_open", "Open Note…", Some("CmdOrCtrl+P"))?,
             &item(

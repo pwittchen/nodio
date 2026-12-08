@@ -209,7 +209,7 @@ pub fn definitions() -> Vec<ToolDef> {
         },
         ToolDef {
             name: "move_note",
-            description: "Move a note into another folder, taking its images along and keeping image links working. Returns the new path.",
+            description: "Move a note into another folder, taking its images along and keeping image links and links between notes working (links to it in other notes and its own relative links are rewritten). Returns the new path and the notes whose links were updated.",
             write: true,
             schema: obj(
                 json!({
@@ -480,9 +480,18 @@ pub fn call(ctx: &Ctx, name: &str, a: Json) -> Result<(Output, Option<WriteInfo>
             }
             ws.save_state();
             ws.rescan();
+            // Links to the note follow it, as in the UI (`[notes] update_links`).
+            let (cfg, _) = crate::config::load_from(&crate::config::config_path());
+            let relinked = if cfg.notes.update_links {
+                ws.relink(&rel, &new)
+            } else {
+                Vec::new()
+            };
             let info = written(ws, &new, None);
             Ok((
-                Output::Json(json!({ "path": new, "previous_path": rel })),
+                Output::Json(
+                    json!({ "path": new, "previous_path": rel, "links_updated_in": relinked }),
+                ),
                 Some(info),
             ))
         }
@@ -1101,7 +1110,7 @@ mod tests {
         assert_eq!(
             out,
             Output::Json(
-                json!({ "path": "Archive/New_idea.md", "previous_path": "Ideas/New_idea.md" })
+                json!({ "path": "Archive/New_idea.md", "previous_path": "Ideas/New_idea.md", "links_updated_in": [] })
             )
         );
         assert!(ws.note("Archive/New_idea.md").is_some());

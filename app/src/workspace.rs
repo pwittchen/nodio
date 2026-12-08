@@ -131,6 +131,40 @@ impl Workspace {
         self.index.read().ok()?.notes.get(rel).cloned()
     }
 
+    /// After `old` (a note or a folder) was renamed or moved to `new` — and the index rescanned —
+    /// rewrites the links to it in other notes, and the links of the notes that moved to the
+    /// notes that didn't (SPEC §4.2). Only the destinations change. Returns the notes written.
+    pub fn relink(&self, old: &str, new: &str) -> Vec<String> {
+        use nodio_core::links;
+        if old == new {
+            return Vec::new();
+        }
+        let moved = |p: &str| links::moved_path(p, old, new);
+        let candidates: Vec<(String, String)> = match self.index.read() {
+            Ok(idx) => idx
+                .notes
+                .values()
+                .filter_map(|n| {
+                    let before = links::path_before(&n.path, old, new);
+                    (before != n.path || n.links.iter().any(|l| moved(l).is_some()))
+                        .then(|| (before, n.path.clone()))
+                })
+                .collect(),
+            Err(_) => return Vec::new(),
+        };
+        let mut written = Vec::new();
+        for (before, path) in candidates {
+            let Ok(text) = self.read_note(&path) else {
+                continue;
+            };
+            let new_text = links::rewrite(&text, &before, &path, &moved);
+            if new_text != text && self.write_note(&path, &new_text, false).is_ok() {
+                written.push(path);
+            }
+        }
+        written
+    }
+
     /// Whether any note other than `except` references the image.
     pub fn image_referenced_by_others(&self, image: &str, except: &str) -> bool {
         self.index.read().is_ok_and(|idx| {
@@ -642,6 +676,62 @@ mod tests {
             r.html.matches("<svg").count() >= 7 + 3,
             "charts and sparklines"
         );
+    }
+
+    #[test]
+    fn renames_and_moves_keep_links_working() {
+        crate::mcp::tests::set_home();
+        let d = tempfile::tempdir().unwrap();
+        let r = d.path();
+        std::fs::create_dir_all(r.join("work")).unwrap();
+        std::fs::create_dir_all(r.join("archive")).unwrap();
+        std::fs::write(
+            r.join("Home.md"),
+            "# Home\n- [Budget](work/Budget.md#q1)\n- [Ideas](work/Ideas.md)\n",
+        )
+        .unwrap();
+        std::fs::write(
+            r.join("work/Budget.md"),
+            "# Budget\nBack [home](../Home.md), see [ideas](Ideas.md).\n",
+        )
+        .unwrap();
+        std::fs::write(r.join("work/Ideas.md"), "# Ideas\n").unwrap();
+        let ws = Workspace::open(r).unwrap();
+        let read = |p: &str| std::fs::read_to_string(ws.root.join(p)).unwrap();
+
+        // Rename a note: links to it follow.
+        let new = fs_ops::rename(&ws.root, "work/Budget.md", "Money").unwrap();
+        ws.rescan();
+        assert_eq!(
+            ws.relink("work/Budget.md", &new),
+            vec!["Home.md".to_string()]
+        );
+        assert_eq!(
+            read("Home.md"),
+            "# Home\n- [Budget](work/Money.md#q1)\n- [Ideas](work/Ideas.md)\n"
+        );
+
+        // Move a folder: links into it and out of it follow; links within it stay.
+        let new = fs_ops::move_entry(&ws.root, "work", "archive", &|_| false).unwrap();
+        ws.rescan();
+        let mut written = ws.relink("work", &new);
+        written.sort();
+        assert_eq!(
+            written,
+            vec!["Home.md".to_string(), "archive/work/Money.md".to_string()]
+        );
+        assert_eq!(
+            read("Home.md"),
+            "# Home\n- [Budget](archive/work/Money.md#q1)\n- [Ideas](archive/work/Ideas.md)\n"
+        );
+        assert_eq!(
+            read("archive/work/Money.md"),
+            "# Budget\nBack [home](../../Home.md), see [ideas](Ideas.md).\n"
+        );
+        // The index knows the new links: backlinks follow.
+        let back = ws.index.read().unwrap().backlinks("archive/work/Ideas.md");
+        let from: Vec<&str> = back.iter().map(|b| b.path.as_str()).collect();
+        assert_eq!(from, vec!["archive/work/Money.md", "Home.md"]);
     }
 
     #[test]

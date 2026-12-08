@@ -314,6 +314,18 @@
           <input id="autosave" type="checkbox" class="switch" checked={c.notes.autosave} onchange={(e) => set("notes", "autosave", (e.currentTarget as HTMLInputElement).checked)} />
         </div>
         <div class="row">
+          <label for="update-links">Update links when notes are renamed or moved</label>
+          <input id="update-links" type="checkbox" class="switch" checked={c.notes.update_links} onchange={(e) => set("notes", "update_links", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+        <div class="row">
+          <label for="daily-folder">Daily notes folder</label>
+          <input id="daily-folder" class="field" type="text" placeholder="Workspace root" spellcheck="false" value={c.notes.daily_folder} onchange={(e) => set("notes", "daily_folder", (e.currentTarget as HTMLInputElement).value.trim().replace(/^\/+|\/+$/g, ""))} />
+        </div>
+        <div class="row">
+          <label for="templates-folder">Templates folder</label>
+          <input id="templates-folder" class="field" type="text" placeholder="None" spellcheck="false" value={c.notes.templates_folder} onchange={(e) => set("notes", "templates_folder", (e.currentTarget as HTMLInputElement).value.trim().replace(/^\/+|\/+$/g, ""))} />
+        </div>
+        <div class="row">
           <label for="auto-upd">Check for updates automatically</label>
           <span class="value">
             <button class="btn small" onclick={() => app.checkForUpdates()}>Check Now…</button>
