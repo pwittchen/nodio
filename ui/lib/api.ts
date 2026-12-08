@@ -36,6 +36,8 @@ export interface Config {
     preview_full_width: boolean;
     /** The home summary spans the main area instead of its centered column. */
     home_full_width: boolean;
+    /** The sidebar and the title bar are translucent; the note pane stays opaque. */
+    transparency: boolean;
   };
   sidebar: { sort: "name" | "modified"; show_other_files: boolean };
   notes: {

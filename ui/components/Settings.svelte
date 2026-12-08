@@ -350,6 +350,10 @@
         </div>
         {#if app.singleVariant}<p class="note muted">This theme has a single {app.variant} variant.</p>{/if}
         <div class="row">
+          <label for="transparency">Transparent sidebar and title bar</label>
+          <input id="transparency" type="checkbox" class="switch" checked={c.ui.transparency} onchange={(e) => set("ui", "transparency", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+        <div class="row">
           <label for="ui-size">Interface text size</label>
           <input id="ui-size" class="field num" type="number" min="11" max="16" value={c.ui.ui_font_size} onchange={(e) => set("ui", "ui_font_size", num(e, 11, 16, 13))} />
         </div>

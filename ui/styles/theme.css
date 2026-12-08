@@ -44,7 +44,8 @@
   --hover: color-mix(in srgb, var(--text) 5%, transparent);
   --pill: color-mix(in srgb, var(--text) 8%, transparent);
   --pill-strong: color-mix(in srgb, var(--text) 12%, transparent);
-  --sidebar-bg: color-mix(in srgb, var(--bg-sidebar) 82%, transparent);
+  /* Opaque unless [ui] transparency is on (html.translucent, below). */
+  --sidebar-bg: var(--bg-sidebar);
   --bar-bg: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
   --on-accent: var(--bg);
   --shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 16px rgb(0 0 0 / 8%);
@@ -85,8 +86,16 @@
   color-scheme: dark;
 }
 
+/* [ui] transparency: the sidebar and the title bar let the window's native material (blurred
+   desktop) show through; the note pane keeps its opaque --bg. 45% of the theme's sidebar color, as
+   in zora, keeps text and icons legible. */
+:root.translucent {
+  --sidebar-bg: color-mix(in srgb, var(--bg-sidebar) 45%, transparent);
+}
+
 @media (prefers-reduced-transparency: reduce) {
-  :root {
+  :root,
+  :root.translucent {
     --sidebar-bg: var(--bg-sidebar);
     --bar-bg: var(--bg-elevated);
   }

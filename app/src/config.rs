@@ -74,6 +74,9 @@ pub struct UiCfg {
     pub preview_full_width: bool,
     /// The home screen's summary spans the main area instead of its centered column.
     pub home_full_width: bool,
+    /// The sidebar and the title bar let the desktop show through the window material; the
+    /// note pane stays opaque. Off by default.
+    pub transparency: bool,
 }
 
 impl Default for UiCfg {
@@ -94,6 +97,7 @@ impl Default for UiCfg {
             editor_full_width: false,
             preview_full_width: false,
             home_full_width: false,
+            transparency: false,
         }
     }
 }

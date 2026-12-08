@@ -388,7 +388,11 @@ Three regions, left to right:
 - Native Apple feel: system font (SF Pro) for chrome, standard traffic lights with an overlay
   title bar (`titleBarStyle: "Overlay"`, `hiddenTitle: true`), sidebar with vibrancy
   (sidebar material), native context menus, standard macOS shortcuts and menu bar.
-- Respect Reduce Motion, Reduce Transparency and Increase Contrast.
+- Transparency (Settings → Appearance, `[ui] transparency`, off by default): the sidebar and
+  the title bar let the blurred desktop show through the window material (45% of the theme's
+  sidebar color over it, so text stays legible); the main area (home, editor, preview) stays
+  opaque. Off: the sidebar and the title bar are the opaque sidebar color.
+- Respect Reduce Motion, Reduce Transparency (forces transparency off) and Increase Contrast.
 - Regions separated by whitespace and 1px hairlines (`border`), not boxes or shadows. Like
   zora, the sidebar and the title bar share one material and the main area is a pane set into
   the window below the title bar: hairline top and left edges, a 12px top-left corner (square
@@ -1171,6 +1175,7 @@ preview_split = 0.5
 library_view = "list"            # "list" | "grid"
 strike_done_tasks = true
 clickable_links = true           # clicking a link in the preview opens it (4.2)
+transparency = false             # translucent sidebar + title bar; the note pane stays opaque (5.1)
 
 [sidebar]
 sort = "name"                    # "name" | "modified"

@@ -145,6 +145,7 @@ export function defaultConfig(): Config {
       editor_full_width: false,
       preview_full_width: false,
       home_full_width: false,
+      transparency: false,
     },
     sidebar: { sort: "name", show_other_files: false },
     notes: { autosave: true, rename_from_title: true, update_links: true, daily_folder: "Daily", templates_folder: "Templates" },
@@ -695,7 +696,9 @@ export class App {
   }
 
   applyUiFont(): void {
-    document.documentElement.style.setProperty("--ui-font-size", `${this.config.ui.ui_font_size || 13}px`);
+    const root = document.documentElement;
+    root.style.setProperty("--ui-font-size", `${this.config.ui.ui_font_size || 13}px`);
+    root.classList.toggle("translucent", !!this.config.ui.transparency);
   }
 
   private persistConfig = debounce(async () => {
