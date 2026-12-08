@@ -393,8 +393,8 @@
           }} />
         </div>
         <div class="row">
-          <label for="edit-in-preview">Edit text in the preview <span class="muted small">— click a block to edit its Markdown</span></label>
-          <input id="edit-in-preview" type="checkbox" class="switch" checked={c.ui.edit_in_preview} onchange={(e) => set("ui", "edit_in_preview", (e.currentTarget as HTMLInputElement).checked)} />
+          <label for="edit-in-preview">Edit in the preview <span class="muted small">— click text, a table cell or a chart to edit it</span></label>
+          <input id="edit-in-preview" type="checkbox" class="switch" checked={c.ui.preview_editing} onchange={(e) => set("ui", "preview_editing", (e.currentTarget as HTMLInputElement).checked)} />
         </div>
         {#each [["spell_check", "Check spelling"], ["smart_markdown", "Smart Markdown (lists, quotes, pairs)"], ["table_autoformat", "Align tables automatically"], ["line_numbers", "Line numbers"], ["line_wrapping", "Wrap lines"], ["vim", "Vim keys"]] as const as [key, label] (key)}
           <div class="row">

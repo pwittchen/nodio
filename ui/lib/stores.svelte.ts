@@ -135,7 +135,7 @@ export function defaultConfig(): Config {
       sidebar_width: 248,
       preview_visible: true,
       side_by_side: false,
-      edit_in_preview: false,
+      preview_editing: true,
       preview_split: 0.5,
       library_view: "list",
       strike_done_tasks: true,
@@ -695,7 +695,7 @@ export class App {
     this.applyUiFont();
     this.editor?.setConfig(this.editorConfig());
     this.preview?.setStrikeDone(this.config.ui.strike_done_tasks);
-    this.preview?.setEditable(this.config.ui.edit_in_preview);
+    this.preview?.setEditable(this.config.ui.preview_editing);
     this.preview?.setClickableLinks(this.config.ui.clickable_links);
   }
 
@@ -834,7 +834,7 @@ export class App {
     this.editor = editor;
     this.preview = preview;
     preview?.setStrikeDone(this.config.ui.strike_done_tasks);
-    preview?.setEditable(this.config.ui.edit_in_preview);
+    preview?.setEditable(this.config.ui.preview_editing);
     preview?.setClickableLinks(this.config.ui.clickable_links);
     this.editorReadyResolve();
   }
@@ -898,6 +898,10 @@ export class App {
         if (!this.editor || !this.currentPath || this.isConfigNote) return null;
         const lines = this.editor.getText().split("\n");
         return to <= lines.length ? lines.slice(from, to) : null;
+      },
+      lineCount: () => {
+        if (!this.editor || !this.currentPath || this.isConfigNote) return null;
+        return this.editor.getText().split("\n").length;
       },
       onEditLines: (from, to, expected, lines) => this.editLinesInBuffer(from, to, expected, lines),
       onEditCell: (line, row, column, expected, value) => this.editCellInBuffer(line, row, column, expected, value),

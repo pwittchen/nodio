@@ -250,8 +250,9 @@ function chartName(block: Element): string {
 
 // ───────────────────────────── the preview ─────────────────────────────
 
-/** Parts of the preview that keep their own click behaviour and are never edited as text. */
-const NOT_EDITABLE_TEXT = "input, button, textarea, .nodio-table, .nodio-table-groups, .nodio-chart-block, .nodio-tools, .nodio-menu";
+/** Parts of the preview that keep their own click behaviour and are never edited as text
+ *  (tables edit cell by cell, or as a whole from their toolbar). */
+const NOT_EDITABLE_TEXT = "input, button, textarea, summary, .nodio-table, .nodio-table-groups, .nodio-tools, .nodio-menu";
 /** With clickable links, a click on a link opens it instead of editing. */
 const NOT_EDITABLE = `a, ${NOT_EDITABLE_TEXT}`;
 
@@ -273,7 +274,8 @@ interface CellEdit {
 
 interface BlockEdit {
   box: HTMLTextAreaElement;
-  block: HTMLElement;
+  /** The element the box stands in for (hidden while editing); null: new text at the end. */
+  block: HTMLElement | null;
   from: number;
   to: number;
   /** The source lines when the edit started (checked before applying). */
@@ -286,6 +288,7 @@ interface BlockEdit {
 class Preview implements PreviewHandle {
   private readonly body: HTMLElement;
   private readonly tip: HTMLElement;
+  private readonly tail: HTMLElement;
   private menu: HTMLElement | null = null;
   private tipTarget: Element | null = null;
   private readonly views = new Map<number, TableView>();
@@ -319,7 +322,9 @@ class Preview implements PreviewHandle {
     this.body = el("div", "markdown-body");
     this.tip = el("div", "nodio-chart-tip", { role: "tooltip" });
     this.tip.hidden = true;
-    container.append(this.body, this.tip);
+    // Below the content: a click adds text at the end of the note (editing in the preview on).
+    this.tail = el("div", "nodio-append", { "data-placeholder": "Click to add text" });
+    container.append(this.body, this.tail, this.tip);
 
     this.on(container, "click", (e) => this.click(e as MouseEvent));
     this.on(container, "mousemove", (e) => this.hover(e as MouseEvent));
@@ -361,6 +366,8 @@ class Preview implements PreviewHandle {
     this.body.innerHTML = rendered.html;
     this.moving = false;
     this.decorate(rendered);
+    // An empty note shows where to click to write.
+    this.tail.classList.toggle("empty", !this.body.textContent?.trim() && !this.body.querySelector("img, svg, hr, table"));
     this.container.scrollTop = scrollTop;
     this.anchors = null;
     if (cell && this.cell === cell) this.reattachCell(cell);
@@ -380,6 +387,7 @@ class Preview implements PreviewHandle {
       seen.add(index);
       const tools = el("div", "nodio-tools nodio-table-tools", { contenteditable: "false" });
       tools.append(
+        toolButton("edit-table", "Edit as Markdown", icons.pencil),
         toolButton("summary", "Summary row", icons.sigma),
         toolButton("chart", "Insert chart", icons.chart),
         toolButton("csv", "Copy as CSV", icons.csv),
@@ -578,7 +586,15 @@ class Preview implements PreviewHandle {
       return;
     }
 
-    // Dropdown cells (SPEC §8.6) pick their value from a menu, with or without editing on.
+    if (!this.editable) return;
+
+    if (this.tail.contains(target)) {
+      e.preventDefault();
+      this.startAppend();
+      return;
+    }
+
+    // Dropdown cells (SPEC §8.6) pick their value from a menu.
     const select = target.closest<HTMLElement>("td.select[data-row][data-col]");
     if (select && this.body.contains(select) && (window.getSelection()?.isCollapsed ?? true)) {
       e.preventDefault();
@@ -586,8 +602,7 @@ class Preview implements PreviewHandle {
       return;
     }
 
-    // Table cells are edited in place whether or not editing text blocks is on (SPEC §8.9),
-    // grouped tables included.
+    // Table cells are edited in place (SPEC §8.9), grouped tables included.
     const td = target.closest<HTMLElement>("td[data-row][data-col]");
     if (td && this.body.contains(td) && (window.getSelection()?.isCollapsed ?? true)) {
       if (td.contains(this.cell?.input ?? null)) return;
@@ -596,35 +611,50 @@ class Preview implements PreviewHandle {
       return;
     }
 
-    if (this.editable) {
-      const block = target.closest<HTMLElement>("[data-end]");
-      // A drag that selected text (to copy it) is not a click to edit.
-      const selected = !(window.getSelection()?.isCollapsed ?? true);
-      if (block && this.body.contains(block) && !selected && !target.closest(this.links ? NOT_EDITABLE : NOT_EDITABLE_TEXT)) {
-        e.preventDefault();
-        this.startEdit(block);
-      }
+    const block = target.closest<HTMLElement>("[data-end]");
+    // A drag that selected text (to copy it) is not a click to edit.
+    const selected = !(window.getSelection()?.isCollapsed ?? true);
+    if (block && this.body.contains(block) && !selected && !target.closest(this.links ? NOT_EDITABLE : NOT_EDITABLE_TEXT)) {
+      e.preventDefault();
+      this.startEdit(block, Number(block.dataset.line), Number(block.dataset.end));
     }
   }
 
   // ───────────────────────────── editing in the preview ─────────────────────────────
 
-  /** Replaces a block with a text box holding its Markdown source lines. */
-  private startEdit(block: HTMLElement) {
+  /** Replaces a block (text, a chart, a whole table…) with a text box holding its Markdown
+   *  source lines [from, to). */
+  private startEdit(block: HTMLElement, from: number, to: number) {
     if (this.cell) this.endCellEdit(true);
     if (this.editing) this.endEdit(true);
     if (this.stale) return;
-    const from = Number(block.dataset.line);
-    const to = Number(block.dataset.end);
     if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return;
     const expected = this.host.sourceLines(from, to);
     if (!expected) return;
     const crlf = expected.length > 0 && expected.every((l) => l.endsWith("\r"));
     const source = (crlf ? expected.map((l) => l.slice(0, -1)) : expected).join("\n");
-    const box = el("textarea", "nodio-block-edit", { "aria-label": "Edit block", spellcheck: "true" });
-    box.value = source;
+    this.openBox({ block, from, to, expected, crlf, source }, "Edit block");
+  }
+
+  /** An empty text box below the content: its text is added as a new block at the end. */
+  private startAppend() {
+    if (this.cell) this.endCellEdit(true);
+    if (this.editing) this.endEdit(true);
+    if (this.stale) return;
+    const count = this.host.lineCount();
+    const lines = count === null ? null : this.host.sourceLines(0, count);
+    if (!lines) return;
+    // Before the final newline (the last, empty line), if the note ends with one.
+    const at = lines.length > 0 && lines[lines.length - 1].replace("\r", "") === "" ? lines.length - 1 : lines.length;
+    const crlf = lines.length > 1 && lines[0].endsWith("\r");
+    this.openBox({ block: null, from: at, to: at, expected: [], crlf, source: "" }, "Add text");
+  }
+
+  private openBox(at: Omit<BlockEdit, "box">, label: string) {
+    const box = el("textarea", "nodio-block-edit", { "aria-label": label, spellcheck: "true" });
+    box.value = at.source;
     box.rows = 1;
-    const edit: BlockEdit = { box, block, from, to, expected, crlf, source };
+    const edit: BlockEdit = { box, ...at };
     this.editing = edit;
     box.addEventListener("input", () => this.fit(box));
     box.addEventListener("keydown", (e) => {
@@ -641,8 +671,11 @@ class Preview implements PreviewHandle {
     box.addEventListener("blur", () => {
       if (this.editing === edit) this.endEdit(true);
     });
-    block.hidden = true;
-    block.before(box);
+    if (at.block) {
+      at.block.hidden = true;
+      at.block.classList.add("nodio-edit-hidden");
+      at.block.before(box);
+    } else this.body.append(box);
     this.fit(box);
     box.focus({ preventScroll: true });
     box.setSelectionRange(box.value.length, box.value.length);
@@ -760,13 +793,23 @@ class Preview implements PreviewHandle {
     this.editing = null;
     const value = edit.box.value;
     edit.box.remove();
-    edit.block.hidden = false;
+    if (edit.block) {
+      edit.block.hidden = false;
+      edit.block.classList.remove("nodio-edit-hidden");
+    }
     this.anchors = null;
     const deferred = this.deferred;
     this.deferred = null;
     if (deferred) this.update(deferred.rendered, deferred.path);
     if (commit && value !== edit.source) {
-      const lines = value === "" ? [] : value.split("\n").map((l) => (edit.crlf ? `${l}\r` : l));
+      let lines = value === "" ? [] : value.split("\n");
+      // New text at the end is a block of its own: a blank line after the text above it.
+      if (!edit.block && lines.length > 0) {
+        if (value.trim() === "") return;
+        const above = edit.from > 0 ? this.host.sourceLines(edit.from - 1, edit.from)?.[0] : undefined;
+        if (above !== undefined && above.trim() !== "") lines = ["", ...lines];
+      }
+      if (edit.crlf) lines = lines.map((l) => `${l}\r`);
       this.stale = true;
       this.host.onEditLines(edit.from, edit.to, edit.expected, lines);
     }
@@ -806,6 +849,12 @@ class Preview implements PreviewHandle {
     const index = wrap ? Number(wrap.dataset.table) : NaN;
     const action = (a: TableAction) => this.host.onTableAction(index, a);
     switch (name) {
+      case "edit-table": {
+        // The whole table as Markdown, its directive included (SPEC §8.9).
+        const info = this.last?.rendered.tables?.find((t) => t.index === index);
+        if (wrap && info) this.startEdit(wrap, info.directive_line ?? info.start_line, info.end_line);
+        break;
+      }
       case "summary":
         action({ kind: "toggle_summary" });
         break;
@@ -1331,7 +1380,10 @@ class Preview implements PreviewHandle {
   setEditable(editable: boolean): void {
     this.editable = editable;
     this.container.classList.toggle("editable", editable);
-    if (!editable) this.endEdit(true);
+    if (!editable) {
+      this.endEdit(true);
+      this.endCellEdit(true);
+    }
   }
 
   destroy(): void {
@@ -1343,6 +1395,7 @@ class Preview implements PreviewHandle {
     this.listeners.length = 0;
     this.resize?.disconnect();
     this.body.remove();
+    this.tail.remove();
     this.tip.remove();
     this.container.classList.remove("nodio-preview", "strike-done", "editable", "links-off");
   }

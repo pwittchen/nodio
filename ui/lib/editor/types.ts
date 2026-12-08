@@ -120,6 +120,8 @@ export interface PreviewHost {
   onRevealLine(line: number): void;
   /** Source lines [from, to) of the open note's buffer (editing in the preview); null: none. */
   sourceLines(from: number, to: number): string[] | null;
+  /** Number of lines in the open note's buffer (text added at its end); null: none. */
+  lineCount(): number | null;
   /**
    * A block edited in the preview: replace lines [from, to), which read `expected` when the
    * edit started, with `lines` (one undoable change, saved).
@@ -144,7 +146,7 @@ export interface PreviewHandle {
   /** Scroll so that the block of 0-based source `line` is at the top (scroll sync). */
   scrollToLine(line: number): void;
   setStrikeDone(strike: boolean): void;
-  /** Clicking a block edits its Markdown source in place (`[ui] edit_in_preview`). */
+  /** Clicking a block, chart, table cell… edits its Markdown source in place (`[ui] preview_editing`). */
   setEditable(editable: boolean): void;
   /** Clicking a link opens it (`[ui] clickable_links`); off: a link is text to click. */
   setClickableLinks(clickable: boolean): void;

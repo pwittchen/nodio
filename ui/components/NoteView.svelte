@@ -167,7 +167,7 @@
   }
 
   /* Expanded: the text spans the pane instead of the readable column. */
-  .preview-pane.full-width :global(.markdown-body) {
+  .preview-pane.full-width :global(:is(.markdown-body, .nodio-append)) {
     max-width: none;
   }
 

@@ -111,21 +111,13 @@ test("the side-by-side setting brings back the editor and the preview at once", 
   await expect(preview.getByRole("heading", { name: "Welcome to nodio" })).toBeVisible();
 });
 
-test("editing in the preview is off by default and edits a block's Markdown when turned on", async ({ page }) => {
+test("editing in the preview is on by default and can be turned off in Settings → Editor", async ({ page }) => {
   await openApp(page);
   await openNote(page, "Ideas");
   await page.keyboard.press("Meta+Shift+KeyP");
   const preview = page.locator(".nodio-preview");
   const heading = preview.locator("h1").first();
   await expect(heading).toBeVisible();
-  await heading.click();
-  await expect(preview.locator("textarea.nodio-block-edit")).toHaveCount(0);
-
-  await page.evaluate(async () => {
-    const { app } = await import("/lib/stores.svelte.ts");
-    app.config.ui.edit_in_preview = true;
-    app.configChanged();
-  });
   await heading.click();
   const box = preview.locator("textarea.nodio-block-edit");
   await expect(box).toBeFocused();
@@ -136,9 +128,28 @@ test("editing in the preview is off by default and edits a block's Markdown when
   await expect(box).toHaveCount(0);
   await expect(preview.locator("h1").first()).toHaveText("Renamed in preview");
   await expect.poll(() => mockFile(page, "work/Ideas.md")).toMatch(/^# Renamed in preview\n/);
+
+  // Text added below the content becomes a block of its own at the end of the note.
+  await preview.locator(".nodio-append").click();
+  await expect(box).toBeFocused();
+  await box.fill("Added at the end");
+  await page.keyboard.press("Meta+Enter");
+  await expect(preview.locator("p").last()).toHaveText("Added at the end");
+  await expect.poll(() => mockFile(page, "work/Ideas.md")).toMatch(/\S\n\nAdded at the end\n$/);
+
+  await page.keyboard.press("Meta+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("tab", { name: "Editor" }).click();
+  const toggle = settings.getByLabel("Edit in the preview");
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await expect.poll(() => page.evaluate(() => (window.__nodioMock as any).config.ui.preview_editing)).toBe(false);
+  await page.keyboard.press("Escape");
+  await preview.locator("h1").first().click();
+  await expect(box).toHaveCount(0);
 });
 
-test("table cells are edited in place, with editing text in the preview off", async ({ page }) => {
+test("table cells are edited in place", async ({ page }) => {
   await openApp(page);
   await openNote(page, "Welcome to nodio");
   await page.keyboard.press("Meta+Shift+KeyP");

@@ -283,11 +283,12 @@ tags: [work, finance]
 
       <section class="doc" id="edit-in-preview">
         <h2><a class="anchor" href="#edit-in-preview">Editing in the preview</a></h2>
-        <p>Turn on Settings → Editor → <strong>Edit text in the preview</strong> (<code>[ui] edit_in_preview</code>) to write without leaving the rendered note:</p>
+        <p>Everything in the rendered note can be edited where you see it. It is on by default; Settings → Editor → <strong>Edit in the preview</strong> (<code>[ui] preview_editing</code>) turns it off.</p>
         <ul class="docs-list">
-          <li>Click a paragraph, heading, list item, quote or code block: it turns into a text box with <strong>its Markdown lines</strong>. <kbd>⌘↵</kbd> or a click elsewhere applies, <kbd>Esc</kbd> cancels, emptying the box removes the block.</li>
-          <li>Click a table cell to edit its value or formula in place; <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> move to the next / previous cell.</li>
-          <li>Only those lines change, as one undoable edit, saved at once. Links, checkboxes and charts keep their own clicks; <kbd>⌥</kbd>-click reveals a block's source in the editor.</li>
+          <li>Click a paragraph, heading, list item, quote, code block, chart, rule or HTML block: it turns into a text box with <strong>its Markdown lines</strong>. <kbd>⌘↵</kbd> or a click elsewhere applies, <kbd>Esc</kbd> cancels, emptying the box removes the block.</li>
+          <li>Click a table cell to edit its value or formula in place; <kbd>Tab</kbd> / <kbd>⇧Tab</kbd> move to the next / previous cell. The pencil in a table's toolbar opens the whole table, directive included.</li>
+          <li>Click below the last block to add text at the end of the note.</li>
+          <li>Only those lines change, as one undoable edit, saved at once. Links, checkboxes and the toolbars keep their own clicks; <kbd>⌥</kbd>-click reveals a block's source in the editor.</li>
         </ul>
       </section>
 
@@ -1324,7 +1325,7 @@ widgets = ["recent", "tasks", "stats", "activity"]   # + "pinned", "folders", "g
 theme = "nodio"
 mode = "system"                  # "system" | "light" | "dark"
 side_by_side = false             # editor and preview side by side
-edit_in_preview = false          # click a block in the preview to edit it
+preview_editing = true           # click anything in the preview to edit it
 strike_done_tasks = true
 clickable_links = true
 

@@ -565,8 +565,10 @@ Click a column header for:
 - **Group by column**: shows one table per value, each with its own totals. This also only
   changes the preview.
 
-With **Settings → Editor → Edit text in the preview** turned on, you can click a cell to edit
-its value or formula right in the preview. `Tab` moves to the next cell.
+Click a cell to edit its value or formula right in the preview; `Tab` moves to the next cell.
+The pencil in the table's toolbar (**Edit as Markdown**) opens the whole table, directive
+included, to rename headers or add columns. Editing in the preview is on by default
+(**Settings → Editor → Edit in the preview**).
 
 In the editor:
 

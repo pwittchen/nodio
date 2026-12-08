@@ -121,7 +121,7 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   heading or footnote. Bare URLs (`https://…`, `www.…`) are links too (8.1). On by default; off
   (`[ui] clickable_links = false`, Settings → Appearance "Clickable links in the preview") links
   show as normal text — the text color, no underline or pointer cursor on hover — and clicking
-  them does nothing (with edit in preview on, a click edits the block).
+  them does nothing (with editing in the preview on, a click edits the block).
 - Front matter (`---` YAML block at the top) is optional, preserved untouched, hidden from the
   preview, and only `title` and `tags` are read (tags show in the library and are searchable).
 
@@ -482,7 +482,8 @@ Three regions, left to right:
     autosave, automatic update checks with a **Check Now…** button (see 5.12).
   - **Appearance** — theme, appearance mode, UI font size, editor font (mono / system / custom)
     and size, line height, readable line width, clickable links in the preview (on).
-  - **Editor** — spell check, smart Markdown, table auto-format, vim keys (off).
+  - **Editor** — editor and preview side by side (off), edit in the preview (on, see 8.9),
+    spell check, smart Markdown, table auto-format, vim keys (off).
   - **Sheets** — number locale (decimal / thousands separators), default currency, date
     format, inline formulas on/off (see 8.6).
   - **MCP** — **MCP server** on/off switch (see 4.6), access level (read only /
@@ -815,7 +816,7 @@ Clicking a column header opens a small menu:
 by the option's color (theme token `tag-<color>`), else by its position (`chart-1…chart-8`,
 cycling; a value that isn't an option is an
 outlined, muted tag; summary rows and formula cells render as usual). Clicking one — whether
-or not editing in the preview is on — opens a picker under it: a field to find or add an option,
+with editing in the preview on (8.9) — opens a picker under it: a field to find or add an option,
 the options as tags with a check on the current one, and **Clear** when the cell has a value.
 Typing filters; `Enter` picks the exact or only match, otherwise adds the typed text: it is
 written to the cell **and** appended to the column's options. Picking changes only the cell's
@@ -878,29 +879,41 @@ legend: auto         # auto | top | bottom | none
 - `Export Table as CSV…` for the table under the cursor (computed values).
 
 ### 8.9 Editing in the preview
-- Text blocks: **off by default**; turned on in Settings → Editor (`[ui] edit_in_preview`).
-  Table cells are always editable (below).
-- When on, clicking a text block in the preview — paragraph, heading, list item, quote, callout,
-  code block, footnote — replaces it in place with a text box holding **its Markdown source
-  lines** (as written, markers included). Every block carries `data-end` (its exclusive end
-  line, trailing blank lines excluded) next to `data-line`.
+- **On by default**; Settings → Editor "Edit in the preview" (`[ui] preview_editing`) turns it
+  off, and the preview is then read-only apart from checkboxes (8.2), the table toolbars and
+  column menus (8.6) and links. The key replaces the earlier `edit_in_preview` (off by default,
+  text only), which is dropped from the config.
+- Everything the preview shows can be edited. Clicking a block — paragraph, heading, list item,
+  quote, callout, code block, footnote, horizontal rule, chart (rendered or its error box),
+  HTML block (its first element: the block's lines) — replaces it in place with a text box
+  holding **its Markdown source lines** (as written, markers and fences included). Every such
+  block carries `data-end` (its exclusive end line, trailing blank lines excluded) next to
+  `data-line`. Images, inline formulas, math and inline HTML edit with the block they are in.
+- A table edits **cell by cell** (below) or **as a whole**: the pencil in its toolbar (**Edit as
+  Markdown**) opens the table's lines, its `<!-- nodio:table … -->` directive included — for
+  renaming headers, adding or removing columns and rows, alignment, the directive.
+- Below the content, a click adds **new text at the end of the note** (a muted "Click to add
+  text" shows on hover, always in an empty note): it is written as a block of its own (a blank
+  line before it when the note's last line isn't blank), before the final newline; an empty
+  box writes nothing.
 - `⌘Enter` or clicking elsewhere applies the change, `Esc` cancels; emptying the box removes
   the block. Unchanged text writes nothing.
 - The change replaces only that block's lines: applied to the editor buffer as one undoable
   edit and saved immediately, like checkboxes (8.2). Before writing, the lines are checked to
   still read as when the edit started; otherwise nothing is written and a toast says so.
-- **Table cells** are edited in place **whether or not the setting is on**, in grouped tables
-  too (a summary cell of a group edits the table's summary row): clicking a data or summary cell puts a text input
+- **Table cells** are edited in place, in grouped tables too (a summary cell of a group edits
+  the table's summary row): clicking a data or summary cell puts a text input
   with the cell's source (its value or `=formula`) into the cell. `Enter` or clicking elsewhere
   applies, `Esc` cancels, `Tab` / `⇧Tab` apply and move to the next / previous cell (grouped
   and filtered tables: the cells as shown). Only the row's line changes: the cell keeps its
   width when the value fits (padded per the column's alignment), a longer value widens just
   that cell; `|` is escaped and line breaks become spaces. Like block edits it is checked
   against the line as it was when the edit started, undoable and saved immediately. Header
-  cells keep their column menu (8.6); checkboxes still toggle.
-- Links (while clickable, 4.2), checkboxes and charts keep their own click behaviour, as do the
-  table toolbars and column headers; selecting text to copy it doesn't start an edit; `⌥`-click
-  still reveals the source line in the editor.
+  cells keep their column menu (8.6); checkboxes still toggle; dropdown cells open their picker.
+- Links (while clickable, 4.2), checkboxes, `<summary>` of a `<details>` block and the chart and
+  table toolbars keep their own click behaviour, as do column headers; chart tooltips still show
+  on hover; selecting text to copy it doesn't start an edit; `⌥`-click still reveals the source
+  line in the editor.
 
 ## 9. Data & Metadata Policy (summary)
 1. The `.md` files are the single source of truth. Everything nodio shows can be recomputed
@@ -1088,7 +1101,7 @@ sidebar_visible = true
 sidebar_width = 248
 preview_visible = true
 side_by_side = false             # editor and preview side by side; false: one at a time
-edit_in_preview = false          # click a block in the preview to edit its Markdown (8.9)
+preview_editing = true           # click anything in the preview to edit its Markdown (8.9)
 preview_split = 0.5
 library_view = "list"            # "list" | "grid"
 strike_done_tasks = true

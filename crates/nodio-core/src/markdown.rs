@@ -227,6 +227,8 @@ struct Writer<'a> {
     tight: Vec<bool>,
     /// Open links (Markdown or inline HTML `<a>`): bare URLs inside them stay text.
     in_link: usize,
+    /// Source range of the HTML block whose first `Html` event hasn't been written yet.
+    html_block: Option<(usize, usize)>,
 }
 
 impl<'a> Writer<'a> {
@@ -255,6 +257,7 @@ impl<'a> Writer<'a> {
             footnotes: HashMap::new(),
             tight: Vec::new(),
             in_link: 0,
+            html_block: None,
         }
     }
 
@@ -360,7 +363,7 @@ impl<'a> Writer<'a> {
                         }
                     }
                     if info.eq_ignore_ascii_case("chart") {
-                        self.chart(&body, line);
+                        self.chart(&body, line, end);
                     } else {
                         let class = if info.is_empty() {
                             String::new()
@@ -405,6 +408,8 @@ impl<'a> Writer<'a> {
                         escape(&alt)
                     );
                 }
+                Event::Start(Tag::HtmlBlock) => self.html_block = Some((line, end)),
+                Event::End(TagEnd::HtmlBlock) => self.html_block = None,
                 Event::Start(tag) => self.start(tag, line, end),
                 Event::End(tag) => self.end(tag),
                 Event::Text(t) => self.push_text(&t),
@@ -416,7 +421,12 @@ impl<'a> Writer<'a> {
                     } else if tag.starts_with("</a") {
                         self.in_link = self.in_link.saturating_sub(1);
                     }
-                    self.out.push_str(&h);
+                    // An HTML block's first element carries the block's source range, so a
+                    // click on it edits the block's lines (SPEC §8.9).
+                    match self.html_block.take() {
+                        Some((line, end)) => self.out.push_str(&with_range(&h, line, end)),
+                        None => self.out.push_str(&h),
+                    }
                 }
                 Event::FootnoteReference(name) => {
                     let n = self.footnote_number(&name);
@@ -429,7 +439,7 @@ impl<'a> Writer<'a> {
                 Event::SoftBreak => self.out.push('\n'),
                 Event::HardBreak => self.out.push_str("<br>\n"),
                 Event::Rule => {
-                    let _ = writeln!(self.out, "<hr data-line=\"{line}\">");
+                    let _ = writeln!(self.out, "<hr data-line=\"{line}\" data-end=\"{end}\">");
                 }
                 Event::TaskListMarker(checked) => {
                     if let Some(&pos) = self.li_stack.last() {
@@ -897,7 +907,8 @@ impl<'a> Writer<'a> {
             .replace(" data-line=\"0\"", "")
     }
 
-    fn chart(&mut self, body: &str, line: usize) {
+    /// A ` ```chart ` block on lines [`line`, `end`): its SVG, or the error naming the problem.
+    fn chart(&mut self, body: &str, line: usize, end: usize) {
         let result = render_chart(body, line, self.sheets, &self.opts.locale);
         match result {
             Ok(svg) => {
@@ -905,18 +916,37 @@ impl<'a> Writer<'a> {
                 let slot = self.slot(svg);
                 let _ = writeln!(
                     self.out,
-                    "<div class=\"nodio-chart-block\" data-line=\"{line}\" data-chart=\"{k}\">{slot}</div>"
+                    "<div class=\"nodio-chart-block\" data-line=\"{line}\" data-end=\"{end}\" data-chart=\"{k}\">{slot}</div>"
                 );
             }
             Err(e) => {
                 let _ = writeln!(
                     self.out,
-                    "<div class=\"nodio-chart-error\" data-line=\"{line}\">Chart: {}</div>",
+                    "<div class=\"nodio-chart-error\" data-line=\"{line}\" data-end=\"{end}\">Chart: {}</div>",
                     escape(&e.0)
                 );
             }
         }
     }
+}
+
+/// `html` with ` data-line` / ` data-end` added to its first tag when it opens with an element
+/// (comments, doctypes and closing tags stay as they are).
+fn with_range(html: &str, line: usize, end: usize) -> String {
+    let lead = html.len() - html.trim_start().len();
+    let rest = &html[lead..];
+    if !rest.starts_with('<') || !rest[1..].starts_with(|c: char| c.is_ascii_alphabetic()) {
+        return html.to_string();
+    }
+    let name_end = rest[1..]
+        .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
+        .map_or(rest.len(), |i| i + 1);
+    let at = lead + name_end;
+    format!(
+        "{} data-line=\"{line}\" data-end=\"{end}\"{}",
+        &html[..at],
+        &html[at..]
+    )
 }
 
 /// Renders the body of a ` ```chart ` block whose fence is on 0-based `line` to SVG, with data
@@ -1068,6 +1098,45 @@ mod tests {
         assert!(
             html.contains("<pre data-line=\"9\" data-end=\"12\">"),
             "{html}"
+        );
+    }
+
+    #[test]
+    fn rules_charts_and_html_blocks_carry_their_source_line_range() {
+        let text = "Intro\n\n---\n\n```chart\nvalues: 1, 2\n```\n\n```chart\ntype: nope\n```\n\n<div align=\"center\">\n<b>Hi</b>\n</div>\n\n<!-- just a comment -->\n\n<details>\n<summary>More</summary>\n\nBody\n\n</details>\n";
+        let html = render(text, &RenderOptions::default()).html;
+        assert!(
+            html.contains("<hr data-line=\"2\" data-end=\"3\">"),
+            "{html}"
+        );
+        assert!(
+            html.contains("class=\"nodio-chart-block\" data-line=\"4\" data-end=\"7\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("class=\"nodio-chart-error\" data-line=\"8\" data-end=\"11\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("<div data-line=\"12\" data-end=\"15\""),
+            "{html}"
+        );
+        // The opening lines of a block that encloses Markdown; Markdown inside keeps its own.
+        assert!(
+            html.contains("<details data-line=\"18\" data-end=\"20\">"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<p data-line=\"21\" data-end=\"22\">Body</p>"),
+            "{html}"
+        );
+        assert!(
+            with_range("<!-- x -->", 0, 1) == "<!-- x -->"
+                && with_range("</div>", 0, 1) == "</div>"
+        );
+        assert_eq!(
+            with_range("<br/>", 3, 4),
+            "<br data-line=\"3\" data-end=\"4\"/>"
         );
     }
 

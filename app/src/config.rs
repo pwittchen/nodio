@@ -59,8 +59,9 @@ pub struct UiCfg {
     pub preview_visible: bool,
     /// Editor and preview side by side; off: one of the two at a time.
     pub side_by_side: bool,
-    /// Clicking a block in the preview edits its Markdown source in place (SPEC §8.9).
-    pub edit_in_preview: bool,
+    /// Clicking anything in the preview edits its Markdown source in place (SPEC §8.9).
+    /// Replaces `edit_in_preview` (off by default, text blocks only), which is dropped.
+    pub preview_editing: bool,
     pub preview_split: f64,
     pub library_view: String,
     pub strike_done_tasks: bool,
@@ -84,7 +85,7 @@ impl Default for UiCfg {
             sidebar_width: 248,
             preview_visible: true,
             side_by_side: false,
-            edit_in_preview: false,
+            preview_editing: true,
             preview_split: 0.5,
             library_view: "list".into(),
             strike_done_tasks: true,

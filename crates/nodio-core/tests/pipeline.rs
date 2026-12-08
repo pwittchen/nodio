@@ -63,7 +63,7 @@ fn renders_the_whole_pipeline() {
     assert!(h.contains("1,930.50 €"), "{h}");
     // Chart SVG substituted after sanitizing.
     assert!(
-        h.contains("<div class=\"nodio-chart-block\" data-line=\"20\" data-chart=\"0\"><svg"),
+        h.contains("<div class=\"nodio-chart-block\" data-line=\"20\" data-end=\"26\" data-chart=\"0\"><svg"),
         "{h}"
     );
     assert!(!h.contains("nodio-slot"));

@@ -17,6 +17,7 @@ function makeHost(): PreviewHost {
     onOpenUrl: vi.fn(),
     onRevealLine: vi.fn(),
     sourceLines: vi.fn(() => null),
+    lineCount: vi.fn(() => null),
     onEditLines: vi.fn(),
     onEditCell: vi.fn(),
     onScroll: vi.fn(),
@@ -95,7 +96,7 @@ describe("preview delegation", () => {
   it("renders into .markdown-body and adds toolbars", () => {
     const { container } = setup();
     expect(container.querySelector(".markdown-body h1")?.textContent).toBe("Title");
-    expect(container.querySelectorAll(".nodio-table-tools button")).toHaveLength(5);
+    expect(container.querySelectorAll(".nodio-table-tools button")).toHaveLength(6);
     expect(container.querySelectorAll(".nodio-chart-tools button")).toHaveLength(4);
   });
 
@@ -315,6 +316,87 @@ describe("editing in the preview", () => {
   });
 });
 
+describe("editing everything in the preview", () => {
+  const SOURCE = ["Intro", "", "---", "", "```chart", "values: 1, 2", "```", "", "<!-- nodio:table id=t -->", "| A | B |", "|---|---|", "| x | 1 |", ""];
+  const HTML_ALL = `<p data-line="0" data-end="1">Intro</p>
+<hr data-line="2" data-end="3">
+<div class="nodio-chart-block" data-line="4" data-end="7" data-chart="0"><svg class="nodio-chart" viewBox="0 0 100 50"><rect class="c1 fill" data-tip="A: 1" x="0" y="0" width="10" height="10"/></svg></div>
+<div class="nodio-table" data-table="0" data-line="9"><table><thead><tr><th data-col="0">A</th><th data-col="1">B</th></tr></thead><tbody><tr data-line="11"><td data-row="0" data-col="0">x</td><td data-row="0" data-col="1">1</td></tr></tbody></table></div>`;
+  const allTables: TableInfo[] = [
+    { index: 0, id: "t", start_line: 9, end_line: 12, directive_line: 8, headers: ["A", "B"], kinds: ["text", "number"], has_summary: false, options: [null, null] },
+  ];
+
+  function setupAll(source = SOURCE, html = HTML_ALL) {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const host = {
+      ...makeHost(),
+      sourceLines: vi.fn((from: number, to: number) => (to <= source.length ? source.slice(from, to) : null)),
+      lineCount: vi.fn(() => source.length),
+      onEditLines: vi.fn(),
+    };
+    const preview = mountPreview(container, host);
+    preview.update(rendered(html, allTables), "notes/a.md");
+    preview.setEditable(true);
+    return { container, host, preview };
+  }
+  const box = (c: HTMLElement) => c.querySelector<HTMLTextAreaElement>("textarea.nodio-block-edit");
+
+  it("edits a chart's fence and a rule", () => {
+    const { container, host, preview } = setupAll();
+    click(container.querySelector("svg.nodio-chart rect")!);
+    expect(box(container)!.value).toBe("```chart\nvalues: 1, 2\n```");
+    box(container)!.value = "```chart\nvalues: 3, 4\n```";
+    box(container)!.blur();
+    expect(host.onEditLines).toHaveBeenCalledWith(4, 7, ["```chart", "values: 1, 2", "```"], ["```chart", "values: 3, 4", "```"]);
+    preview.update(rendered(HTML_ALL, allTables), "notes/a.md");
+    click(container.querySelector("hr")!);
+    expect(box(container)!.value).toBe("---");
+  });
+
+  it("edits a whole table, directive included, from its toolbar", () => {
+    const { container, host } = setupAll();
+    const wrap = container.querySelector<HTMLElement>(".nodio-table")!;
+    click(wrap.querySelector('[data-tool="edit-table"]')!);
+    expect(box(container)!.value).toBe("<!-- nodio:table id=t -->\n| A | B |\n|---|---|\n| x | 1 |");
+    expect(wrap.classList.contains("nodio-edit-hidden")).toBe(true);
+    box(container)!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(wrap.classList.contains("nodio-edit-hidden")).toBe(false);
+    expect(host.onEditLines).not.toHaveBeenCalled();
+  });
+
+  it("adds text at the end of the note as a block of its own", () => {
+    const { container, host } = setupAll(["Intro", "last line", ""], `<p data-line="0" data-end="2">Intro\nlast line</p>`);
+    click(container.querySelector(".nodio-append")!);
+    const b = box(container)!;
+    expect(b.value).toBe("");
+    b.value = "New paragraph";
+    b.blur();
+    expect(host.onEditLines).toHaveBeenCalledWith(2, 2, [], ["", "New paragraph"]);
+  });
+
+  it("writes into an empty note, and nothing for an empty box", () => {
+    const { container, host } = setupAll([""], "");
+    expect(container.querySelector(".nodio-append")!.classList.contains("empty")).toBe(true);
+    click(container.querySelector(".nodio-append")!);
+    box(container)!.blur();
+    expect(host.onEditLines).not.toHaveBeenCalled();
+    click(container.querySelector(".nodio-append")!);
+    box(container)!.value = "# Hello";
+    box(container)!.blur();
+    expect(host.onEditLines).toHaveBeenCalledWith(0, 0, [], ["# Hello"]);
+  });
+
+  it("does nothing at the end of the note when turned off", () => {
+    const { container, host, preview } = setupAll();
+    preview.setEditable(false);
+    click(container.querySelector(".nodio-append")!);
+    click(container.querySelector("svg.nodio-chart rect")!);
+    expect(box(container)).toBeNull();
+    expect(host.sourceLines).not.toHaveBeenCalled();
+  });
+});
+
 describe("editing table cells in the preview", () => {
   const SOURCE = ["| Item | Amount |", "|---|--:|", "| Coffee | 3.5 |", "| Rent | 1200 |", "| Total | =SUM([Amount]) |"];
   const HTML_TABLE = `<div class="nodio-table" data-table="0" data-line="0"><table>
@@ -337,10 +419,11 @@ describe("editing table cells in the preview", () => {
   const td = (c: HTMLElement, row: number, col: number) => c.querySelector<HTMLElement>(`td[data-row="${row}"][data-col="${col}"]`)!;
   const key = (el: Element, k: string, init: KeyboardEventInit = {}) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
 
-  it("edits cells with editing text blocks turned off", () => {
-    const { container } = setupCells(false);
+  it("leaves cells alone with editing in the preview turned off", () => {
+    const { container, host } = setupCells(false);
     click(td(container, 0, 0));
-    expect(container.querySelector<HTMLInputElement>("input.nodio-cell-edit")!.value).toBe("Coffee");
+    expect(container.querySelector("input.nodio-cell-edit")).toBeNull();
+    expect(host.sourceLines).not.toHaveBeenCalled();
   });
 
   it("edits cells of a grouped table and keeps a group's summary cell across a re-render", () => {
@@ -348,7 +431,7 @@ describe("editing table cells in the preview", () => {
       `<div class="nodio-table nodio-group" data-table="0" data-group="${g}"><table><thead><tr><th data-col="0">Item</th><th data-col="1">Amount</th></tr></thead><tbody>${rows}` +
       `<tr class="summary" data-line="4"><td data-row="2" data-col="0">Total</td><td data-row="2" data-col="1" class="num formula">${g}</td></tr></tbody></table></div>`;
     const grouped = `<div class="nodio-table-groups" data-table="0" data-line="0" data-group-col="0">${group(0, '<tr data-line="2"><td data-row="0" data-col="0">Coffee</td><td data-row="0" data-col="1">3.5</td></tr>')}${group(1, '<tr data-line="3"><td data-row="1" data-col="0">Rent</td><td data-row="1" data-col="1">1,200</td></tr>')}</div>`;
-    const { container, host, preview } = setupCells(false);
+    const { container, host, preview } = setupCells();
     preview.update(rendered(grouped, []), "notes/a.md");
     const summary = () => container.querySelector<HTMLElement>('[data-group="1"] td[data-row="2"][data-col="1"]')!;
     click(summary());
@@ -473,6 +556,7 @@ describe("dropdown columns", () => {
     const host = makeHost();
     const preview = mountPreview(container, host);
     preview.update(rendered(SELECT_HTML, selectTables), "notes/a.md");
+    preview.setEditable(true);
     const cell = (row: number) => container.querySelector<HTMLElement>(`td[data-row="${row}"][data-col="1"]`)!;
     const labels = () => Array.from(container.querySelectorAll(".nodio-options .nodio-menu-item"), (b) => (b.textContent ?? "").trim());
     return { container, host, preview, cell, labels };

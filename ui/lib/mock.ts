@@ -338,7 +338,7 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
       if (fence[1] === "chart") {
         const k = chartIndex++;
         html.push(
-          `<div class="nodio-chart-block" data-line="${start}" data-chart="${k}"><svg class="nodio-chart" viewBox="0 0 300 120" width="300" height="120">` +
+          `<div class="nodio-chart-block" data-line="${start}" data-end="${i}" data-chart="${k}"><svg class="nodio-chart" viewBox="0 0 300 120" width="300" height="120">` +
             `<rect x="20" y="40" width="60" height="70" fill="var(--chart-1)" data-tip="Jan: 1630.5"/>` +
             `<rect x="120" y="60" width="60" height="50" fill="var(--chart-1)" data-tip="Feb: 1200"/></svg></div>`,
         );
@@ -426,7 +426,7 @@ export function installMock(): MockBackend {
     workspace: { path: "/Users/mock/Documents/nodio", recent: ["/Users/mock/Documents/nodio", "/Users/mock/work-notes"] },
     home: { screen: "summary", note: "", widgets: ["recent", "tasks", "stats", "activity"] },
     ui: {
-      theme: "nodio", mode: "system", sidebar_visible: true, sidebar_width: 248, preview_visible: true, side_by_side: false, edit_in_preview: false, preview_split: 0.5,
+      theme: "nodio", mode: "system", sidebar_visible: true, sidebar_width: 248, preview_visible: true, side_by_side: false, preview_editing: true, preview_split: 0.5,
       library_view: "list", strike_done_tasks: true, clickable_links: true, ui_font_size: 13, editor_full_width: false, preview_full_width: false, home_full_width: false,
     },
     sidebar: { sort: "name", show_other_files: false },
