@@ -43,7 +43,8 @@ labels or decorations. Where details differ, zora's `docs/design.md` "App Direct
 - Databases / relational properties / board / calendar views à la Notion.
 - WYSIWYG / block editing — the source is always Markdown text, rendered side by side.
 - A full spreadsheet: no cell styling, no merged cells, no pivot tables, no macros.
-- Pulling, branching, merging or any git workflow beyond Git Sync (commit + push, 4.5).
+- Branching, merging or any git workflow beyond Git Sync (commit, pull by fast-forward or
+  rebase, push, 4.5).
 - Plugins, scripting, JavaScript in notes.
 - Multiple windows.
 - Intel Macs, Linux, Windows, iOS.
@@ -162,31 +163,42 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   - the **GitHub mark** instead of the branch icon when the `origin` remote points to
     `github.com` (other hosts: plain git branch icon),
   - a small dot when there are uncommitted changes, with the count in the tooltip,
-  - `↑n ↓m` when the branch is ahead / behind its upstream (from local refs only — nodio
-    never fetches).
+  - `↑n ↓m` when the branch is ahead / behind its upstream (from local refs — nodio fetches
+    only during a Git Sync).
 - Clicking the indicator opens a small popover: repository root, remote URL, branch, changed
   files count, last commit (subject, relative time), **Sync**, **Open on GitHub** (opens the
   repo / branch page in the browser; only for GitHub remotes) and **Reveal in Finder**.
-- **Git Sync** (popover **Sync**, palette `Git: Sync (Commit & Push)…`) commits the workspace's
-  changes and pushes them:
+- **Git Sync** (popover **Sync**, palette `Git: Sync (Commit, Pull & Push)…`) commits the
+  workspace's changes, pulls the upstream's new commits and pushes:
   - the open note is saved first; nodio lists the changes below the workspace
     (`git status --porcelain --untracked-files=all`) and proposes a short commit message: one
     change is a subject (`Update ideas.md`); up to three are named by kind (`Add b.md, update
     a.md and c.md`) while that fits in 72 characters, else counted (`Sync 12 files: 9 updated,
     3 added`); with more than one change a body lists each (`- Update: work/a.md`);
-  - a confirmation dialog shows what happens (`Commit 3 changed files on main and push to
-    origin/main.`) with the message in an editable field (⌘↩ confirms); Cancel does nothing;
+  - a confirmation dialog shows what happens (`Commit 3 changed files on main and pull from and
+    push to origin/main.`; without an upstream `… and push to origin/main.`) with the message in
+    an editable field (⌘↩ confirms; **Commit & Sync**); Cancel does nothing;
   - on confirm: `git add --all -- <workspace>`, `git commit -m <message> -- <workspace>` (only
-    the workspace's paths, never other staged files of the repo), then `git push` — with
-    `--set-upstream origin <branch>` when the branch has no upstream;
-  - afterwards a dialog reports the result: the short hash, branch, where it was pushed and the
-    commit message; if the push fails (auth, rejected, offline) the commit is kept and the
-    dialog says so with git's error;
-  - with nothing to commit but commits ahead of the upstream, Sync only pushes; with nothing at
-    all a toast says so. Conflicts or a detached HEAD refuse the sync; git never prompts
-    (`GIT_TERMINAL_PROMPT=0`): credentials come from the keychain / SSH agent;
-  - the popover button reads `Syncing…` while it runs and is disabled when the repo is clean
-    and not ahead.
+    the workspace's paths, never other staged files of the repo);
+  - then, when the branch has an upstream, **pull**: `git fetch`; when the upstream has new
+    commits, a fast-forward (`git merge --ff-only @{u}`) if the branch has none of its own, else
+    `git rebase --autostash @{u}` (the local, unpushed commits replayed on top; changes outside
+    the workspace stashed meanwhile). A rebase that stops on a conflict is aborted
+    (`git rebase --abort`): the branch is left as it was, nothing is pushed, and the dialog says
+    the same lines changed on both sides — resolve it in a git tool, then sync again. Two Macs
+    syncing one repository each pick up the other's notes; changed notes reload (4.2);
+  - then `git push` when there is something to push — with `--set-upstream origin <branch>`
+    when the branch has no upstream (nothing is pulled then);
+  - afterwards a dialog reports the result: the short hash and branch, how many commits were
+    pulled, where it was pushed and the commit message; if the pull or the push fails (auth,
+    offline, conflict) the commit is kept and the dialog says so with git's error. A sync that
+    found nothing to do toasts `Already up to date with origin/main`;
+  - with nothing to commit, Sync only pulls and pushes (`Pull from and push 2 commits to
+    origin/main.` / `Pull from origin/main.`); with nothing to commit and no upstream a toast
+    says there is nothing to sync. Conflicts or a detached HEAD refuse the sync; git never
+    prompts (`GIT_TERMINAL_PROMPT=0`): credentials come from the keychain / SSH agent;
+  - the popover button reads `Syncing…` while it runs and is disabled only when the repo is
+    clean, not ahead and has no upstream to pull from.
 - **Tree colors** (as in kayet, in the manner of Zed): file and folder names in the sidebar
   tree are colored by their `git status` — added or untracked green (`git-added`), modified
   blue (`git-modified`: staged or unstaged, renamed and deleted included), conflicted red
@@ -198,7 +210,8 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   usable `git` (`/usr/bin/git` is used only when the Command Line Tools are installed, so it
   never asks to install them) the tree has no colors.
 - Status is refreshed on file changes (debounced 2s), on window focus and after a sync. Apart
-  from Git Sync, which the user confirms, nodio never runs git commands that modify anything.
+  from Git Sync, which the user confirms, nodio never runs git commands that modify anything
+  (or fetch).
 - A non-repository workspace shows nothing extra.
 
 ### 4.6 MCP server
@@ -997,7 +1010,7 @@ nodio/
 │   │   ├── fs_ops.rs          # atomic write, create, rename, move (with images), trash
 │   │   ├── git.rs             # gix: discover, branch, remote, status, ahead/behind, activity
 │   │   ├── git_files.rs       # tree colors: git status --porcelain (as in kayet)
-│   │   ├── git_sync.rs        # Git Sync: proposed message, add + commit + push
+│   │   ├── git_sync.rs        # Git Sync: proposed message, add + commit + pull + push
 │   │   ├── config.rs          # ~/.nodio/config.toml + per-workspace state
 │   │   ├── themes.rs          # bundled + user themes
 │   │   ├── export.rs          # HTML / PDF export
@@ -1063,7 +1076,7 @@ nodio/
 | `home_data(widgets) -> HomeData` | Summary widgets data |
 | `library(query, sort) -> Vec<NoteCard>` | Library listing |
 | `git_status() -> Option<GitInfo>` | Repo, branch, remote kind, dirty count, ahead / behind, last commit |
-| `git_sync_plan() -> SyncPlan` / `git_sync(message) -> SyncResult` | Git Sync: changes + proposed message; commit + push (4.5) |
+| `git_sync_plan() -> SyncPlan` / `git_sync(message) -> SyncResult` | Git Sync: changes + proposed message; commit + pull + push (4.5) |
 | `export_html / export_pdf / export_csv` | Exports |
 | `list_themes / get_theme` | Themes |
 | `check_for_updates / install_update / restart_app` | Updates (5.12) |

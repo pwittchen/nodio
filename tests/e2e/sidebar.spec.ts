@@ -152,30 +152,47 @@ test("new folders and notes go inside the selected folder, else next to the sele
   await expect(tree.locator('.row[data-path="New Folder 2"]')).toBeVisible();
 });
 
-test("git sync confirms the commit message, then reports the commit", async ({ page }) => {
+test("git sync confirms the commit message, then reports the commit, pull and push", async ({ page }) => {
   await openApp(page);
   await page.locator("button.git").click();
   await page.getByRole("dialog", { name: "Git repository" }).getByRole("button", { name: "Sync" }).click();
 
   const confirm = page.getByRole("alertdialog", { name: "Sync with Git?" });
-  await expect(confirm).toContainText("Commit 2 changed files on main and push to origin/main.");
+  await expect(confirm).toContainText("Commit 2 changed files on main and pull from and push to origin/main.");
   const field = confirm.getByRole("textbox", { name: "Commit message" });
   await expect(field).toHaveValue(/^Sync 2 files\n\n- Update: Welcome.md\n- Add: work\/Ideas.md$/);
   await page.screenshot({ path: "test-results/git-sync-confirm.png" });
   await field.fill("Tidy up notes");
-  await confirm.getByRole("button", { name: "Commit & Push" }).click();
+  await confirm.getByRole("button", { name: "Commit & Sync" }).click();
 
   expect(await mockCalls(page, "git_sync")).toEqual([{ message: "Tidy up notes" }]);
   const done = page.getByRole("alertdialog", { name: "Synced" });
-  await expect(done).toContainText("Committed f00ba47 on main and pushed to origin/main.");
+  await expect(done).toContainText("Committed f00ba47 on main. Pushed to origin/main.");
   await expect(done.locator(".detail")).toHaveText("Tidy up notes");
   await page.screenshot({ path: "test-results/git-sync-done.png" });
   await done.getByRole("button", { name: "OK" }).click();
   await expect(done).toBeHidden();
-  // Everything is committed and pushed: the tree loses its colors, Sync has nothing to do.
   await expect(page.locator('.tree .row[data-path="Welcome.md"]')).not.toHaveClass(/git-/);
+
+  // Everything is committed and pushed: Sync still pulls from the upstream.
   await page.locator("button.git").click();
-  await expect(page.getByRole("dialog", { name: "Git repository" }).getByRole("button", { name: "Sync" })).toBeDisabled();
+  await page.getByRole("dialog", { name: "Git repository" }).getByRole("button", { name: "Sync" }).click();
+  const pull = page.getByRole("alertdialog", { name: "Sync with Git?" });
+  await expect(pull).toContainText("Pull from origin/main.");
+  await pull.getByRole("button", { name: "Sync" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Already up to date with origin/main" })).toBeVisible();
+});
+
+test("git sync reports the commits it pulled", async ({ page }) => {
+  await openApp(page);
+  // The other machine pushed two commits.
+  await page.evaluate(() => (window.__nodioMock as any).setGit({ behind: 2 }));
+  await page.locator("button.git").click();
+  await page.getByRole("dialog", { name: "Git repository" }).getByRole("button", { name: "Sync" }).click();
+  await page.getByRole("alertdialog", { name: "Sync with Git?" }).getByRole("button", { name: "Commit & Sync" }).click();
+  await expect(page.getByRole("alertdialog", { name: "Synced" })).toContainText(
+    "Committed f00ba47 on main. Pulled 2 commits from origin/main. Pushed to origin/main.",
+  );
 });
 
 test("git popover keeps its buttons inside the box", async ({ page }) => {

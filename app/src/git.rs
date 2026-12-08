@@ -24,6 +24,8 @@ pub struct GitInfo {
     pub dirty: usize,
     pub ahead: usize,
     pub behind: usize,
+    /// The branch's upstream, e.g. `origin/main` (Git Sync pulls from it).
+    pub upstream: Option<String>,
     pub last_commit: Option<LastCommit>,
 }
 
@@ -57,6 +59,13 @@ pub fn status(dir: &Path) -> Option<GitInfo> {
         _ => (0, 0),
     };
 
+    let upstream = head_name.as_ref().and_then(|name| {
+        let r = repo
+            .branch_remote_tracking_ref_name(name.as_ref(), gix::remote::Direction::Fetch)?
+            .ok()?;
+        Some(r.shorten().to_string())
+    });
+
     let last_commit = repo.head_commit().ok().and_then(|c| {
         let subject = c
             .message()
@@ -77,6 +86,7 @@ pub fn status(dir: &Path) -> Option<GitInfo> {
         dirty: dirty_count(&repo),
         ahead,
         behind,
+        upstream,
         last_commit,
     })
 }

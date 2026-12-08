@@ -72,7 +72,7 @@ export const commands: Command[] = [
   { id: "edit_config", title: "Edit Config as Text File", run: (c) => c.openConfigFile() },
   { id: "about", title: "About nodio", menu: true, run: (c) => c.openAbout() },
   { id: "check_for_updates", title: "Check for Updates…", menu: true, run: (c) => c.checkForUpdates() },
-  { id: "git_sync", title: "Git: Sync (Commit & Push)…", when: (c) => c.hasWorkspace && !!c.git, run: (c) => c.syncGit() },
+  { id: "git_sync", title: "Git: Sync (Commit, Pull & Push)…", when: (c) => c.hasWorkspace && !!c.git, run: (c) => c.syncGit() },
   { id: "toggle_mcp", title: "Toggle MCP Server", run: (c) => c.toggleMcp() },
   { id: "install_cli", title: "Install Command Line Tool…", menu: true, run: (c) => c.installCli() },
 

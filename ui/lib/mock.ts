@@ -112,6 +112,8 @@ export interface MockBackend {
   emit(event: string, payload: unknown): Promise<void>;
   /** Simulate an edit made outside the app (another editor / MCP). */
   externalWrite(path: string, text: string): Promise<void>;
+  /** Change the mock repository's status (e.g. commits pushed from another machine). */
+  setGit(patch: Partial<GitInfo>): Promise<void>;
 }
 
 declare global {
@@ -469,6 +471,7 @@ export function installMock(): MockBackend {
     dirty: 2,
     ahead: 1,
     behind: 0,
+    upstream: "origin/main",
     last_commit: { subject: "Update budget", time: now - 2 * 3_600_000 },
   };
 
@@ -890,18 +893,21 @@ export function installMock(): MockBackend {
           : changes.length === 1
             ? `Update ${name(changes[0].path)}`
             : `Sync ${changes.length} files\n\n${changes.map((c) => `- ${c.kind === "added" ? "Add" : "Update"}: ${c.path}`).join("\n")}`;
-      return { changes, message, branch: git.branch, push_to: "origin/main", ahead: git.ahead, conflicts: [] };
+      return { changes, message, branch: git.branch, push_to: "origin/main", ahead: git.ahead, pull_from: git.upstream, conflicts: [] };
     },
     git_sync: (a): GitSyncResult => {
       const committed = git.dirty > 0;
-      if (!committed && git.ahead === 0) throw new Error("Nothing to sync");
+      if (!committed && !git.upstream) throw new Error("Nothing to sync");
+      const pulled = git.behind;
+      const pushed = committed || git.ahead > 0;
       const message = committed ? String(a.message).trim() : "";
       if (committed) git.last_commit = { subject: message.split("\n")[0], time: Date.now() };
       git.dirty = 0;
       git.ahead = 0;
+      git.behind = 0;
       gitFiles.paths = {};
       setTimeout(() => emit("git://changed", { ...git }), 0);
-      return { commit: committed ? "f00ba47" : null, message, pushed_to: "origin/main", push_error: null };
+      return { commit: committed ? "f00ba47" : null, message, pushed_to: pushed ? "origin/main" : null, push_error: null, pulled, pull_error: null };
     },
     list_themes: () => Object.keys(MOCK_THEMES),
     get_theme: (a) => {
@@ -973,6 +979,10 @@ export function installMock(): MockBackend {
     async externalWrite(path, text) {
       put(path, text);
       await emit("fs://changed", { paths: [path], structure: false });
+    },
+    async setGit(patch) {
+      Object.assign(git, patch);
+      await emit("git://changed", { ...git });
     },
   };
   window.__nodioMock = backend;

@@ -82,8 +82,12 @@
         <button class="btn small" onclick={() => { app.revealInFinder(""); close(); }}>Reveal in Finder</button>
         <button
           class="btn small primary sync"
-          disabled={app.gitSyncing || !git.branch || (git.dirty === 0 && git.ahead === 0)}
-          title={git.dirty === 0 && git.ahead === 0 ? "Nothing to sync" : "Commit all changes and push"}
+          disabled={app.gitSyncing || !git.branch || (git.dirty === 0 && git.ahead === 0 && !git.upstream)}
+          title={git.dirty === 0 && git.ahead === 0 && !git.upstream
+            ? "Nothing to sync"
+            : git.upstream
+              ? `Commit all changes, pull from ${git.upstream} and push`
+              : "Commit all changes and push"}
           onclick={() => app.syncGit()}>{app.gitSyncing ? "Syncing…" : "Sync"}</button
         >
       </div>

@@ -3,7 +3,9 @@
 //! own paths only, and only when the user confirms the commit message.
 //!
 //! `plan` is read-only (as `git_files`): it lists the changes and proposes a message. `run`
-//! stages the workspace (`git add -A -- <workspace>`), commits only those paths and pushes the
+//! stages the workspace (`git add -A -- <workspace>`), commits only those paths, brings in what
+//! the upstream has that the branch doesn't (`git fetch`, then a fast-forward — or, when both
+//! sides have new commits, a rebase of the local ones, aborted on conflicts) and pushes the
 //! current branch (setting `origin` as its upstream when it has none).
 
 use std::path::{Path, PathBuf};
@@ -45,6 +47,8 @@ pub struct SyncPlan {
     pub push_to: Option<String>,
     /// Commits already waiting to be pushed.
     pub ahead: usize,
+    /// The branch has an upstream: the sync pulls from it before pushing.
+    pub pull_from: Option<String>,
     /// Conflicted paths: a sync is refused until they're resolved.
     pub conflicts: Vec<String>,
 }
@@ -57,6 +61,10 @@ pub struct SyncResult {
     pub pushed_to: Option<String>,
     /// Why the push failed; the commit is kept.
     pub push_error: Option<String>,
+    /// Commits brought in from the upstream before pushing.
+    pub pulled: usize,
+    /// Why the pull failed (nothing was pushed then); the commit is kept.
+    pub pull_error: Option<String>,
 }
 
 struct Repo {
@@ -136,11 +144,45 @@ impl Repo {
         })
     }
 
-    fn ahead(&self) -> usize {
-        self.run(&["rev-list", "--count", "@{u}..HEAD"])
+    fn count(&self, range: &str) -> usize {
+        self.run(&["rev-list", "--count", range])
             .ok()
             .and_then(|n| n.parse().ok())
             .unwrap_or(0)
+    }
+
+    fn ahead(&self) -> usize {
+        self.count("@{u}..HEAD")
+    }
+
+    fn behind(&self) -> usize {
+        self.count("HEAD..@{u}")
+    }
+
+    /// Brings in the upstream's new commits: fetch, then fast-forward when the branch has
+    /// nothing of its own, else rebase its own commits on top (changes outside the workspace
+    /// are stashed meanwhile). A rebase that conflicts is aborted: the branch is left as it
+    /// was. Returns the number of commits brought in.
+    fn pull(&self, upstream: &str) -> Result<usize, String> {
+        self.run(&["fetch", "--quiet"])
+            .map_err(|e| format!("Couldn’t fetch from {upstream}: {e}"))?;
+        let behind = self.behind();
+        if behind == 0 {
+            return Ok(0);
+        }
+        if self.ahead() == 0 {
+            self.run(&["merge", "--ff-only", "--quiet", "@{u}"])
+                .map_err(|e| format!("Couldn’t update from {upstream}: {e}"))?;
+            return Ok(behind);
+        }
+        if let Err(e) = self.run(&["rebase", "--quiet", "--autostash", "@{u}"]) {
+            let _ = self.run(&["rebase", "--abort"]);
+            return Err(format!(
+                "Your commits and {upstream} change the same lines, so nothing was pulled or \
+                 pushed. Resolve it in a git tool, then sync again.\n{e}"
+            ));
+        }
+        Ok(behind)
     }
 
     fn changes(&self) -> Result<(Vec<Change>, Vec<String>), String> {
@@ -181,14 +223,12 @@ pub fn plan(workspace: &Path) -> Result<SyncPlan, String> {
     let repo = Repo::open(workspace)?;
     let (changes, conflicts) = repo.changes()?;
     let branch = repo.branch();
+    let upstream = repo.upstream();
     Ok(SyncPlan {
         message: message(&changes),
         push_to: repo.push_target(branch.as_deref()),
-        ahead: if repo.upstream().is_some() {
-            repo.ahead()
-        } else {
-            0
-        },
+        ahead: if upstream.is_some() { repo.ahead() } else { 0 },
+        pull_from: upstream,
         branch,
         changes,
         conflicts,
@@ -211,7 +251,7 @@ pub fn run(workspace: &Path, message: &str) -> Result<SyncResult, String> {
     }
 
     let upstream = repo.upstream();
-    if changes.is_empty() && (upstream.is_none() || repo.ahead() == 0) {
+    if changes.is_empty() && upstream.is_none() {
         return Err("Nothing to sync".into());
     }
 
@@ -226,16 +266,30 @@ pub fn run(workspace: &Path, message: &str) -> Result<SyncResult, String> {
         Some(repo.run(&["rev-parse", "--short", "HEAD"])?)
     };
 
-    let pushed = match &upstream {
-        Some(_) => repo.run(&["push", "--quiet"]),
-        None if repo.has_origin() => {
-            repo.run(&["push", "--quiet", "--set-upstream", "origin", &branch])
+    let (pulled, pull_error) = match &upstream {
+        Some(u) => match repo.pull(u) {
+            Ok(n) => (n, None),
+            Err(e) => (0, Some(e)),
+        },
+        None => (0, None),
+    };
+
+    let pushed = if pull_error.is_some() {
+        None
+    } else {
+        match &upstream {
+            Some(_) if repo.ahead() == 0 => None,
+            Some(_) => Some(repo.run(&["push", "--quiet"])),
+            None if repo.has_origin() => {
+                Some(repo.run(&["push", "--quiet", "--set-upstream", "origin", &branch]))
+            }
+            None => Some(Err("No remote named origin: the commit stays local".into())),
         }
-        None => Err("No remote named origin: the commit stays local".into()),
     };
     let (pushed_to, push_error) = match pushed {
-        Ok(_) => (repo.push_target(Some(&branch)), None),
-        Err(e) => (None, Some(e)),
+        Some(Ok(_)) => (repo.push_target(Some(&branch)), None),
+        Some(Err(e)) => (None, Some(e)),
+        None => (None, None),
     };
     Ok(SyncResult {
         commit,
@@ -246,6 +300,8 @@ pub fn run(workspace: &Path, message: &str) -> Result<SyncResult, String> {
         },
         pushed_to,
         push_error,
+        pulled,
+        pull_error,
     })
 }
 
@@ -508,5 +564,87 @@ mod tests {
             .output()
             .unwrap();
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "?? outside.md");
+    }
+
+    /// Two clones of one remote, like two Macs syncing the same notes.
+    fn two_machines() -> Option<(tempfile::TempDir, PathBuf, PathBuf)> {
+        let base = tempfile::tempdir().unwrap();
+        let ok = |dir: &Path, args: &[&str]| {
+            Command::new("git")
+                .args(args)
+                .current_dir(dir)
+                .output()
+                .is_ok_and(|o| o.status.success())
+        };
+        if git_binary().is_none()
+            || !ok(base.path(), &["init", "--bare", "-b", "main", "remote.git"])
+        {
+            return None;
+        }
+        let (a, b) = (base.path().join("a"), base.path().join("b"));
+        assert!(ok(base.path(), &["clone", "--quiet", "remote.git", "a"]));
+        assert!(ok(&a, &["config", "user.name", "t"]));
+        assert!(ok(&a, &["config", "user.email", "t@t"]));
+        assert!(ok(&a, &["checkout", "--quiet", "-b", "main"]));
+        std::fs::write(a.join("shared.md"), "one\ntwo\nthree\n").unwrap();
+        assert!(run(&a, "Start").is_ok_and(|r| r.push_error.is_none()));
+        assert!(ok(base.path(), &["clone", "--quiet", "remote.git", "b"]));
+        assert!(ok(&b, &["config", "user.name", "t"]));
+        assert!(ok(&b, &["config", "user.email", "t@t"]));
+        Some((base, a, b))
+    }
+
+    #[test]
+    fn pulls_before_pushing_when_the_other_machine_pushed() {
+        let Some((_base, a, b)) = two_machines() else {
+            return;
+        };
+        // b pushes a new note; a edits another one.
+        std::fs::write(b.join("from-b.md"), "b").unwrap();
+        let r = run(&b, "Add from-b.md").unwrap();
+        assert_eq!(r.push_error, None);
+        std::fs::write(a.join("from-a.md"), "a").unwrap();
+        let p = plan(&a).unwrap();
+        assert_eq!(p.pull_from.as_deref(), Some("origin/main"));
+        let info = crate::git::status(&a).unwrap();
+        assert_eq!(info.upstream.as_deref(), Some("origin/main"));
+        let r = run(&a, "Add from-a.md").unwrap();
+        assert_eq!(
+            (r.pulled, r.pull_error.as_deref(), r.push_error.as_deref()),
+            (1, None, None)
+        );
+        assert_eq!(r.pushed_to.as_deref(), Some("origin/main"));
+        assert!(a.join("from-b.md").is_file());
+
+        // Nothing local: a sync only pulls (a fast-forward) and pushes nothing.
+        let r = run(&b, "").unwrap();
+        assert_eq!((r.commit, r.pulled, r.pushed_to), (None, 1, None));
+        assert!(b.join("from-a.md").is_file());
+    }
+
+    #[test]
+    fn a_conflicting_pull_keeps_the_commit_and_pushes_nothing() {
+        let Some((_base, a, b)) = two_machines() else {
+            return;
+        };
+        std::fs::write(b.join("shared.md"), "one\nTWO from b\nthree\n").unwrap();
+        assert!(run(&b, "Edit on b").unwrap().push_error.is_none());
+        std::fs::write(a.join("shared.md"), "one\nTWO from a\nthree\n").unwrap();
+        let r = run(&a, "Edit on a").unwrap();
+        assert!(r.commit.is_some());
+        assert!(
+            r.pull_error
+                .as_deref()
+                .is_some_and(|e| e.contains("change the same lines"))
+        );
+        assert_eq!((r.pushed_to, r.push_error), (None, None));
+        // The rebase was aborted: a's commit is there, the tree is clean, nothing is pulled.
+        assert_eq!(
+            std::fs::read_to_string(a.join("shared.md")).unwrap(),
+            "one\nTWO from a\nthree\n"
+        );
+        let p = plan(&a).unwrap();
+        assert!(p.changes.is_empty() && p.conflicts.is_empty());
+        assert_eq!(p.ahead, 1);
     }
 }

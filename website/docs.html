@@ -1099,7 +1099,8 @@ title: Budget split
       <section class="doc" id="git">
         <h2><a class="anchor" href="#git">Git</a></h2>
         <p>When the workspace is in a git repository, the sidebar footer shows the branch (with the GitHub mark for GitHub remotes), a dot for uncommitted changes and <code>↑n ↓m</code> against the upstream. Click it for the last commit, <strong>Open on GitHub</strong> and <strong>Reveal in Finder</strong>.</p>
-        <p>Names in the tree are colored by status: green for added or untracked, blue for modified, red for conflicts, muted for ignored. nodio only reads the repository: it never commits, pulls, pushes or fetches. Use your usual git tools, or any sync tool, for that.</p>
+        <p>Names in the tree are colored by status: green for added or untracked, blue for modified, red for conflicts, muted for ignored.</p>
+        <p><strong>Sync</strong> (in that popover, or <strong>Git: Sync</strong> in the palette) shows the changes with a proposed commit message to confirm. It commits the workspace's changes, pulls what the upstream has that you don't, then pushes. With two Macs on the same repository, each one picks up the other's notes. When both sides have new commits, yours are rebased on top. If they change the same lines, nothing is pulled or pushed: your commit is kept, and you resolve it in a git tool. Apart from Sync, nodio only reads the repository.</p>
       </section>
 
       <!-- ============================================================ command line -->

@@ -582,22 +582,30 @@ export class App {
       return;
     }
     const n = plan.changes.length;
-    if (n === 0 && (plan.ahead === 0 || !plan.push_to)) {
+    if (n === 0 && !plan.pull_from) {
       this.toast("Nothing to sync: everything is committed and pushed");
       return;
     }
     const files = `${n} changed ${n === 1 ? "file" : "files"}`;
-    const where = plan.push_to ? `push to ${plan.push_to}` : "commit locally (no remote named origin)";
+    const commits = (k: number) => `${k} ${k === 1 ? "commit" : "commits"}`;
+    let what: string;
+    if (n > 0) {
+      const where = plan.pull_from
+        ? `pull from and push to ${plan.pull_from}`
+        : plan.push_to
+          ? `push to ${plan.push_to}`
+          : "commit locally (no remote named origin)";
+      what = `Commit ${files} on ${plan.branch} and ${where}.`;
+    } else {
+      what = plan.ahead > 0 ? `Pull from and push ${commits(plan.ahead)} to ${plan.pull_from}.` : `Pull from ${plan.pull_from}.`;
+    }
     const answer = await this.ask({
       title: "Sync with Git?",
-      message:
-        n === 0
-          ? `Push ${plan.ahead} ${plan.ahead === 1 ? "commit" : "commits"} to ${plan.push_to}.`
-          : `Commit ${files} on ${plan.branch} and ${where}.`,
+      message: what,
       input: n === 0 ? undefined : { value: plan.message, label: "Commit message", rows: Math.min(8, plan.message.split("\n").length) },
       buttons: [
         { id: "cancel", label: "Cancel" },
-        { id: "sync", label: n === 0 ? "Push" : "Commit & Push", primary: true },
+        { id: "sync", label: n > 0 ? "Commit & Sync" : "Sync", primary: true },
       ],
     });
     if (answer.button !== "sync") return;
@@ -609,11 +617,20 @@ export class App {
     this.gitSyncing = true;
     try {
       const r = await api.gitSync(message);
-      const head = r.commit ? `Committed ${r.commit} on ${plan.branch}` : "Nothing new to commit";
-      const tail = r.pushed_to ? ` and pushed to ${r.pushed_to}.` : r.push_error ? ", but the push failed:" : ".";
+      const parts: string[] = [];
+      if (r.commit) parts.push(`Committed ${r.commit} on ${plan.branch}.`);
+      if (r.pulled > 0) parts.push(`Pulled ${commits(r.pulled)} from ${plan.pull_from}.`);
+      if (r.pushed_to) parts.push(`Pushed to ${r.pushed_to}.`);
+      const error = r.pull_error ?? r.push_error;
+      if (!error && parts.length === 0) {
+        this.toast(`Already up to date with ${plan.pull_from ?? "the remote"}`);
+        return;
+      }
+      if (r.pull_error) parts.push(r.commit ? "Not pulled or pushed — the commit is kept:" : "Not pulled or pushed:");
+      else if (r.push_error) parts.push(r.commit ? "The push failed — the commit is kept:" : "The push failed:");
       await this.ask({
-        title: r.push_error ? "Committed, not pushed" : "Synced",
-        message: `${head}${tail}${r.push_error ? `\n${r.push_error}` : ""}`,
+        title: r.pull_error ? "Couldn’t pull" : r.push_error ? (r.commit ? "Committed, not pushed" : "Not pushed") : "Synced",
+        message: `${parts.join(" ")}${error ? `\n${error}` : ""}`,
         detail: r.message || undefined,
         buttons: [{ id: "ok", label: "OK", primary: true }],
       });

@@ -326,6 +326,7 @@ export interface GitInfo {
   dirty: number; // changed files count
   ahead: number;
   behind: number;
+  upstream: string | null; // e.g. "origin/main": Git Sync pulls from it
   last_commit: { subject: string; time: number } | null; // unix ms
 }
 
@@ -343,6 +344,7 @@ export interface GitSyncPlan {
   branch: string | null;
   push_to: string | null; // e.g. "origin/main"; null: no remote
   ahead: number; // commits already waiting to be pushed
+  pull_from: string | null; // the upstream the sync pulls from first; null: none
   conflicts: string[];
 }
 
@@ -351,6 +353,8 @@ export interface GitSyncResult {
   message: string;
   pushed_to: string | null;
   push_error: string | null;
+  pulled: number; // commits brought in from the upstream
+  pull_error: string | null; // the pull failed: nothing was pushed, the commit is kept
 }
 
 export interface UnusedImage {
