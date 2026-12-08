@@ -202,7 +202,7 @@
         <ul class="docs-list">
           <li><strong>Open Today’s Note</strong> (<kbd>⌘⇧T</kbd>, File menu, palette) opens <code>Daily/2026-12-08.md</code>, creating it on the first call of the day. The folder is <code>[notes] daily_folder</code>.</li>
           <li>A <strong>template</strong> is any note in the <code>Templates</code> folder (<code>[notes] templates_folder</code>). <strong>New Note from Template…</strong> lists them and creates a note in the selected folder, named after its heading.</li>
-          <li>A new daily note starts from <code>Templates/Daily.md</code> when it exists, else from a <code># date</code> heading.</li>
+          <li>A new daily note starts from <code>Templates/Daily.md</code> when it exists, else from a <code># date</code> heading. A note named as a date keeps its file name when you edit its heading, so the same note opens all day.</li>
           <li>Placeholders: <code>{{date}}</code> (<code>YYYY-MM-DD</code>), <code>{{time}}</code> (<code>HH:MM</code>) and <code>{{title}}</code> (the date for a daily note, empty otherwise, so you type the title). Checkboxes in templates don't count as tasks.</li>
         </ul>
       </section>
@@ -1109,7 +1109,7 @@ title: Budget split
 
       <section class="doc" id="home">
         <h2><a class="anchor" href="#home">Home &amp; library</a></h2>
-        <p>The home screen (<kbd>⌘⇧H</kbd>, or <kbd>⌘W</kbd> to close the note) shows by default a <strong>summary</strong> of the workspace with widgets you can choose and reorder in Settings → General:</p>
+        <p>The home screen (<kbd>⌘⇧H</kbd>, or <kbd>⌘W</kbd> to close the note) shows by default a <strong>summary</strong> of the workspace: a greeting for the time of day (good morning, afternoon or evening), the workspace name and its size, then widgets you can choose and reorder in Settings → General:</p>
         <ul class="docs-list">
           <li><strong>Recent</strong>: the last modified notes. <strong>Pinned</strong>: pinned notes as cards.</li>
           <li><strong>Tasks</strong>: open tasks across all notes with a progress bar and a filter by note; checking one updates its file.</li>
@@ -1146,7 +1146,7 @@ title: Budget split
             <tr><td><code>nodio new &lt;title&gt; [--folder F] [--open]</code></td><td>Creates a note named after the title; piped text becomes its content.</td></tr>
             <tr><td><code>nodio append &lt;note&gt; [text]</code></td><td>Adds text, or what you pipe in, at the end of a note.</td></tr>
             <tr><td><code>nodio write &lt;note&gt;</code></td><td>Replaces a note with what you pipe in.</td></tr>
-            <tr><td><code>nodio move &lt;note&gt; &lt;folder&gt;</code></td><td>Moves a note and its images to an existing folder.</td></tr>
+            <tr><td><code>nodio move &lt;note&gt; &lt;folder&gt;</code></td><td>Moves a note and its images to an existing folder; links to it follow.</td></tr>
             <tr><td><code>nodio table &lt;note&gt; [table] [--csv]</code></td><td>A table's computed values; the table is its <code>id</code>, <code>tableN</code> or number (the first by default).</td></tr>
             <tr><td><code>nodio eval &lt;note&gt; &lt;formula&gt;</code></td><td>Evaluates a formula with the note's tables; the <code>=</code> is optional.</td></tr>
             <tr><td><code>nodio check &lt;note | -&gt;</code></td><td>Lists formula and chart problems with their lines; exit code 1 when there are any. <code>-</code> checks Markdown piped in.</td></tr>
@@ -1234,7 +1234,7 @@ $ nodio eval "Q4 Budget" 'SUM(budget![Plan]) - SUM(budget![Spent])'
             <tr><td><code>update_note(path, content | patch)</code></td><td>Replaces a note, or applies a text patch.</td></tr>
             <tr><td><code>append_to_note(path, content)</code></td><td>Appends Markdown at the end.</td></tr>
             <tr><td><code>toggle_task(path, line, expected_text)</code></td><td>Checks or unchecks a task, if the line still reads as expected.</td></tr>
-            <tr><td><code>move_note(path, dest_folder)</code></td><td>Moves a note with its images.</td></tr>
+            <tr><td><code>move_note(path, dest_folder)</code></td><td>Moves a note with its images; links to it and its own links are rewritten, and the notes updated are listed.</td></tr>
           </tbody>
         </table>
         <p>Notes are also resources (<code>nodio://note/&lt;path&gt;</code>), and the guide is <code>nodio://guide/syntax</code>. Agents get a short cheat sheet of the notation when they connect, and every write is checked: problems come back with their line (<code>line 6: budget!B4 — #REF! unknown column "Amout"</code>), so an agent can fix its own tables and charts.</p>
