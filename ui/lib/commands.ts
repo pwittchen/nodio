@@ -75,6 +75,7 @@ export const commands: Command[] = [
   { id: "about", title: "About nodio", menu: true, run: (c) => c.openAbout() },
   { id: "check_for_updates", title: "Check for Updates…", menu: true, run: (c) => c.checkForUpdates() },
   { id: "git_sync", title: "Git: Sync (Commit, Pull & Push)…", when: (c) => c.hasWorkspace && !!c.git, run: (c) => c.syncGit() },
+  { id: "git_discard", title: "Git: Discard All Changes…", when: (c) => c.hasWorkspace && !!c.git && c.git.dirty > 0, run: (c) => c.discardGit() },
   { id: "toggle_mcp", title: "Toggle MCP Server", run: (c) => c.toggleMcp() },
   { id: "install_cli", title: "Install Command Line Tool…", menu: true, run: (c) => c.installCli() },
 

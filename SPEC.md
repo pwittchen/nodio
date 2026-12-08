@@ -44,7 +44,7 @@ labels or decorations. Where details differ, zora's `docs/design.md` "App Direct
 - WYSIWYG / block editing — the source is always Markdown text, rendered side by side.
 - A full spreadsheet: no cell styling, no merged cells, no pivot tables, no macros.
 - Branching, merging or any git workflow beyond Git Sync (commit, pull by fast-forward or
-  rebase, push, 4.5).
+  rebase, push, 4.5) and Discard (`git reset --hard`, 4.5).
 - Plugins, scripting, JavaScript in notes.
 - Multiple windows.
 - Intel Macs, Linux, Windows, iOS.
@@ -186,8 +186,10 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   - `↑n ↓m` when the branch is ahead / behind its upstream (from local refs — nodio fetches
     only during a Git Sync).
 - Clicking the indicator opens a small popover: repository root, remote URL, branch, changed
-  files count, last commit (subject, relative time), **Sync**, **Open on GitHub** (opens the
-  repo / branch page in the browser; only for GitHub remotes) and **Reveal in Finder**.
+  files count, last commit (subject, relative time), **Open on GitHub** (opens the
+  repo / branch page in the browser; only for GitHub remotes), **Reveal in Finder**, **Discard…**
+  and **Sync** — left-aligned buttons, each with an icon (GitHub mark, folder, trash, sync
+  arrows), wrapping when the row is full.
 - **Git Sync** (popover **Sync**, palette `Git: Sync (Commit, Pull & Push)…`) commits the
   workspace's changes, pulls the upstream's new commits and pushes:
   - the open note is saved first; nodio lists the changes below the workspace
@@ -219,6 +221,16 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
     prompts (`GIT_TERMINAL_PROMPT=0`): credentials come from the keychain / SSH agent;
   - the popover button reads `Syncing…` while it runs and is disabled only when the repo is
     clean, not ahead and has no upstream to pull from.
+- **Discard** (popover **Discard…**, red; palette `Git: Discard All Changes…`; disabled with no
+  changes) throws away every uncommitted change: `git reset --hard` in the repository — tracked
+  files go back to the last commit, staged changes are dropped (a staged new file too), files
+  never added to git stay. A confirmation dialog comes first (`Discard all changes?`: how many
+  files go back to which commit, that unsaved edits in the open note go too, that untracked
+  files are kept, that it can't be undone; when the workspace is a subfolder, that it applies
+  to the whole repository). **Discard Changes** (destructive, left) and **Cancel** (default,
+  focused, right); `Esc` cancels. Afterwards the open note reloads from disk, a toast says
+  `Changes discarded`, and a failure shows git's error in a dialog. Dialog buttons wrap inside
+  the sheet instead of leaving it.
 - **Tree colors** (as in kayet, in the manner of Zed): file and folder names in the sidebar
   tree are colored by their `git status` — added or untracked green (`git-added`), modified
   blue (`git-modified`: staged or unstaged, renamed and deleted included), conflicted red
@@ -230,8 +242,8 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   usable `git` (`/usr/bin/git` is used only when the Command Line Tools are installed, so it
   never asks to install them) the tree has no colors.
 - Status is refreshed on file changes (debounced 2s), on window focus and after a sync. Apart
-  from Git Sync, which the user confirms, nodio never runs git commands that modify anything
-  (or fetch).
+  from Git Sync and Discard, which the user confirms, nodio never runs git commands that modify
+  anything (or fetch).
 - A non-repository workspace shows nothing extra.
 
 ### 4.6 MCP server
@@ -1065,7 +1077,7 @@ nodio/
 │   │   ├── fs_ops.rs          # atomic write, create, rename, move (with images), trash
 │   │   ├── git.rs             # gix: discover, branch, remote, status, ahead/behind, activity
 │   │   ├── git_files.rs       # tree colors: git status --porcelain (as in kayet)
-│   │   ├── git_sync.rs        # Git Sync: proposed message, add + commit + pull + push
+│   │   ├── git_sync.rs        # Git Sync: proposed message, add + commit + pull + push; Discard
 │   │   ├── config.rs          # ~/.nodio/config.toml + per-workspace state
 │   │   ├── themes.rs          # bundled + user themes
 │   │   ├── export.rs          # HTML / PDF export
@@ -1133,6 +1145,7 @@ nodio/
 | `library(query, sort) -> Vec<NoteCard>` | Library listing |
 | `git_status() -> Option<GitInfo>` | Repo, branch, remote kind, dirty count, ahead / behind, last commit |
 | `git_sync_plan() -> SyncPlan` / `git_sync(message) -> SyncResult` | Git Sync: changes + proposed message; commit + pull + push (4.5) |
+| `git_discard()` | Discard: `git reset --hard`, after the user confirms (4.5) |
 | `export_html / export_pdf / export_csv` | Exports |
 | `list_themes / get_theme` | Themes |
 | `check_for_updates / install_update / restart_app` | Updates (5.12) |

@@ -152,7 +152,17 @@
 
   .buttons {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 8px;
+  }
+
+  /* Long labels shrink with an ellipsis rather than leave the sheet. */
+  .buttons .btn {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .gap {

@@ -854,6 +854,19 @@ pub async fn git_sync(
     result
 }
 
+/// Discards every uncommitted change of the repository: `git reset --hard` (SPEC §4.5), after
+/// the user confirmed it.
+#[tauri::command]
+pub async fn git_discard(app: AppHandle, state: State<'_, AppState>) -> Res<()> {
+    let ws = state.ws()?;
+    let root = ws.root.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || crate::git_sync::discard(&root))
+        .await
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit("git://changed", crate::git::status(&ws.root));
+    result
+}
+
 #[derive(Serialize)]
 pub struct ActivityDay {
     date: String,

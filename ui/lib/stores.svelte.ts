@@ -648,6 +648,42 @@ export class App {
     }
   }
 
+  /**
+   * Discard (SPEC §4.5): after a confirmation, `git reset --hard` — every tracked file goes back
+   * to the last commit; untracked files stay. The open note is reloaded from disk.
+   */
+  async discardGit(): Promise<void> {
+    const git = this.git;
+    if (this.gitSyncing || !git) return;
+    this.gitPopoverOpen = false;
+    const n = git.dirty;
+    const files = n === 0 ? "All uncommitted changes" : `${n} changed ${n === 1 ? "file" : "files"}`;
+    const to = git.last_commit ? `the last commit (“${git.last_commit.subject}”)` : "the last commit";
+    const whole = this.workspace && git.root !== this.workspace.path ? ` This applies to the whole repository at ${git.root.replace(/^\/Users\/[^/]+/, "~")}, not only this workspace.` : "";
+    const r = await this.ask({
+      title: "Discard all changes?",
+      message: `${files} will go back to ${to}, including unsaved edits in the open note.${whole} Files never added to git are kept.\n\nThis can’t be undone.`,
+      buttons: [
+        { id: "discard", label: "Discard Changes", destructive: true },
+        { id: "cancel", label: "Cancel", primary: true },
+      ],
+    });
+    if (r.button !== "discard") return;
+    // The buffer is thrown away too: written first so nothing saves it back after the reset.
+    if (this.dirty && !(await this.save())) return;
+    this.gitSyncing = true;
+    try {
+      await api.gitDiscard();
+      this.toast("Changes discarded");
+    } catch (e) {
+      await this.ask({ title: "Couldn’t discard the changes", message: errorMessage(e), buttons: [{ id: "ok", label: "OK", primary: true }] });
+    } finally {
+      this.gitSyncing = false;
+      this.refreshGit();
+      if (this.currentPath && !this.isConfigNote) await this.checkDisk();
+    }
+  }
+
   /** A tree entry's git status (tree colors). */
   gitFileStatus(path: string): GitFileStatus | undefined {
     return gitStatusOf(this.gitFiles, path);

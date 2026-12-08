@@ -1007,6 +1007,12 @@ export function installMock(): MockBackend {
       setTimeout(() => emit("git://changed", { ...git }), 0);
       return { commit: committed ? "f00ba47" : null, message, pushed_to: pushed ? "origin/main" : null, push_error: null, pulled, pull_error: null };
     },
+    git_discard: () => {
+      git.dirty = 0;
+      gitFiles.paths = {};
+      setTimeout(() => emit("git://changed", { ...git }), 0);
+      return null;
+    },
     list_themes: () => Object.keys(MOCK_THEMES),
     get_theme: (a) => {
       const t = MOCK_THEMES[a.name];

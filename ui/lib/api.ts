@@ -492,6 +492,8 @@ export const api = {
   gitSyncPlan: () => invoke<GitSyncPlan>("git_sync_plan"),
   /** Commits the workspace's changes with `message` and pushes. */
   gitSync: (message: string) => invoke<GitSyncResult>("git_sync", { message }),
+  /** Discards every uncommitted change of the repository (`git reset --hard`), once confirmed. */
+  gitDiscard: () => invoke<void>("git_discard"),
 
   listThemes: () => invoke<string[]>("list_themes"),
   getTheme: (name: string) => invoke<Theme>("get_theme", { name }),

@@ -79,7 +79,13 @@
         {#if git.is_github && git.github_url}
           <button class="btn small" onclick={() => { api.openUrl(git.github_url!); close(); }}><Icon name="github" size={13} />Open on GitHub</button>
         {/if}
-        <button class="btn small" onclick={() => { app.revealInFinder(""); close(); }}>Reveal in Finder</button>
+        <button class="btn small" onclick={() => { app.revealInFinder(""); close(); }}><Icon name="folder" size={13} />Reveal in Finder</button>
+        <button
+          class="btn small destructive"
+          disabled={app.gitSyncing || git.dirty === 0}
+          title={git.dirty === 0 ? "No changes to discard" : "Discard all uncommitted changes (git reset --hard)"}
+          onclick={() => app.discardGit()}><Icon name="trash" size={13} />Discard…</button
+        >
         <button
           class="btn small primary sync"
           disabled={app.gitSyncing || !git.branch || (git.dirty === 0 && git.ahead === 0 && !git.upstream)}
@@ -88,7 +94,7 @@
             : git.upstream
               ? `Commit all changes, pull from ${git.upstream} and push`
               : "Commit all changes and push"}
-          onclick={() => app.syncGit()}>{app.gitSyncing ? "Syncing…" : "Sync"}</button
+          onclick={() => app.syncGit()}><Icon name="sync" size={13} />{app.gitSyncing ? "Syncing…" : "Sync"}</button
         >
       </div>
     </div>
@@ -174,8 +180,4 @@
     gap: 8px;
   }
 
-  /* The primary action sits at the trailing edge (and wraps there when the row is full). */
-  .sync {
-    margin-left: auto;
-  }
 </style>

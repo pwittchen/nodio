@@ -7,6 +7,9 @@
 //! the upstream has that the branch doesn't (`git fetch`, then a fast-forward — or, when both
 //! sides have new commits, a rebase of the local ones, aborted on conflicts) and pushes the
 //! current branch (setting `origin` as its upstream when it has none).
+//!
+//! `discard` is the one exception to "the workspace's own paths only": `git reset --hard` resets
+//! the whole repository (it takes no paths), after the user confirms a dialog that says so.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -233,6 +236,14 @@ pub fn plan(workspace: &Path) -> Result<SyncPlan, String> {
         changes,
         conflicts,
     })
+}
+
+/// Discards every uncommitted change of the repository (`git reset --hard`): tracked files go
+/// back to the last commit, the index is cleared of staged changes. Untracked files stay. Run
+/// only after the user confirms (SPEC §4.5).
+pub fn discard(workspace: &Path) -> Result<(), String> {
+    let repo = Repo::open(workspace)?;
+    repo.run(&["reset", "--hard", "--quiet"]).map(|_| ())
 }
 
 /// Commits the workspace's changes with `message` (unless there are none) and pushes.
@@ -564,6 +575,32 @@ mod tests {
             .output()
             .unwrap();
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "?? outside.md");
+    }
+
+    #[test]
+    fn discard_resets_tracked_files_and_keeps_untracked_ones() {
+        let Some((_base, a, _b)) = two_machines() else {
+            return;
+        };
+        std::fs::write(a.join("shared.md"), "changed\n").unwrap();
+        std::fs::write(a.join("new.md"), "new").unwrap();
+        assert!(
+            Command::new("git")
+                .args(["add", "new.md"])
+                .current_dir(&a)
+                .status()
+                .unwrap()
+                .success()
+        );
+        std::fs::write(a.join("untracked.md"), "keep").unwrap();
+        discard(&a).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(a.join("shared.md")).unwrap(),
+            "one\ntwo\nthree\n"
+        );
+        // A staged new file is dropped like `git reset --hard` does; untracked files stay.
+        assert!(!a.join("new.md").exists());
+        assert!(a.join("untracked.md").is_file());
     }
 
     /// Two clones of one remote, like two Macs syncing the same notes.

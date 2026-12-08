@@ -16,8 +16,8 @@ behaviour and design — read it before changing features.
   CodeMirror transactions.
 - `app/` — Tauri app: `commands.rs` (all commands; contract = `ui/lib/api.ts`), `workspace.rs`
   (index, watcher, tree), `fs_ops.rs` (path validation, atomic writes, moves with images, trash),
-  `git.rs` (gix, read-only), `git_files.rs` (tree colors via `git status --porcelain`), `git_sync.rs` (Git Sync: the only
-  git writes — commit, pull (fast-forward / rebase, aborted on conflicts) + push of the workspace, after the user confirms the message), `config.rs` (`~/.nodio/`, `NODIO_HOME` overrides it), `mcp.rs`
+  `git.rs` (gix, read-only), `git_files.rs` (tree colors via `git status --porcelain`), `git_sync.rs` (Git Sync and Discard: the only
+  git writes — commit, pull (fast-forward / rebase, aborted on conflicts) + push of the workspace, after the user confirms the message; `git reset --hard` after a confirmation), `config.rs` (`~/.nodio/`, `NODIO_HOME` overrides it), `mcp.rs`
   (MCP server + `nodio mcp` stdio bridge; agent syntax guide in `mcp/syntax.md`), `cli.rs`
   (`nodio <command>`: the app binary doubles as a CLI over the MCP tools' code), `control.rs`
   (app control socket for `nodio open`, Install Command Line Tool), `export.rs`, `menu.rs`, `themes.rs`, `update.rs`.

@@ -197,6 +197,49 @@ test("git sync reports the commits it pulled", async ({ page }) => {
   );
 });
 
+test("git discard asks first, then resets; the dialog keeps its buttons inside", async ({ page }) => {
+  await openApp(page);
+  const popover = page.getByRole("dialog", { name: "Git repository" });
+  const confirm = page.getByRole("alertdialog", { name: "Discard all changes?" });
+
+  // Cancel does nothing.
+  await page.locator("button.git").click();
+  await popover.getByRole("button", { name: "Discard…" }).click();
+  await expect(confirm).toContainText("2 changed files will go back to the last commit");
+  await expect(confirm).toContainText("Files never added to git are kept.");
+  // The safe choice has the focus.
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toBeHidden();
+  expect(await mockCalls(page, "git_discard")).toEqual([]);
+
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.locator("button.git").click();
+    await popover.getByRole("button", { name: "Discard…" }).click();
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toHaveCSS("opacity", "1");
+    await page.screenshot({ path: `test-results/git-discard-confirm-${width}.png` });
+    const box = (await confirm.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    for (const button of await confirm.getByRole("button").all()) {
+      const b = (await button.boundingBox())!;
+      const label = `${width}: ${await button.textContent()}`;
+      expect(b.x, label).toBeGreaterThanOrEqual(box.x);
+      expect(b.x + b.width, label).toBeLessThanOrEqual(box.x + box.width);
+      expect(b.y + b.height, label).toBeLessThanOrEqual(box.y + box.height);
+    }
+    if (width === 1280) await page.keyboard.press("Escape");
+  }
+
+  await confirm.getByRole("button", { name: "Discard Changes" }).click();
+  await expect(confirm).toBeHidden();
+  expect(await mockCalls(page, "git_discard")).toHaveLength(1);
+  await expect(page.getByRole("status").filter({ hasText: "Changes discarded" })).toBeVisible();
+  await page.locator("button.git").click();
+  await expect(popover.getByRole("button", { name: "Discard…" })).toBeDisabled();
+});
+
 test("git popover keeps its buttons inside the box", async ({ page }) => {
   await openApp(page);
   const popover = page.getByRole("dialog", { name: "Git repository" });

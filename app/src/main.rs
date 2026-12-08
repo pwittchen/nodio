@@ -152,6 +152,7 @@ fn main() {
             commands::git_files,
             commands::git_sync_plan,
             commands::git_sync,
+            commands::git_discard,
             commands::list_themes,
             commands::get_theme,
             commands::export_html,
