@@ -159,6 +159,27 @@ test("Σ in the table toolbar adds a summary row", async ({ page }) => {
   await expect.poll(() => mockFile(page, "Welcome.md")).toContain("| Total |  | =SUM(C) |");
 });
 
+test("rows are inserted and deleted from the preview", async ({ page }) => {
+  await openApp(page);
+  await sideBySide(page);
+  await openNote(page, "Welcome to nodio");
+  const preview = page.getByTestId("preview-pane");
+  const table = preview.locator('.nodio-table[data-table="0"]');
+  await table.locator('td[data-row="1"][data-col="0"]').hover();
+  const tools = table.locator(".nodio-row-tools");
+  await expect(tools).toBeVisible();
+  await tools.locator('[data-tool="row-add"]').click();
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain("| Jan   | Food     | 430.5  |\n|   |   |   |\n| Feb");
+
+  await table.locator('td[data-row="0"][data-col="0"]').hover();
+  await tools.locator('[data-tool="row-delete"]').click();
+  await expect.poll(() => mockFile(page, "Welcome.md")).toContain("|-------|----------|-------:|\n| Jan   | Food     | 430.5  |");
+
+  await table.hover();
+  await table.locator('[data-tool="add-row"]').click();
+  await expect.poll(async () => ((await mockCalls(page, "table_action")) as { action: { kind: string } }[]).at(-1)?.action.kind).toBe("insert_row");
+});
+
 test("a table column turns into a dropdown and its cells pick values from it", async ({ page }) => {
   await openApp(page);
   await sideBySide(page);

@@ -684,6 +684,16 @@ export function installMock(): MockBackend {
         const d = directiveWithOptions(t, ls, t.headers[action.column], [...opts.map(fromOption), action.value]) ?? ls[t.directive_line];
         return { from_line: t.directive_line, to_line: line + 1, lines: [d, ...ls.slice(t.directive_line + 1, line), row] };
       }
+      case "insert_row": {
+        const data = t.rows.length - (t.has_summary ? 1 : 0);
+        const at = Math.min(action.below ? action.row + 1 : action.row, data);
+        return { from_line: t.start_line + 2 + at, to_line: t.start_line + 2 + at, lines: [`|${t.headers.map(() => "   |").join("")}`] };
+      }
+      case "delete_row": {
+        if (action.row >= t.rows.length) return null;
+        const line = t.start_line + 2 + action.row;
+        return { from_line: line, to_line: line + 1, lines: [] };
+      }
       case "toggle_cell": {
         const line = t.start_line + 2 + action.row;
         const cells = splitRow(ls[line]);

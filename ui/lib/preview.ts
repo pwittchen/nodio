@@ -290,6 +290,8 @@ class Preview implements PreviewHandle {
   private readonly body: HTMLElement;
   private readonly tip: HTMLElement;
   private readonly tail: HTMLElement;
+  /** Insert / delete buttons beside the data row under the pointer (editing in the preview on). */
+  private readonly rowTools: HTMLElement;
   private menu: HTMLElement | null = null;
   private tipTarget: Element | null = null;
   private readonly views = new Map<number, TableView>();
@@ -326,10 +328,16 @@ class Preview implements PreviewHandle {
     // Below the content: a click adds text at the end of the note (editing in the preview on).
     this.tail = el("div", "nodio-append", { "data-placeholder": "Click to add text" });
     container.append(this.body, this.tail, this.tip);
+    this.rowTools = el("div", "nodio-tools nodio-row-tools", { contenteditable: "false" });
+    this.rowTools.append(toolButton("row-add", "Insert row below", icons.plus), toolButton("row-delete", "Delete row", icons.trash));
+    this.rowTools.hidden = true;
 
     this.on(container, "click", (e) => this.click(e as MouseEvent));
     this.on(container, "mousemove", (e) => this.hover(e as MouseEvent));
-    this.on(container, "mouseleave", () => this.hideTip());
+    this.on(container, "mouseleave", () => {
+      this.hideTip();
+      this.hideRowTools();
+    });
     this.on(container, "scroll", () => this.scrolled(), { passive: true });
     // Images change the layout once loaded (load does not bubble: capture).
     this.on(container, "load", () => (this.anchors = null), true);
@@ -361,6 +369,7 @@ class Preview implements PreviewHandle {
     const scrollTop = this.container.scrollTop;
     this.closeMenu();
     this.hideTip();
+    this.hideRowTools();
     this.last = { rendered, path: notePath };
     // A cell input being re-rendered may blur on removal: it is moved into the new render below.
     this.moving = !!cell && this.cell === cell;
@@ -412,6 +421,7 @@ class Preview implements PreviewHandle {
       const tools = el("div", "nodio-tools nodio-table-tools", { contenteditable: "false" });
       tools.append(
         toolButton("edit-table", "Edit as Markdown", icons.pencil),
+        toolButton("add-row", "Add row", icons.plus),
         toolButton("summary", "Summary row", icons.sigma),
         toolButton("chart", "Insert chart", icons.chart),
         toolButton("csv", "Copy as CSV", icons.csv),
@@ -893,6 +903,19 @@ class Preview implements PreviewHandle {
       case "summary":
         action({ kind: "toggle_summary" });
         break;
+      case "add-row": {
+        // After the last data row (before summary rows); the first row of an empty table.
+        const rows = wrap ? Array.from(wrap.querySelectorAll<HTMLElement>("tr:not(.summary) > td[data-row]"), (td) => Number(td.dataset.row)) : [];
+        action({ kind: "insert_row", row: rows.length ? Math.max(...rows) + 1 : 0, below: false });
+        break;
+      }
+      case "row-add":
+      case "row-delete": {
+        const row = Number(this.rowTools.dataset.row);
+        this.hideRowTools();
+        if (Number.isFinite(row)) action(name === "row-add" ? { kind: "insert_row", row, below: true } : { kind: "delete_row", row });
+        break;
+      }
       case "chart":
         action({ kind: "insert_chart" });
         break;
@@ -942,6 +965,7 @@ class Preview implements PreviewHandle {
   // ───────────────────────────── charts ─────────────────────────────
 
   private hover(e: MouseEvent) {
+    this.rowHover(e);
     const target = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
     const inChart = target?.closest(".nodio-chart, .nodio-spark");
     if (!target || !inChart) {
@@ -966,6 +990,42 @@ class Preview implements PreviewHandle {
     if (y + h > vh - 4) y = e.clientY - pad - h;
     this.tip.style.left = `${Math.max(4, x)}px`;
     this.tip.style.top = `${Math.max(4, y)}px`;
+  }
+
+  /** Shows the row tools beside the hovered data row, at the right end of its visible part. */
+  private rowHover(e: MouseEvent) {
+    const target = e.target instanceof Element ? e.target : null;
+    if (!this.editable || !target || this.rowTools.contains(target)) return;
+    const wrap = target.closest<HTMLElement>(TABLE_UNIT);
+    if (!wrap || !this.body.contains(wrap)) {
+      this.hideRowTools();
+      return;
+    }
+    const tr = target.closest("tr");
+    const td = tr?.querySelector<HTMLElement>(":scope > td[data-row]");
+    // Outside a row but still in the table's block (the gap to the tools): keep them.
+    if (!tr) return;
+    if (!td || tr.classList.contains("summary")) {
+      this.hideRowTools();
+      return;
+    }
+    if (this.rowTools.parentElement !== wrap) wrap.append(this.rowTools);
+    this.rowTools.dataset.row = td.dataset.row;
+    this.rowTools.hidden = false;
+    const box = wrap.getBoundingClientRect();
+    const row = tr.getBoundingClientRect();
+    const table = tr.closest("table")?.getBoundingClientRect() ?? row;
+    const pane = this.container.getBoundingClientRect();
+    const w = this.rowTools.offsetWidth;
+    const right = Math.min(row.right, table.right) + 4;
+    const left = Math.min(right, pane.right - w - 4) - box.left;
+    this.rowTools.style.left = `${left}px`;
+    this.rowTools.style.top = `${row.top - box.top + (row.height - this.rowTools.offsetHeight) / 2}px`;
+  }
+
+  private hideRowTools() {
+    this.rowTools.hidden = true;
+    this.rowTools.remove();
   }
 
   private hideTip() {
@@ -1416,6 +1476,7 @@ class Preview implements PreviewHandle {
     this.editable = editable;
     this.container.classList.toggle("editable", editable);
     if (!editable) {
+      this.hideRowTools();
       this.endEdit(true);
       this.endCellEdit(true);
     }

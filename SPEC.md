@@ -836,6 +836,8 @@ trimmed; percent if the formula is `PROGRESS(…)`.
 
 ### 8.6 Table interactions in the preview
 Hovering a table shows a small, muted toolbar at its top-right corner:
+- **Add row** (plus) — inserts an empty row after the last data row (before summary rows), or
+  the first row of an empty table.
 - **Σ Summary row** — adds a `Total` row at the bottom of the source with an aggregate in each
   numeric column (default `SUM`), or removes it when present.
 - **Chart** — inserts a ` ```chart ` block below the table with defaults (x = first text
@@ -957,6 +959,10 @@ legend: auto         # auto | top | bottom | none
 - A table edits **cell by cell** (below) or **as a whole**: the pencil in its toolbar (**Edit as
   Markdown**) opens the table's lines, its `<!-- nodio:table … -->` directive included — for
   renaming headers, adding or removing columns and rows, alignment, the directive.
+- **Rows** are added and removed from the row itself: hovering a data row shows a small pill at
+  its right end with **Insert row below** (plus) and **Delete row** (trash; no confirmation —
+  `⌘Z` brings it back). Not on header or summary rows. Like Add row (8.6) the change is the one
+  line inserted (an empty row shaped like its neighbour, pipes and widths kept) or removed.
 - Below the content, a click adds **new text at the end of the note** (a muted "Click to add
   text" shows on hover, always in an empty note): it is written as a block of its own (a blank
   line before it when the note's last line isn't blank), before the final newline; an empty

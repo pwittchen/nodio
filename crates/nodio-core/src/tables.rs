@@ -842,15 +842,31 @@ pub fn table_action(
             new.rows.splice(0..n, sorted);
         }
         TableAction::FormatTable => {}
+        // Rows are added and removed as single lines: the rest of the table stays as written.
         TableAction::InsertRow { row, below } => {
             let at = (if *below { row + 1 } else { *row }).min(new.rows.len());
-            new.rows.insert(at, vec![String::new(); cols]);
+            let ls = lines(text);
+            // Shaped like the row above it (the header for a first row), its cells blanked.
+            let model = ls
+                .get(block.start_line + if at == 0 { 0 } else { 1 + at })?
+                .trim_end_matches('\r');
+            let line_no = block.start_line + 2 + at;
+            return Some(Patch {
+                from_line: line_no,
+                to_line: line_no,
+                lines: vec![blank_row(model)],
+            });
         }
         TableAction::DeleteRow { row } => {
             if *row >= new.rows.len() {
                 return None;
             }
-            new.rows.remove(*row);
+            let line_no = block.start_line + 2 + row;
+            return Some(Patch {
+                from_line: line_no,
+                to_line: line_no + 1,
+                lines: Vec::new(),
+            });
         }
         TableAction::InsertColumn { column, right } => {
             let at = (if *right { column + 1 } else { *column }).min(cols);
@@ -1009,6 +1025,18 @@ pub fn table_action(
         return None;
     }
     Some(patch)
+}
+
+/// An empty row shaped like `model` (a row line of the same table): its prefix, pipes and cell
+/// widths kept, every cell blanked.
+fn blank_row(model: &str) -> String {
+    let mut out = model.to_string();
+    let ranges: Vec<_> = (0..).map_while(|n| nth_cell_range(model, n)).collect();
+    for range in ranges.into_iter().rev().filter(|r| !r.is_empty()) {
+        let width = model[range.clone()].width();
+        out.replace_range(range, &" ".repeat(width));
+    }
+    out
 }
 
 /// The column's name as a key of the `options` attribute; `None` when it can't be one.
@@ -1333,6 +1361,43 @@ mod tests {
         )
         .unwrap();
         assert_eq!(apply(t, &p), "| Task | Done |\n|---|---|\n| a | [x] |\n");
+    }
+
+    #[test]
+    fn rows_are_inserted_and_deleted_as_single_lines() {
+        let t = "> | Name | Qty |\n> |---|--:|\n> | apples | 3 |\n> | pears  | 12 |\n";
+        let act = |action: TableAction| {
+            apply(t, &table_action(t, 0, &action, &Locale::default()).unwrap())
+        };
+        assert_eq!(
+            act(TableAction::InsertRow {
+                row: 0,
+                below: true
+            }),
+            "> | Name | Qty |\n> |---|--:|\n> | apples | 3 |\n> |        |   |\n> | pears  | 12 |\n"
+        );
+        // A first row is shaped like the header.
+        assert_eq!(
+            act(TableAction::InsertRow {
+                row: 0,
+                below: false
+            }),
+            "> | Name | Qty |\n> |---|--:|\n> |      |     |\n> | apples | 3 |\n> | pears  | 12 |\n"
+        );
+        assert_eq!(
+            act(TableAction::InsertRow {
+                row: 1,
+                below: true
+            }),
+            "> | Name | Qty |\n> |---|--:|\n> | apples | 3 |\n> | pears  | 12 |\n> |        |    |\n"
+        );
+        assert_eq!(
+            act(TableAction::DeleteRow { row: 0 }),
+            "> | Name | Qty |\n> |---|--:|\n> | pears  | 12 |\n"
+        );
+        assert!(
+            table_action(t, 0, &TableAction::DeleteRow { row: 2 }, &Locale::default()).is_none()
+        );
     }
 
     #[test]

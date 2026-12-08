@@ -96,7 +96,7 @@ describe("preview delegation", () => {
   it("renders into .markdown-body and adds toolbars", () => {
     const { container } = setup();
     expect(container.querySelector(".markdown-body h1")?.textContent).toBe("Title");
-    expect(container.querySelectorAll(".nodio-table-tools button")).toHaveLength(6);
+    expect(container.querySelectorAll(".nodio-table-tools button")).toHaveLength(7);
     expect(container.querySelectorAll(".nodio-chart-tools button")).toHaveLength(4);
   });
 
@@ -183,6 +183,37 @@ describe("preview delegation", () => {
     expect(host.onTableAction).toHaveBeenCalledWith(0, { kind: "insert_chart" });
     expect(host.onCopyTable).toHaveBeenCalledWith(0, "csv");
     expect(host.onCopyTable).toHaveBeenCalledWith(0, "markdown");
+  });
+
+  it("Add row inserts after the last data row, before the summary", () => {
+    const { container, host } = setup();
+    click(container.querySelector('[data-tool="add-row"]')!);
+    expect(host.onTableAction).toHaveBeenCalledWith(0, { kind: "insert_row", row: 3, below: false });
+  });
+
+  it("row tools insert below / delete the hovered data row (editing in the preview on)", () => {
+    const { container, host, preview } = setup();
+    const hover = (target: Element) => target.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    const tools = () => container.querySelector<HTMLElement>(".nodio-row-tools");
+    hover(container.querySelector('td[data-row="1"]')!);
+    expect(tools()).toBeNull();
+
+    preview.setEditable(true);
+    hover(container.querySelector('td[data-row="1"]')!);
+    expect(tools()?.hidden).toBe(false);
+    click(tools()!.querySelector('[data-tool="row-add"]')!);
+    expect(host.onTableAction).toHaveBeenLastCalledWith(0, { kind: "insert_row", row: 1, below: true });
+    expect(tools()).toBeNull();
+
+    hover(container.querySelector('td[data-row="2"]')!);
+    click(tools()!.querySelector('[data-tool="row-delete"]')!);
+    expect(host.onTableAction).toHaveBeenLastCalledWith(0, { kind: "delete_row", row: 2 });
+
+    // Not on the header or summary rows.
+    hover(container.querySelector('tr.summary td')!);
+    expect(tools()).toBeNull();
+    hover(container.querySelector("th")!);
+    expect(tools()).toBeNull();
   });
 
   it("column menu: calculate and format go to the host", () => {

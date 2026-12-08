@@ -628,6 +628,16 @@
   right: 6px;
 }
 
+/* Insert / delete beside the hovered data row (placed by preview.ts). */
+.markdown-body .nodio-row-tools {
+  top: 0;
+  right: auto;
+}
+
+.markdown-body .nodio-row-tools[hidden] {
+  display: none;
+}
+
 .markdown-body .nodio-table:hover > .nodio-tools,
 .markdown-body .nodio-table-groups:hover > .nodio-tools,
 .markdown-body .nodio-chart-block:hover > .nodio-tools,
