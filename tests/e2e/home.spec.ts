@@ -105,3 +105,18 @@ test("the Today widget shows the date and time when enabled", async ({ page }) =
   const year = String(new Date().getFullYear());
   await expect(today).toContainText(year);
 });
+
+test("the Weather widget shows the current weather when enabled", async ({ page }) => {
+  await openApp(page);
+  const home = page.getByTestId("home-summary");
+  await expect(home.getByTestId("weather-widget")).toHaveCount(0);
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.home.widgets = ["weather", ...app.config.home.widgets];
+  });
+  await expect(home.getByRole("heading", { name: "Weather" })).toBeVisible();
+  const weather = home.getByTestId("weather-widget");
+  await expect(weather).toContainText("Partly cloudy");
+  await expect(weather).toContainText("Lisbon");
+  await expect(weather.locator("svg.icon")).toBeVisible();
+});

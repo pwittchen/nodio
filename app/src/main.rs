@@ -16,6 +16,7 @@ mod menu;
 mod state;
 mod themes;
 mod update;
+mod weather;
 mod workspace;
 
 use tauri::http::{Response, StatusCode};
@@ -167,6 +168,7 @@ fn main() {
             commands::mcp_client_config,
             commands::check_for_updates,
             commands::install_update,
+            commands::weather,
             commands::restart_app,
             commands::hide_window,
             control::cli_pending,

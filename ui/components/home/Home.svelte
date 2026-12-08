@@ -5,6 +5,7 @@
   import Icon from "../Icon.svelte";
   import ActivityGrid from "./ActivityGrid.svelte";
   import Today from "./Today.svelte";
+  import Weather from "./Weather.svelte";
 
   const data = $derived(app.home);
   const widgets = $derived<HomeWidget[]>(app.config.home.widgets);
@@ -38,6 +39,11 @@
           <section class="widget">
             <h2 class="section-label">Today</h2>
             <Today />
+          </section>
+        {:else if w === "weather"}
+          <section class="widget">
+            <h2 class="section-label">Weather</h2>
+            <Weather />
           </section>
         {:else if w === "recent"}
           <section class="widget">

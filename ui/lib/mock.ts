@@ -784,6 +784,7 @@ export function installMock(): MockBackend {
       for (const p of a.paths) images.delete(p);
     },
     download_remote_images: () => null,
+    weather: () => ({ city: "Lisbon", temperature: 17.6, high: 19.2, low: 12.4, code: 2, is_day: true }),
     render_note: (a) => renderMarkdown(a.text, a.path, a.groups ?? []),
     toggle_task: (a) => {
       const l = lines(a.text)[a.line];

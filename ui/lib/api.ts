@@ -10,7 +10,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 // ───────────────────────────── configuration (SPEC §12) ─────────────────────────────
 
 export type HomeScreen = "summary" | "last_note" | "library" | "note";
-export type HomeWidget = "today" | "recent" | "pinned" | "tasks" | "stats" | "activity" | "folders" | "git";
+export type HomeWidget = "today" | "weather" | "recent" | "pinned" | "tasks" | "stats" | "activity" | "folders" | "git";
 export type Mode = "system" | "light" | "dark";
 
 export interface Config {
@@ -276,6 +276,16 @@ export interface ActivityDay {
   notes: string[]; // paths
 }
 
+/** Current weather (°C) and today's range; `code` is a WMO weather interpretation code. */
+export interface Weather {
+  city: string;
+  temperature: number;
+  high: number;
+  low: number;
+  code: number;
+  is_day: boolean;
+}
+
 export interface HomeData {
   name: string;
   notes: number;
@@ -436,6 +446,8 @@ export const api = {
   search: (query: string, openPath: string | null, openText: string | null) =>
     invoke<SearchResult[]>("search", { query, openPath, openText }),
   homeData: () => invoke<HomeData>("home_data"),
+  /** Current weather at the Mac's approximate (IP) location, for the Weather widget. */
+  weather: () => invoke<Weather>("weather"),
   listTasks: (status: "open" | "done" | "all") => invoke<TaskItem[]>("list_tasks", { status }),
   gitStatus: () => invoke<GitInfo | null>("git_status"),
   /** Per-file git status for the tree colors (`null`: not in a repository). */

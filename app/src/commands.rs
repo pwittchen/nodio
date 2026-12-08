@@ -1093,6 +1093,14 @@ pub async fn check_for_updates(app: AppHandle) -> Res<crate::update::Checked> {
         .map_err(|e| e.to_string())?
 }
 
+/// Current weather where the Mac appears to be, for the Weather widget.
+#[tauri::command]
+pub async fn weather() -> Res<crate::weather::Weather> {
+    tauri::async_runtime::spawn_blocking(crate::weather::current)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Installs the release the last check found in place of the running app.
 #[tauri::command]
 pub async fn install_update() -> Res<crate::update::InstallOutcome> {

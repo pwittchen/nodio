@@ -602,6 +602,11 @@ their order are configurable (`[home] widgets`, reorder by drag in Settings):
 
 - **Today** — today's date (weekday, day, month, year) in the system's locale and the current
   time on a 24-hour clock (`HH:MM`, ticking each minute). Off by default.
+- **Weather** — the current conditions: a line icon, the temperature, a short label, today's
+  high / low and the city. The location is approximate, from the public IP address
+  (ipwho.is); the conditions come from Open-Meteo (no account, no key; refreshed every 20
+  minutes). °F in locales that use it, else °C. Offline, it says "Weather unavailable" (or
+  keeps the last reading). Off by default.
 - **Recent** — the 8 most recently modified notes: title, folder, relative time, first line
   excerpt. Click opens.
 - **Pinned** — pinned notes as compact cards.
@@ -1075,7 +1080,8 @@ clients connected).
   validate paths are inside the workspace (or `~/.nodio/` for the settings file).
 - Strict CSP; no remote scripts; preview HTML always sanitized (`ammonia` with an explicit SVG
   allow-list for chart output); `nodio-img://` serves only image files inside the workspace.
-- No network access except the update check and remote images referenced by notes.
+- No network access except the update check, remote images referenced by notes and, only while
+  the Weather widget is enabled, its lookup (7.1).
 - The MCP server (when enabled) listens on `127.0.0.1` only, requires a bearer token, checks the
   `Origin` header (rejects browser origins to prevent DNS-rebinding), uses the same path
   validation as the Tauri commands and never exposes delete.
@@ -1092,7 +1098,7 @@ recent = []                      # last 5 workspaces
 [home]
 screen = "summary"               # "summary" | "last_note" | "library" | "note"
 note = ""                        # for screen = "note", relative to the workspace
-widgets = ["recent", "tasks", "stats", "activity"]   # + "today", "pinned", "folders", "git"
+widgets = ["recent", "tasks", "stats", "activity"]   # + "today", "weather", "pinned", "folders", "git"
 
 [ui]
 theme = "nodio"
