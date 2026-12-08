@@ -124,6 +124,14 @@ export function parseIsoDate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/** The home screen's greeting for an hour of the day (0–23): morning from 5, afternoon from 12,
+ *  evening from 18 (and through the night). */
+export function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) return "Good morning";
+  if (hour >= 12 && hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 export function isoDate(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;

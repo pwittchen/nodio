@@ -4,8 +4,8 @@ import { openApp } from "./helpers";
 test("home shows the summary with widgets", async ({ page }) => {
   await openApp(page);
   const home = page.getByTestId("home-summary");
-  await expect(home.getByRole("heading", { name: "nodio" })).toBeVisible();
-  await expect(home.getByText(/\d+ notes · \d+ folders/)).toBeVisible();
+  await expect(home.getByRole("heading", { level: 1 })).toHaveText(/^Good (morning|afternoon|evening)$/);
+  await expect(home.getByText(/^nodio · \d+ notes · \d+ folders/)).toBeVisible();
   await expect(home.getByRole("heading", { name: "Recent" })).toBeVisible();
   await expect(home.getByRole("heading", { name: "Tasks" })).toBeVisible();
   await expect(home.getByRole("heading", { name: "Activity" })).toBeVisible();

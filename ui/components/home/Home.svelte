@@ -1,7 +1,7 @@
 <script lang="ts">
   import { api, type HomeWidget } from "../../lib/api";
   import { app } from "../../lib/stores.svelte";
-  import { formatCount, plainInline, plural, relativeTime } from "../../lib/util";
+  import { formatCount, greeting, plainInline, plural, relativeTime } from "../../lib/util";
   import Icon from "../Icon.svelte";
   import ActivityGrid from "./ActivityGrid.svelte";
   import Today from "./Today.svelte";
@@ -21,6 +21,13 @@
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     app.taskFilterMenu(r.left, r.bottom + 4);
   }
+  // The greeting follows the clock: checked each minute, so it changes on the hour.
+  let hour = $state(new Date().getHours());
+  $effect(() => {
+    const timer = setInterval(() => (hour = new Date().getHours()), 60_000);
+    return () => clearInterval(timer);
+  });
+
   const folderMax = $derived(data ? Math.max(1, ...data.folders_chart.map((f) => f.count)) : 1);
 </script>
 
@@ -28,9 +35,9 @@
   <div class="column">
     {#if data}
       <header class="head">
-        <h1>{data.name}</h1>
+        <h1>{greeting(hour)}</h1>
         <p class="muted">
-          {plural(data.notes, "note")} · {plural(data.folders, "folder")} · {plural(data.words, "word")}
+          <span class="workspace">{data.name}</span> · {plural(data.notes, "note")} · {plural(data.folders, "folder")} · {plural(data.words, "word")}
         </p>
       </header>
 
@@ -199,6 +206,11 @@
 
   .head p {
     margin: 0 0 36px;
+  }
+
+  .head .workspace {
+    color: var(--text);
+    font-weight: 500;
   }
 
   .widget {

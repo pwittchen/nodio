@@ -649,8 +649,10 @@ The summary and library can always be reached from the palette (`Show Summary`,
 `Show Library`, `⌘⇧Y`) whatever the setting.
 
 ### 7.1 Summary
-A single scrollable column (max 880px wide, centered), a greeting-free header with the
-workspace name and a muted one-line description ("214 notes · 38 folders · 52,310 words"),
+A single scrollable column (max 880px wide, centered), a header greeting by the time of day —
+"Good morning" (5:00–11:59), "Good afternoon" (12:00–17:59), "Good evening" (18:00–4:59;
+checked each minute) — over a muted line with the workspace name and its size
+("nodio · 214 notes · 38 folders · 52,310 words"),
 then **widgets**, each a borderless section with a small uppercase muted heading. Widgets and
 their order are configurable (`[home] widgets`, reorder by drag in Settings):
 

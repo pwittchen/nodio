@@ -9,6 +9,7 @@ import {
   withTitle,
   folderOf,
   gitStatusOf,
+  greeting,
   isoDate,
   isUntitled,
   naturalCompare,
@@ -166,5 +167,20 @@ describe("titles", () => {
     expect(tree.children[0].children[0].title).toBe("A");
     expect(withTitle(next, "f/a.md", "A2")).toBe(next);
     expect(withTitle(tree, "missing.md", "X")).toBe(tree);
+  });
+});
+
+describe("greeting", () => {
+  it("follows the time of day", () => {
+    expect([4, 5, 11, 12, 17, 18, 23, 0].map(greeting)).toEqual([
+      "Good evening",
+      "Good morning",
+      "Good morning",
+      "Good afternoon",
+      "Good afternoon",
+      "Good evening",
+      "Good evening",
+      "Good evening",
+    ]);
   });
 });
