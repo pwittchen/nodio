@@ -24,8 +24,25 @@
 - Autosave (600ms after typing pauses), atomic writes, external changes reload; a buffer with
   unsaved edits gets a "Changed on disk — Reload / Keep mine" banner.
 - Edits made from the preview (checkboxes, cells, formats) change only the affected lines.
-- Git awareness, read only: branch, GitHub mark, uncommitted changes, ahead / behind, file colors
-  in the tree. nodio never commits, pulls or pushes.
+- Git awareness: branch, GitHub mark, uncommitted changes, ahead / behind, file colors in the
+  tree. Git Sync (popover or palette) commits the workspace's changes with a proposed message the
+  user confirms, pulls the upstream's new commits (fast-forward, or a rebase of local commits that
+  is aborted on conflicts) and pushes. Otherwise nodio only reads the repository.
+
+## Links, daily notes and templates
+
+- Links between notes are plain relative Markdown links (`[Budget](../work/Budget.md#q1)`), valid
+  on GitHub. Typing `[[` in the editor lists notes and inserts such a link.
+- The preview ends with "Linked from N notes": every note linking to the open one, with the line.
+- Renaming or moving a note or folder (sidebar, palette, MCP `move_note`, CLI `move`) rewrites the
+  links to it and the moved notes' own relative links; only link destinations change
+  (`[notes] update_links`, on by default).
+- Open Today's Note (⌘⇧T) opens `Daily/YYYY-MM-DD.md` (`[notes] daily_folder`), created on first
+  use from `Templates/Daily.md` or a `# date` heading. A note named as a date is never renamed
+  from its heading.
+- Templates are notes in `Templates/` (`[notes] templates_folder`). New Note from Template… fills
+  in `{{date}}` (YYYY-MM-DD), `{{time}}` (HH:MM) and `{{title}}` (empty: type the title).
+  Checkboxes in templates are not tasks.
 
 ## Editor and preview
 
@@ -84,7 +101,7 @@ Rendered to SVG from computed values, in the theme's chart colors; Copy / Save a
 
 ## Home screen
 
-Summary (default): recent notes, tasks with a filter by note, stats, a 16-week activity grid,
+Summary (default): a time-of-day greeting, recent notes, tasks with a filter by note, stats, a 16-week activity grid,
 plus optional pinned, folders and git widgets. Or the last note, the library of all notes
 (list or grid, filters, sort), or a chosen note as a dashboard.
 

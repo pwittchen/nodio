@@ -69,7 +69,7 @@ Line numbers start at 1, as in the editor.
 | `nodio new <title>` | creates a note (named after the title). `--folder F`; `--open` opens it in the app; piped text becomes its content |
 | `nodio append <note> [text]` | adds text (or what you pipe in) at the end of a note |
 | `nodio write <note>` | replaces a note with what you pipe in |
-| `nodio move <note> <folder>` | moves a note and its images to an existing folder |
+| `nodio move <note> <folder>` | moves a note and its images to an existing folder; links to it follow |
 
 `ls` and `cat` work as short forms of `list` and `read`. There's no delete command; delete notes
 in the app, so they go to the Trash.

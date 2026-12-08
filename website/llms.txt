@@ -24,8 +24,13 @@
 - Charts from tables in a ` ```chart ` block: bar, hbar, line, area, pie, donut, scatter
 - Smart Markdown editor (CodeMirror 6): list continuation, table editing with Tab, slash menu, emoji
 - Command palette (⌘K), quick open (⌘P), full-text search (⌘⇧F), go to heading (⌘⇧R)
-- Home screen with recent notes, tasks, stats and an activity grid; a library of all notes
-- Git awareness (read only): branch, GitHub remote, uncommitted changes, tree colors
+- Links between notes are plain relative Markdown links: `[[` inserts one, the preview lists
+  backlinks ("Linked from"), renaming or moving a note or folder rewrites the links to it
+- Daily notes (⌘⇧T opens `Daily/YYYY-MM-DD.md`) and note templates (notes in `Templates/`, with
+  `{{date}}`, `{{time}}`, `{{title}}` placeholders)
+- Home screen with a time-of-day greeting, recent notes, tasks, stats and an activity grid; a library of all notes
+- Git awareness: branch, GitHub remote, uncommitted changes, tree colors; Git Sync commits, pulls
+  (fast-forward or rebase) and pushes the workspace after the user confirms the message
 - Optional local MCP server for AI agents (off by default, read only unless allowed): syntax_guide,
   check_note, list_notes, read_note, read_note_rendered, search, list_tasks, get_table,
   eval_formula, workspace_info, create_note, update_note, append_to_note, toggle_task, move_note

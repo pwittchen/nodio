@@ -48,9 +48,13 @@ y: Amount
 - Computed tables: formulas (`=SUM([Amount])`, `=[@Price]*[@Qty]`, `COUNTIF`, `PROGRESS`, …),
   summary rows, column formats, sparklines — and charts (bar, line, area, pie, donut, scatter).
 - Command palette (`⌘K`), quick open (`⌘P`), full-text search (`⌘⇧F`).
+- Links between notes as plain relative Markdown links: `[[` to insert one, backlinks under the
+  preview, and links that follow notes when they are renamed or moved.
+- Daily notes (`⌘⇧T`) and note templates with `{{date}}`, `{{time}}` and `{{title}}`.
 - Home screen with recent notes, tasks, stats and an activity grid; a library of all notes.
 - Light / dark mode and the themes shared with kayet and nox.
-- Git awareness: branch, GitHub remote, uncommitted changes in the sidebar footer.
+- Git awareness: branch, GitHub remote, uncommitted changes in the sidebar footer, and Git Sync
+  (commit, pull and push the workspace after you confirm the message).
 - Built-in MCP server (off by default) so AI agents like Claude Code can read your notes,
   tasks and computed tables — and, if you allow it, write notes.
 - A `nodio` command line tool: list, read, search, create and append to notes, check tasks,
