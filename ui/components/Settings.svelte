@@ -503,7 +503,8 @@
 <style>
   .settings {
     width: min(480px, 100%);
-    max-height: min(640px, 82vh);
+    /* Tall enough for the General tab without scrolling; it scrolls only in a short window. */
+    max-height: min(800px, calc(100vh - 32px));
     display: flex;
     flex-direction: column;
     overflow: hidden;
