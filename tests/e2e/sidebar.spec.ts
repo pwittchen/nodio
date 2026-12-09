@@ -296,3 +296,71 @@ test("the sidebar's Library item opens the library", async ({ page }) => {
   await expect(page.getByTestId("library")).toBeVisible();
   await expect(item).toHaveClass(/active/);
 });
+
+test("drag and drop moves notes and folders in the tree", async ({ page }) => {
+  await openApp(page);
+  const sidebar = page.locator(".sidebar");
+  const row = (path: string) => sidebar.locator(`.tree .row[data-path="${path}"]`);
+  const dragTo = async (from: string, to: string | null, opts: { escape?: boolean } = {}) => {
+    const a = (await row(from).boundingBox())!;
+    await page.mouse.move(a.x + 40, a.y + a.height / 2);
+    await page.mouse.down();
+    if (to) {
+      const b = (await row(to).boundingBox())!;
+      await page.mouse.move(b.x + 40, b.y + b.height / 2, { steps: 8 });
+    } else {
+      const s = (await sidebar.locator(".scroll").boundingBox())!;
+      await page.mouse.move(s.x + 60, s.y + s.height - 60, { steps: 8 });
+    }
+    await expect(sidebar.locator(".drag-ghost")).toBeVisible();
+    if (opts.escape) await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(sidebar.locator(".drag-ghost")).toBeHidden();
+  };
+
+  // A note into a folder: the link to it in another note follows.
+  await dragTo("Welcome.md", "work");
+  await expect.poll(() => mockFile(page, "work/Welcome.md")).toContain("# Welcome");
+  expect(await mockFile(page, "Welcome.md")).toBeUndefined();
+  await expect(row("work")).toHaveAttribute("aria-expanded", "true");
+
+  // A folder into another folder, then a note back to the top level (empty space).
+  await dragTo("trips", "work");
+  await expect.poll(() => mockFile(page, "work/trips/Lisbon.md")).toContain("# Lisbon");
+  await row("work/trips").click();
+  await dragTo("work/trips/Lisbon.md", null);
+  await expect.poll(() => mockFile(page, "Lisbon.md")).toContain("# Lisbon");
+
+  // Esc cancels; a folder can't go into itself.
+  await dragTo("Lisbon.md", "work", { escape: true });
+  expect(await mockFile(page, "Lisbon.md")).toContain("# Lisbon");
+  await dragTo("work", "work/trips");
+  expect(await mockFile(page, "work/Ideas.md")).toBeDefined();
+
+  // A plain click still opens a note.
+  await row("Lisbon.md").click();
+  await expect(page.getByTestId("breadcrumb-title")).toHaveText("Lisbon");
+});
+
+test("pinned notes reorder by dragging", async ({ page }) => {
+  await openApp(page);
+  const sidebar = page.locator(".sidebar");
+  for (const name of ["Welcome to nodio", "Lisbon"]) {
+    if (name === "Lisbon") await sidebar.getByRole("treeitem", { name: "trips" }).click();
+    const row = sidebar.getByRole("treeitem", { name });
+    await row.hover();
+    await row.getByRole("button", { name: `Pin ${name}` }).click();
+  }
+  const items = sidebar.locator(".pinned li");
+  await expect(items.nth(0)).toContainText("Welcome to nodio");
+  const from = (await items.nth(1).boundingBox())!;
+  const to = (await items.nth(0).boundingBox())!;
+  await page.mouse.move(from.x + 40, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 40, to.y + 4, { steps: 8 });
+  await page.mouse.up();
+  await expect(items.nth(0)).toContainText("Lisbon");
+  await expect(items.nth(1)).toContainText("Welcome to nodio");
+  // The drag didn't open the note.
+  await expect(page.getByTestId("breadcrumb-title")).not.toHaveText("Lisbon");
+});

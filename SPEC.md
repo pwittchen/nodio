@@ -470,7 +470,11 @@ Three regions, left to right:
     and can be undone, like the context menu's).
   - Context menu (native): New Note, New Folder, Rename, Duplicate, Pin / Unpin, Reveal in
     Finder, Copy Path, Move to Trash.
-  - Drag and drop moves notes and folders (images follow, see 4.4); dropping files from Finder
+  - Drag and drop moves notes and folders (images follow, see 4.4): drop on a folder, on a note
+    (its folder) or on empty space (the top level); the target folder is tinted, a collapsed
+    folder opens after hovering it briefly, the tree scrolls near its edges, `Esc` cancels.
+    Pointer events, not HTML5 drag and drop (the webview's native file drops swallow those).
+    Dropping files from Finder
     copies `.md` files in and imports images into the target folder's `.img/` (with a new note
     linking them when no note is open).
   - Expanded folders persisted per workspace; live updates from the file watcher.

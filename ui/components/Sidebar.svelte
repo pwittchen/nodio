@@ -7,9 +7,6 @@
   import GitIndicator from "./GitIndicator.svelte";
   import McpIndicator from "./McpIndicator.svelte";
 
-  const DRAG_PATH = "application/x-nodio-path";
-  const DRAG_PIN = "application/x-nodio-pin";
-
   interface Row {
     node: TreeNode;
     depth: number;
@@ -141,51 +138,164 @@
   }
 
   // ── drag and drop (move entries; reorder pinned)
+  /* Pointer events, not HTML5 drag and drop: in the app's webview Tauri's native drag handling
+     (needed for file drops from Finder) swallows the HTML5 drag events (as in Settings). */
 
-  function dirFor(node: TreeNode | null): string {
-    if (!node) return "";
-    return node.kind === "folder" ? node.path : folderOf(node.path);
+  interface Drag {
+    kind: "tree" | "pin";
+    path: string;
+    label: string;
+    x: number;
+    y: number;
+    moved: boolean;
   }
 
-  function onDragStart(e: DragEvent, node: TreeNode) {
-    if (app.renaming) return e.preventDefault();
-    e.dataTransfer?.setData(DRAG_PATH, node.path);
-    e.dataTransfer?.setData("text/plain", node.path);
-    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  const EXPAND_DELAY = 600;
+  const EDGE = 28;
+
+  let drag: Drag | null = null;
+  let ghost = $state<{ label: string; x: number; y: number } | null>(null);
+  let scrollEl: HTMLElement | undefined = $state();
+  let hoverFolder: { path: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  let scrollSpeed = 0;
+  let scrollFrame = 0;
+
+  /** The folder an entry dragged to `path`'s row would land in. */
+  function dirForPath(path: string, kind: string | undefined): string {
+    return kind === "folder" ? path : folderOf(path);
   }
 
-  function onDragOver(e: DragEvent, node: TreeNode | null) {
-    if (!e.dataTransfer?.types.includes(DRAG_PATH)) return;
+  /** Whether `path` can move into `dir` (not where it already is, not into itself). */
+  function canMove(path: string, dir: string): boolean {
+    return folderOf(path) !== dir && !(dir === path || dir.startsWith(path + "/"));
+  }
+
+  function onPointerDown(e: PointerEvent, kind: Drag["kind"], path: string, label: string) {
+    if (e.button !== 0 || e.ctrlKey || app.renaming) return;
+    if (kind === "tree" && (e.target as HTMLElement).closest("button, input")) return;
+    if ((e.target as HTMLElement).closest(".acts")) return;
+    drag = { kind, path, label, x: e.clientX, y: e.clientY, moved: false };
+    window.addEventListener("pointermove", onPointerMove, true);
+    window.addEventListener("pointerup", onPointerUp, true);
+    window.addEventListener("pointercancel", cancelDrag, true);
+    window.addEventListener("keydown", onDragKey, true);
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    if (!drag) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      drag.moved = true;
+    }
+    e.preventDefault();
+    ghost = { label: drag.label, x: e.clientX, y: e.clientY };
+    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    if (drag.kind === "tree") trackTree(el);
+    else trackPinned(el, e.clientY);
+    autoScroll(e.clientY);
+  }
+
+  function trackTree(el: HTMLElement | null) {
+    const row = el?.closest<HTMLElement>(".tree .row[data-path]");
+    let dir: string | null = null;
+    if (row) dir = dirForPath(row.dataset.path!, row.dataset.kind);
+    else if (el?.closest(".scroll")) dir = "";
+    dropTarget = dir !== null && canMove(drag!.path, dir) ? dir : null;
+    // Hovering a collapsed folder opens it after a moment.
+    const folder = row?.dataset.kind === "folder" ? row.dataset.path! : null;
+    if (hoverFolder?.path === folder) return;
+    if (hoverFolder) clearTimeout(hoverFolder.timer);
+    hoverFolder = null;
+    if (folder && folder !== drag!.path && !app.isExpanded(folder)) {
+      hoverFolder = { path: folder, timer: setTimeout(() => app.expand(folder, true), EXPAND_DELAY) };
+    }
+  }
+
+  function trackPinned(el: HTMLElement | null, y: number) {
+    const list = el?.closest(".pinned");
+    if (!list) {
+      pinDropBefore = undefined;
+      return;
+    }
+    const row = el?.closest<HTMLElement>(".pinned .row[data-pin]");
+    if (!row) {
+      pinDropBefore = null;
+      return;
+    }
+    const r = row.getBoundingClientRect();
+    const at = pinned.findIndex((p) => p.path === row.dataset.pin);
+    const i = y < r.top + r.height / 2 ? at : at + 1;
+    pinDropBefore = pinned[i]?.path ?? null;
+  }
+
+  /** Scrolls the tree while the pointer is near its top or bottom edge. */
+  function autoScroll(y: number) {
+    if (!scrollEl) return;
+    const r = scrollEl.getBoundingClientRect();
+    scrollSpeed = y < r.top + EDGE ? -Math.ceil((r.top + EDGE - y) / 3) : y > r.bottom - EDGE ? Math.ceil((y - r.bottom + EDGE) / 3) : 0;
+    if (scrollSpeed && !scrollFrame) {
+      const step = () => {
+        if (!scrollSpeed || !scrollEl) {
+          scrollFrame = 0;
+          return;
+        }
+        scrollEl.scrollTop += scrollSpeed;
+        scrollFrame = requestAnimationFrame(step);
+      };
+      scrollFrame = requestAnimationFrame(step);
+    }
+  }
+
+  function onPointerUp(e: PointerEvent) {
+    const d = drag;
+    const target = dropTarget;
+    const before = pinDropBefore;
+    endDrag();
+    if (!d?.moved) return;
+    e.preventDefault();
+    // The pointerup's click would otherwise open the row or clear the selection.
+    const swallow = (ev: MouseEvent) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    window.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+    if (d.kind === "tree" && target !== null) app.moveEntry(d.path, target);
+    else if (d.kind === "pin" && before !== undefined && before !== d.path) app.reorderPinned(d.path, before);
+  }
+
+  function onDragKey(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !drag?.moved) return;
     e.preventDefault();
     e.stopPropagation();
-    e.dataTransfer.dropEffect = "move";
-    dropTarget = dirFor(node);
+    cancelDrag();
   }
 
-  function onDrop(e: DragEvent, node: TreeNode | null) {
-    const path = e.dataTransfer?.getData(DRAG_PATH);
+  function cancelDrag() {
+    const moved = drag?.moved;
+    endDrag();
+    if (moved) {
+      const swallow = (ev: MouseEvent) => ev.stopPropagation();
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+    }
+  }
+
+  function endDrag() {
+    drag = null;
+    ghost = null;
     dropTarget = null;
-    if (!path) return;
-    e.preventDefault();
-    e.stopPropagation();
-    app.moveEntry(path, dirFor(node));
-  }
-
-  function onPinDragOver(e: DragEvent, before: string | null) {
-    if (!e.dataTransfer?.types.includes(DRAG_PIN)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    pinDropBefore = before;
-  }
-
-  function onPinDrop(e: DragEvent, before: string | null) {
-    const path = e.dataTransfer?.getData(DRAG_PIN);
     pinDropBefore = undefined;
-    if (!path) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (path !== before) app.reorderPinned(path, before);
+    scrollSpeed = 0;
+    if (hoverFolder) clearTimeout(hoverFolder.timer);
+    hoverFolder = null;
+    window.removeEventListener("pointermove", onPointerMove, true);
+    window.removeEventListener("pointerup", onPointerUp, true);
+    window.removeEventListener("pointercancel", cancelDrag, true);
+    window.removeEventListener("keydown", onDragKey, true);
   }
+
+  $effect(() => endDrag);
 
   function contextMenu(e: MouseEvent, node: TreeNode | null) {
     e.preventDefault();
@@ -275,9 +385,7 @@
     role="presentation"
     data-drop-dir=""
     class:drop={dropTarget === ""}
-    ondragover={(e) => onDragOver(e, null)}
-    ondragleave={() => (dropTarget = null)}
-    ondrop={(e) => onDrop(e, null)}
+    bind:this={scrollEl}
     oncontextmenu={(e) => contextMenu(e, null)}
     onclick={(e) => {
       // A click on empty space clears the selection: new notes / folders go to the top level.
@@ -286,17 +394,15 @@
   >
     {#if pinned.length > 0}
       <div class="section-head"><span>Pinned</span></div>
-      <ul class="pinned" role="list" ondragover={(e) => onPinDragOver(e, null)} ondrop={(e) => onPinDrop(e, null)}>
-        {#each pinned as p (p.path)}
+      <ul class="pinned" role="list">
+        {#each pinned as p, i (p.path)}
           <li
             class="row"
             class:active={app.view === "note" && app.currentPath === p.path}
             class:drop-before={pinDropBefore === p.path}
-            draggable="true"
-            ondragstart={(e) => e.dataTransfer?.setData(DRAG_PIN, p.path)}
-            ondragover={(e) => onPinDragOver(e, p.path)}
-            ondrop={(e) => onPinDrop(e, p.path)}
-            ondragend={() => (pinDropBefore = undefined)}
+            class:drop-after={pinDropBefore === null && i === pinned.length - 1}
+            data-pin={p.path}
+            onpointerdown={(e) => onPointerDown(e, "pin", p.path, p.title)}
           >
             <button class="row-btn" style:padding-left="10px" onclick={() => app.openNote(p.path)} title={p.path}>
               <span class="name">{p.title}</span>
@@ -344,12 +450,9 @@
           aria-expanded={node.kind === "folder" ? expanded : undefined}
           tabindex="-1"
           data-path={node.path}
+          data-kind={node.kind}
           data-drop-dir={node.kind === "folder" ? node.path : undefined}
-          draggable={app.renaming !== node.path}
-          ondragstart={(e) => onDragStart(e, node)}
-          ondragover={(e) => onDragOver(e, node)}
-          ondrop={(e) => onDrop(e, node)}
-          ondragend={() => (dropTarget = null)}
+          onpointerdown={(e) => onPointerDown(e, "tree", node.path, node.kind === "note" ? node.title : node.name)}
           oncontextmenu={(e) => contextMenu(e, node)}
           onclick={(e) => onRowClick(e, node)}
           ondblclick={() => node.kind !== "other" && app.startRename(node.path)}
@@ -413,6 +516,10 @@
       {/if}
     </div>
   </div>
+
+  {#if ghost}
+    <div class="drag-ghost" style:left="{ghost.x + 12}px" style:top="{ghost.y + 8}px" aria-hidden="true">{ghost.label}</div>
+  {/if}
 
   <footer class="footer" bind:this={footerEl}>
     <button class="workspace" title={app.workspace?.path} data-testid="workspace-label" onclick={workspaceMenu}>
@@ -559,6 +666,27 @@
 
   .row.drop-before {
     box-shadow: inset 0 2px 0 var(--accent);
+  }
+
+  .row.drop-after {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  /* The dragged entry's name, following the pointer. */
+  .drag-ghost {
+    position: fixed;
+    z-index: 100;
+    max-width: 220px;
+    padding: 3px 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
+    pointer-events: none;
   }
 
   .row.other .name {
