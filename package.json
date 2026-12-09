@@ -37,5 +37,8 @@
     "@tauri-apps/api": "^2.11.0",
     "@tauri-apps/plugin-dialog": "^2.6.0",
     "@tauri-apps/plugin-opener": "^2.5.0"
+  },
+  "allowScripts": {
+    "fsevents": false
   }
 }
