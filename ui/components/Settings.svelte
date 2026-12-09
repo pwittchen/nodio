@@ -13,6 +13,7 @@
     { id: "editor", label: "Editor", icon: "pencil" },
     { id: "sheets", label: "Sheets", icon: "table" },
     { id: "integrations", label: "MCP", icon: "plug" },
+    { id: "terminal", label: "Terminal", icon: "terminal" },
   ];
 
   const WIDGETS: { id: HomeWidget; label: string }[] = [
@@ -28,6 +29,8 @@
   ];
 
   let panel: HTMLElement | undefined = $state();
+  let body: HTMLElement | undefined = $state();
+  let inner: HTMLElement | undefined = $state();
   let showToken = $state(false);
   let dragWidget = $state<HomeWidget | null>(null);
   const c = $derived(app.config);
@@ -38,10 +41,35 @@
     ...WIDGETS.map((w) => w.id).filter((id) => !c.home.widgets.includes(id)),
   ]);
 
+  // Sized to its content, like zora's Settings: switching tabs (or a list growing) makes the
+  // panel glide to its new height and stay centred instead of jumping. It scrolls only when the
+  // content is taller than the window allows (max-height).
+  let height = $state<number | null>(null);
+  // No transition for the first placement, nor while the window is being resized.
+  let animate = $state(false);
+
+  function place() {
+    if (!panel || !body || !inner) return;
+    const chrome = panel.offsetHeight - body.clientHeight;
+    height = chrome + inner.offsetHeight;
+  }
+
+  function onresize() {
+    animate = false;
+    place();
+    requestAnimationFrame(() => (animate = true));
+  }
+
   onMount(() => {
     panel?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
     if (app.themes.length === 0) api.listThemes().then((t) => (app.themes = t)).catch(() => {});
     if (app.config.mcp.enabled) app.refreshMcp();
+    void app.loadCliStatus();
+    place();
+    const observer = new ResizeObserver(place);
+    if (inner) observer.observe(inner);
+    requestAnimationFrame(() => (animate = true));
+    return () => observer.disconnect();
   });
 
   function changed(opts: { theme?: boolean } = {}) {
@@ -203,8 +231,13 @@
   const mask = (t: string) => t.slice(0, 6) + "•".repeat(Math.max(4, Math.min(24, t.length - 10))) + t.slice(-4);
 </script>
 
+<svelte:window {onresize} />
+
 <div class="scrim centered" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
-  <div class="panel settings" role="dialog" aria-labelledby="settings-title" tabindex="-1" bind:this={panel} onkeydown={onKey} in:panelIn>
+  <div class="panel settings" role="dialog" aria-labelledby="settings-title" tabindex="-1" bind:this={panel} onkeydown={onKey} in:panelIn
+    class:animate
+    style:height={height === null ? null : `${height}px`}
+  >
     <header class="head" data-tauri-drag-region>
       <h2 id="settings-title" data-tauri-drag-region>Settings</h2>
       <button class="icon-btn" aria-label="Close Settings" title="Close (Esc)" onclick={close}><Icon name="close" size={14} /></button>
@@ -224,7 +257,8 @@
       {/each}
     </div>
 
-    <div class="body" role="tabpanel">
+    <div class="body" role="tabpanel" bind:this={body}>
+      <div class="inner" bind:this={inner}>
       <div class="file">
         <span title={app.configPath}>Saved to {tilde(app.configPath)}</span>
         <button class="link-btn" onclick={() => app.openConfigFile()}>Edit as Text File</button>
@@ -499,19 +533,51 @@
             </span>
           </div>
         {/if}
+      {:else if app.settingsTab === "terminal"}
+        <div class="cli">
+          <span class="cli-label">Command line</span>
+          <div class="cli-control">
+            <div class="cli-buttons">
+              {#if app.cliInstalled}
+                <span class="status" data-testid="cli-status"><span class="dot on"></span>Installed in /usr/local/bin</span>
+                <button class="btn" onclick={() => app.uninstallCli()}>Uninstall Command Line Tool…</button>
+              {:else}
+                <button class="btn" onclick={() => app.installCli()}>Install Command Line Tool…</button>
+              {/if}
+            </div>
+            <p class="hint">
+              The <code>nodio</code> command opens notes and workspaces in nodio, and lists, searches, reads and
+              edits notes from Terminal — run <code>nodio help</code>. It works on your notes directly, so the MCP
+              access level doesn't apply to it, also for AI agents that run Terminal commands. Install it only if
+              you're comfortable with that. MCP clients that start a command instead of connecting over HTTP can
+              use <code>nodio mcp</code>.
+            </p>
+          </div>
+        </div>
       {/if}
+      </div>
     </div>
   </div>
 </div>
 
 <style>
   .settings {
-    width: min(480px, 100%);
+    width: min(640px, 100%);
     /* Tall enough for the General tab without scrolling; it scrolls only in a short window. */
     max-height: min(800px, calc(100vh - 32px));
     display: flex;
     flex-direction: column;
     overflow: hidden;
+  }
+
+  .settings.animate {
+    transition: height 240ms var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .settings.animate {
+      transition: none;
+    }
   }
 
   /* The title is centred: the left padding balances the close button on the right. */
@@ -564,9 +630,15 @@
 
   .body {
     flex: 1;
-    min-height: calc(8 * 38px);
+    min-height: 0;
     overflow-y: auto;
-    padding: 14px 22px 16px;
+  }
+
+  /* Measured for the panel's height: the padding lives here, not on the scroller. */
+  .inner {
+    /* Short tabs keep some height, so switching moves the panel less. */
+    min-height: calc(6 * 38px);
+    padding: 14px 28px 18px;
   }
 
   .file {
@@ -796,6 +868,51 @@
 
   .dot.err {
     background: var(--negative);
+  }
+
+  /* Terminal: zora's layout — the label on the left, the action and its explanation beside it. */
+  .cli {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 12px;
+    padding: 14px 0 4px;
+  }
+
+  .cli-label {
+    align-self: start;
+    padding-top: 4px;
+    text-align: right;
+  }
+
+  .cli-control {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .cli-buttons {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .cli .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hint {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-muted);
+  }
+
+  .hint code {
+    font: 11.5px var(--font-mono);
   }
 
   .token {

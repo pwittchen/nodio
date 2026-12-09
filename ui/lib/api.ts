@@ -529,8 +529,12 @@ export const api = {
   hideWindow: () => invoke<void>("hide_window"),
   /** What `nodio open` asked for and the UI hasn't handled yet (SPEC §4.7). */
   cliPending: () => invoke<CliOpen | null>("cli_pending"),
-  /** Links /usr/local/bin/nodio to the app binary; resolves to a message for a toast. */
-  installCli: () => invoke<string>("install_cli"),
+  /** Whether /usr/local/bin/nodio links to this app (Settings → Terminal, menu, palette). */
+  cliStatus: () => invoke<boolean>("cli_status"),
+  /** Links /usr/local/bin/nodio to the app binary (asks for a password when needed). */
+  installCli: () => invoke<CliOutcome>("install_cli"),
+  /** Removes /usr/local/bin/nodio, only when it's this app's link. */
+  uninstallCli: () => invoke<CliOutcome>("uninstall_cli"),
 };
 
 // ───────────────────────────── events (Rust → UI) ─────────────────────────────
@@ -548,6 +552,9 @@ export interface Notice {
   /** Optional action button: the UI runs the palette command with this id (e.g. "undo_trash"). */
   action: { label: string; command: string } | null;
 }
+
+/** What became of Install / Uninstall Command Line Tool…. */
+export type CliOutcome = "installed" | "alreadyInstalled" | "uninstalled" | "notInstalled" | "cancelled";
 
 /** What an update check found (also emitted as `update://checked` by background checks). */
 export type UpdateChecked =
@@ -576,6 +583,8 @@ export const events = {
   updateAvailable: (cb: (u: UpdateChecked) => void): Promise<UnlistenFn> => listen<UpdateChecked>("update://checked", (e) => cb(e.payload)),
   /** `nodio open` sent a request: fetch it with `api.cliPending()`. */
   cliOpen: (cb: () => void): Promise<UnlistenFn> => listen("cli://open", () => cb()),
+  /** The nodio command was installed or removed (here or in a terminal). */
+  cliChanged: (cb: (installed: boolean) => void): Promise<UnlistenFn> => listen<boolean>("cli://changed", (e) => cb(e.payload)),
   /** Files dropped from Finder onto the window (absolute paths, window position in CSS px). */
   fileDrop: (cb: (d: { paths: string[]; x: number; y: number }) => void): Promise<UnlistenFn> =>
     listen<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop", (e) =>

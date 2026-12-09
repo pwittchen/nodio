@@ -90,6 +90,7 @@ fn main() {
                     remember_geometry(window, &state);
                 }
                 WindowEvent::Focused(true) => {
+                    control::refresh(app);
                     if let Ok(ws) = state.ws() {
                         ws.refresh_git_later(app);
                     }
@@ -176,6 +177,8 @@ fn main() {
             commands::hide_window,
             control::cli_pending,
             control::install_cli,
+            control::uninstall_cli,
+            control::cli_status,
         ])
         .build(tauri::generate_context!())
         .expect("error while building nodio")

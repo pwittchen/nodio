@@ -306,9 +306,11 @@ agents can read and work with the notes of the open workspace.
 
 ### 4.7 Command line
 The app binary doubles as the `nodio` command (`nodio.app/Contents/MacOS/nodio`). The Homebrew
-cask links it; for the DMG, `nodio → Install Command Line Tool…` (menu and palette) links
-`/usr/local/bin/nodio` to it, asking for an administrator password when that folder isn't
-writable.
+cask links it; for the DMG, `nodio → Install Command Line Tool…` (menu, palette and Settings →
+Terminal) links `/usr/local/bin/nodio` to it, asking for an administrator password when that
+folder isn't writable. While that link leads to this app, the menu, the palette and Settings
+offer **Uninstall Command Line Tool…** instead, which removes it (only when it's nodio's own
+link). The menu follows changes made in a terminal when the window gets focus.
 
 - **App or CLI:** any argument means the CLI, except the ones macOS passes to apps (`-psn_…`,
   `-NS…`, `-Apple…`). Without arguments, the binary is the CLI (prints help) when started
@@ -565,6 +567,11 @@ Three regions, left to right:
     token (masked, Copy / Regenerate), and **Copy client config** buttons that put a ready
     snippet on the clipboard for Claude Code (`claude mcp add …`), Claude Desktop (stdio bridge
     JSON) and a generic HTTP client.
+  - **Terminal** — the `nodio` command (see 4.7): **Install Command Line Tool…**, or, once
+    installed, "Installed in /usr/local/bin" with a green dot and **Uninstall Command Line
+    Tool…**, above a note that the command works on the notes directly (MCP limits don't apply).
+- The panel is 640px wide and sized to the open tab: switching tabs glides it to the new height
+  (it stays centred; no motion with Reduce Motion).
 - Every change applies and is saved immediately. `Edit as Text File` opens
   `~/.nodio/config.toml` in nodio's editor (as a note outside the workspace); saving applies it.
 

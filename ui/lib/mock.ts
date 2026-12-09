@@ -472,6 +472,7 @@ export function installMock(): MockBackend {
   let workspace: { path: string; name: string } | null = params.has("welcome") ? null : { path: config.workspace.path, name: "nodio" };
   let token = "nodio_mock_token_0123456789";
   let mcpRunning = false;
+  let cliInstalled = false;
 
   const mcpStatus = (): McpStatus => ({
     enabled: config.mcp.enabled,
@@ -1052,7 +1053,17 @@ export function installMock(): MockBackend {
         ? `claude mcp add --transport http nodio http://127.0.0.1:${config.mcp.port}/mcp --header "Authorization: Bearer ${token}"`
         : JSON.stringify({ mcpServers: { nodio: { command: "/Applications/nodio.app/Contents/MacOS/nodio", args: ["mcp"] } } }, null, 2),
     cli_pending: () => null,
-    install_cli: () => "Installed the nodio command in /usr/local/bin/nodio — run `nodio help` in a terminal",
+    cli_status: () => cliInstalled,
+    install_cli: () => {
+      const was = cliInstalled;
+      cliInstalled = true;
+      return was ? "alreadyInstalled" : "installed";
+    },
+    uninstall_cli: () => {
+      const was = cliInstalled;
+      cliInstalled = false;
+      return was ? "uninstalled" : "notInstalled";
+    },
     check_for_updates: () => ({ kind: "up-to-date", current: "0.1.0" }),
     install_update: () => "download",
     restart_app: () => undefined,

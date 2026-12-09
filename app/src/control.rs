@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -173,16 +174,110 @@ fn launch() -> Result<(), String> {
 /// Where `Install Command Line Tool…` links the binary.
 const LINK: &str = "/usr/local/bin/nodio";
 
-/// Links `/usr/local/bin/nodio` to this binary (asking for an administrator password when the
-/// folder isn't writable). Returns a message for a toast.
-#[tauri::command]
-pub async fn install_cli() -> Result<String, String> {
-    let exe = std::env::current_exe()
+/// What became of Install / Uninstall Command Line Tool….
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CliOutcome {
+    Installed,
+    AlreadyInstalled,
+    Uninstalled,
+    NotInstalled,
+    Cancelled,
+}
+
+/// Whether the menu currently offers Uninstall (rebuilt only when that changes).
+static MENU_CLI_INSTALLED: AtomicBool = AtomicBool::new(false);
+
+fn this_exe() -> Result<PathBuf, String> {
+    std::env::current_exe()
         .and_then(|p| p.canonicalize())
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("Couldn't find nodio's binary: {e}"))
+}
+
+/// A copy run from the disk image or a translocated download goes away; a link to it wouldn't last.
+fn transient(exe: &Path) -> bool {
+    let s = exe.to_string_lossy();
+    s.starts_with("/Volumes/") || s.contains("/AppTranslocation/")
+}
+
+/// Whether `link` is a symbolic link that leads to `exe`. A link to another copy of nodio, or
+/// one left dangling when nodio moved, isn't ours.
+fn links_to(link: &Path, exe: &Path) -> bool {
+    std::fs::symlink_metadata(link).is_ok_and(|m| m.file_type().is_symlink())
+        && link.canonicalize().is_ok_and(|t| t == exe)
+}
+
+/// Whether `/usr/local/bin/nodio` runs this app: the nodio menu, the palette and Settings →
+/// Terminal then offer Uninstall instead of Install. A few file system calls.
+#[must_use]
+pub fn installed() -> bool {
+    this_exe().is_ok_and(|exe| links_to(Path::new(LINK), &exe))
+}
+
+/// The menu item for the command line tool, as it should read now.
+pub fn menu_item() -> (&'static str, &'static str) {
+    let on = installed();
+    MENU_CLI_INSTALLED.store(on, Ordering::SeqCst);
+    if on {
+        ("uninstall_cli", "Uninstall Command Line Tool…")
+    } else {
+        ("install_cli", "Install Command Line Tool…")
+    }
+}
+
+/// Rebuilds the menu and tells the UI when the link appeared or went away (after Install /
+/// Uninstall, or when the window gets focus — it may have changed in a terminal).
+pub fn refresh(app: &AppHandle) {
+    let on = installed();
+    if on == MENU_CLI_INSTALLED.load(Ordering::SeqCst) {
+        return;
+    }
+    match crate::menu::build(app) {
+        Ok(menu) => {
+            let _ = app.set_menu(menu);
+        }
+        Err(e) => eprintln!("nodio: menu not rebuilt: {e}"),
+    }
+    let _ = app.emit("cli://changed", on);
+}
+
+fn quote(p: &Path) -> String {
+    format!("'{}'", p.display().to_string().replace('\'', "'\\''"))
+}
+
+/// Runs `shell` as an administrator after macOS asks for the password with `prompt`.
+/// `Ok(false)` when the user cancels.
+fn as_admin(shell: &str, prompt: &str, failed: &str) -> Result<bool, String> {
+    let script = format!(
+        "do shell script \"{}\" with prompt \"{prompt}\" with administrator privileges",
+        shell.replace('\\', "\\\\").replace('"', "\\\"")
+    );
+    let out = std::process::Command::new("/usr/bin/osascript")
+        .args(["-e", &script])
+        .output()
+        .map_err(|e| format!("Couldn't ask for permission: {e}"))?;
+    if out.status.success() {
+        Ok(true)
+    } else {
+        let msg = String::from_utf8_lossy(&out.stderr);
+        if msg.contains("-128") {
+            Ok(false)
+        } else {
+            Err(format!("{failed}: {}", msg.trim()))
+        }
+    }
+}
+
+/// Links `/usr/local/bin/nodio` to this binary, asking for an administrator password when the
+/// folder isn't writable.
+fn install() -> Result<CliOutcome, String> {
+    let exe = this_exe()?;
+    if transient(&exe) {
+        return Err("Move nodio to the Applications folder and open it from there first".into());
+    }
     let link = Path::new(LINK);
-    if std::fs::read_link(link).is_ok_and(|t| t == exe) {
-        return Ok(format!("The nodio command is already installed in {LINK}"));
+    if links_to(link, &exe) {
+        return Ok(CliOutcome::AlreadyInstalled);
     }
     if link.exists() && !std::fs::symlink_metadata(link).is_ok_and(|m| m.file_type().is_symlink()) {
         return Err(format!("{LINK} exists and isn't a link — remove it first"));
@@ -192,35 +287,73 @@ pub async fn install_cli() -> Result<String, String> {
         let _ = std::fs::remove_file(link);
         std::os::unix::fs::symlink(&exe, link)
     })();
-    if direct.is_err() {
-        let quote = |p: &Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
-        let shell = format!(
-            "mkdir -p /usr/local/bin && ln -sfn {} {}",
-            quote(&exe),
-            quote(link)
-        );
-        let script = format!(
-            "do shell script \"{}\" with prompt \"nodio wants to install the nodio command in /usr/local/bin.\" with administrator privileges",
-            shell.replace('\\', "\\\\").replace('"', "\\\"")
-        );
-        let out = std::process::Command::new("osascript")
-            .args(["-e", &script])
-            .output()
-            .map_err(|e| e.to_string())?;
-        if !out.status.success() {
-            let msg = String::from_utf8_lossy(&out.stderr);
-            if msg.contains("-128") {
-                return Err("Installation cancelled".into());
-            }
-            return Err(format!(
-                "Couldn't install the nodio command: {}",
-                msg.trim()
-            ));
-        }
+    if direct.is_ok() {
+        return Ok(CliOutcome::Installed);
     }
-    Ok(format!(
-        "Installed the nodio command in {LINK} — run `nodio help` in a terminal"
-    ))
+    let shell = format!(
+        "mkdir -p /usr/local/bin && ln -sfn {} {}",
+        quote(&exe),
+        quote(link)
+    );
+    let done = as_admin(
+        &shell,
+        "nodio wants to install the nodio command in /usr/local/bin.",
+        "Couldn't install the nodio command",
+    )?;
+    Ok(if done {
+        CliOutcome::Installed
+    } else {
+        CliOutcome::Cancelled
+    })
+}
+
+/// Removes `/usr/local/bin/nodio`, only when it's this app's link, asking for an administrator
+/// password when the folder isn't writable.
+fn uninstall() -> Result<CliOutcome, String> {
+    let exe = this_exe()?;
+    let link = Path::new(LINK);
+    if !links_to(link, &exe) {
+        return Ok(CliOutcome::NotInstalled);
+    }
+    if std::fs::remove_file(link).is_ok() {
+        return Ok(CliOutcome::Uninstalled);
+    }
+    let done = as_admin(
+        &format!("rm -f {}", quote(link)),
+        "nodio wants to remove the nodio command from /usr/local/bin.",
+        "Couldn't remove the nodio command",
+    )?;
+    Ok(if done {
+        CliOutcome::Uninstalled
+    } else {
+        CliOutcome::Cancelled
+    })
+}
+
+/// Whether the `nodio` command is installed (Settings → Terminal).
+#[tauri::command]
+pub async fn cli_status() -> bool {
+    installed()
+}
+
+/// Install Command Line Tool… (nodio menu, palette, Settings → Terminal).
+#[tauri::command]
+pub async fn install_cli(app: AppHandle) -> Result<CliOutcome, String> {
+    let done = tauri::async_runtime::spawn_blocking(install)
+        .await
+        .map_err(|e| e.to_string())?;
+    refresh(&app);
+    done
+}
+
+/// Uninstall Command Line Tool…: removes the link, if it's this app's.
+#[tauri::command]
+pub async fn uninstall_cli(app: AppHandle) -> Result<CliOutcome, String> {
+    let done = tauri::async_runtime::spawn_blocking(uninstall)
+        .await
+        .map_err(|e| e.to_string())?;
+    refresh(&app);
+    done
 }
 
 #[cfg(test)]
@@ -246,6 +379,46 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<OpenRequest>("{}").unwrap(),
             OpenRequest::default()
+        );
+    }
+
+    #[test]
+    fn transient_locations() {
+        assert!(transient(Path::new(
+            "/Volumes/nodio/nodio.app/Contents/MacOS/nodio"
+        )));
+        assert!(transient(Path::new(
+            "/private/var/folders/x/AppTranslocation/1/d/nodio.app/Contents/MacOS/nodio"
+        )));
+        assert!(!transient(Path::new(
+            "/Applications/nodio.app/Contents/MacOS/nodio"
+        )));
+    }
+
+    #[test]
+    fn only_a_link_to_this_binary_counts() {
+        let dir = std::env::temp_dir().join(format!("nodio-cli-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir = dir.canonicalize().unwrap();
+        let exe = dir.join("nodio");
+        let other = dir.join("other");
+        std::fs::write(&exe, "").unwrap();
+        std::fs::write(&other, "").unwrap();
+        let link = dir.join("link");
+        assert!(!links_to(&link, &exe));
+        std::os::unix::fs::symlink(&exe, &link).unwrap();
+        assert!(links_to(&link, &exe));
+        assert!(!links_to(&link, &other));
+        assert!(!links_to(&exe, &exe), "a plain file isn't a link");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn outcomes_serialize_in_camel_case() {
+        assert_eq!(
+            serde_json::to_string(&CliOutcome::AlreadyInstalled).unwrap(),
+            "\"alreadyInstalled\""
         );
     }
 }

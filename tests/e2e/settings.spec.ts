@@ -223,3 +223,17 @@ test("summary widgets reorder by dragging with the mouse; a click still toggles"
   await settings.getByText("Today", { exact: true }).click();
   expect(await widgets()).toContain("today");
 });
+
+test("settings → Terminal installs and uninstalls the command line tool", async ({ page }) => {
+  await openApp(page);
+  await page.keyboard.press("Meta+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("tab", { name: "Terminal" }).click();
+  await expect(settings.getByTestId("cli-status")).toBeHidden();
+  await settings.getByRole("button", { name: "Install Command Line Tool…" }).click();
+  await expect(settings.getByTestId("cli-status")).toHaveText("Installed in /usr/local/bin");
+  await expect(page.getByText("Installed the nodio command.")).toBeVisible();
+  await settings.getByRole("button", { name: "Uninstall Command Line Tool…" }).click();
+  await expect(settings.getByRole("button", { name: "Install Command Line Tool…" })).toBeVisible();
+  await expect(settings.getByTestId("cli-status")).toBeHidden();
+});

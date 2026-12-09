@@ -16,6 +16,8 @@ fn item<R: Runtime>(
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let sep = || PredefinedMenuItem::separator(app);
+    // Install or Uninstall, whichever applies now (`control::refresh` rebuilds the menu).
+    let (cli_id, cli_label) = crate::control::menu_item();
     let app_menu = Submenu::with_items(
         app,
         "nodio",
@@ -24,7 +26,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             // Not `PredefinedMenuItem::about`: the UI shows its own About panel, like kayet.
             &item(app, "about", "About nodio", None)?,
             &item(app, "check_for_updates", "Check for Updates…", None)?,
-            &item(app, "install_cli", "Install Command Line Tool…", None)?,
+            &item(app, cli_id, cli_label, None)?,
             &sep()?,
             &item(app, "settings", "Settings…", Some("CmdOrCtrl+,"))?,
             &sep()?,

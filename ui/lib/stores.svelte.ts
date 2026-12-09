@@ -68,7 +68,7 @@ import { columnAlign, setCellText } from "./editor/table";
 export const CONFIG_PATH = "::config";
 
 export type HomeKind = "summary" | "library";
-export type SettingsTab = "general" | "appearance" | "editor" | "sheets" | "integrations";
+export type SettingsTab = "general" | "appearance" | "editor" | "sheets" | "integrations" | "terminal";
 
 export interface ToastAction {
   label: string;
@@ -230,6 +230,8 @@ export class App {
   palette = $state.raw<PaletteSource | null>(null);
   settingsOpen = $state(false);
   settingsTab = $state<SettingsTab>("general");
+  /** /usr/local/bin/nodio links to this app: Uninstall is offered instead of Install. */
+  cliInstalled = $state(false);
   dialog = $state.raw<DialogRequest | null>(null);
   toasts = $state<ToastItem[]>([]);
   menu = $state.raw<MenuRequest | null>(null);
@@ -390,6 +392,8 @@ export class App {
     events.mcpWrite((w) => this.onMcpWrite(w));
     events.menu((id) => this.runCommand(id));
     events.cliOpen(() => this.handleCliOpen());
+    events.cliChanged((on) => (this.cliInstalled = on));
+    void this.loadCliStatus();
     events.updateAvailable((u) => {
       if (u.kind === "available") void this.offerUpdate(u, false);
     });
@@ -1969,12 +1973,35 @@ export class App {
     if (req.note) await this.openNote(req.note);
   }
 
+  async loadCliStatus(): Promise<void> {
+    try {
+      this.cliInstalled = await api.cliStatus();
+    } catch {
+      // Install stays offered.
+    }
+  }
+
+  /** Install Command Line Tool… (menu, palette, Settings → Terminal). */
   async installCli(): Promise<void> {
     try {
-      this.toast(await api.installCli());
+      const done = await api.installCli();
+      if (done === "installed") this.toast("Installed the nodio command. Run “nodio help” in Terminal.");
+      else if (done === "alreadyInstalled") this.toast("The nodio command is already installed. Run “nodio help” in Terminal.");
     } catch (e) {
       this.toast(errorMessage(e), { kind: "error" });
     }
+    void this.loadCliStatus();
+  }
+
+  /** Uninstall Command Line Tool…, offered while it's installed. */
+  async uninstallCli(): Promise<void> {
+    try {
+      const done = await api.uninstallCli();
+      if (done === "uninstalled" || done === "notInstalled") this.toast("Removed the nodio command. Install it again in Settings → Terminal or from the nodio menu.");
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+    void this.loadCliStatus();
   }
 
   // ───────────────────────────── updates ─────────────────────────────
