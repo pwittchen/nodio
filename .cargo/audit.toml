@@ -9,4 +9,7 @@ ignore = [
     "RUSTSEC-2026-0370",
     "RUSTSEC-2026-0371",
     "RUSTSEC-2026-0372",
+    # paste is unmaintained: a compile-time macro crate that mlx-rs (transcription) uses; no
+    # vulnerability, nothing of it ships at runtime.
+    "RUSTSEC-2024-0436",
 ]

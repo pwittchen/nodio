@@ -75,6 +75,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Install the Metal Toolchain (MLX kernels for transcription)
+        run: xcodebuild -downloadComponent MetalToolchain
+
       - run: npm ci
 
       - name: Build app

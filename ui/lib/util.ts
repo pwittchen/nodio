@@ -264,3 +264,31 @@ export function gitStatusOf(git: GitFiles | null, path: string): GitFileStatus |
   }
   return undefined;
 }
+
+/** A recording's length as a clock: `0:07`, `12:34`, `1:02:03`. */
+export function formatClock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor(total / 60) % 60;
+  const sec = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
+/** How long a recording has run at `now`: counted from its start while recording, fixed after. */
+export function recordingElapsed(t: { state: string; started_at: number | null; elapsed_ms: number }, now: number): number {
+  if (t.state === "recording" && t.started_at !== null) return Math.max(t.elapsed_ms, now - t.started_at);
+  return t.elapsed_ms;
+}
+
+/** A size in bytes for people: `812 KB`, `1.6 GB`. */
+export function formatBytes(n: number): string {
+  if (n < 1000) return `${n} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let v = n / 1000;
+  let i = 0;
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1000;
+    i++;
+  }
+  return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+}

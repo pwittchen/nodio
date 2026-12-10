@@ -17,6 +17,7 @@ pub struct Config {
     pub editor: EditorCfg,
     pub sheets: SheetsCfg,
     pub mcp: McpCfg,
+    pub transcription: TranscriptionCfg,
     pub updates: UpdatesCfg,
     pub window: WindowCfg,
 }
@@ -233,6 +234,32 @@ impl Default for McpCfg {
             enabled: false,
             access: "read".into(),
             port: 7339,
+        }
+    }
+}
+
+/// Transcription of recordings (SPEC §4.9); can be on only while the model is downloaded.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TranscriptionCfg {
+    pub enabled: bool,
+    pub microphone: bool,
+    /// The sound other apps play (meetings in Zoom, Google Meet, …).
+    pub system_audio: bool,
+    /// Where transcripts are saved, relative to the workspace (`""`: the root).
+    pub folder: String,
+    /// Language code (`"pl"`); `""` detects it.
+    pub language: String,
+}
+
+impl Default for TranscriptionCfg {
+    fn default() -> Self {
+        TranscriptionCfg {
+            enabled: false,
+            microphone: true,
+            system_audio: true,
+            folder: "Recordings".into(),
+            language: String::new(),
         }
     }
 }

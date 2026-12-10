@@ -18,6 +18,7 @@ pub struct AppState {
     /// Entries moved to the Trash last (for "Moved to Trash — Undo").
     pub last_trash: Mutex<Vec<PathBuf>>,
     pub mcp: crate::mcp::Mcp,
+    pub transcribe: crate::transcribe::Transcriber,
 }
 
 impl AppState {
@@ -30,6 +31,7 @@ impl AppState {
             missing_workspace: Mutex::new(None),
             last_trash: Mutex::new(Vec::new()),
             mcp: crate::mcp::Mcp::new(),
+            transcribe: crate::transcribe::Transcriber::new(),
         }
     }
 

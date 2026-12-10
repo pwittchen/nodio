@@ -1,3 +1,8 @@
 [alias]
 # Clippy with the workspace's pedantic lint set (Cargo.toml [workspace.lints]); CI runs this.
 lint = "clippy --locked --workspace --all-targets -- -D warnings"
+
+[env]
+# Where mlx-sys (nodio-whisper) puts the MLX Metal library: a fixed place inside the workspace
+# so the app bundle can ship it as a resource (app/tauri.conf.json) and dev builds find it.
+MLX_RS_METAL_PATH = { value = "target/mlx", relative = true }

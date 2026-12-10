@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/nodio-sheet", "crates/nodio-chart", "crates/nodio-core", "app"]
+members = ["crates/nodio-sheet", "crates/nodio-chart", "crates/nodio-core", "crates/nodio-whisper", "app"]
 
 [workspace.package]
 version = "0.12.0"
@@ -13,6 +13,7 @@ repository = "https://github.com/pwittchen/nodio"
 nodio-sheet = { path = "crates/nodio-sheet" }
 nodio-chart = { path = "crates/nodio-chart" }
 nodio-core = { path = "crates/nodio-core" }
+nodio-whisper = { path = "crates/nodio-whisper" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

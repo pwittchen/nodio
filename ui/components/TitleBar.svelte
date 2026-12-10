@@ -2,6 +2,7 @@
   import { app, CONFIG_PATH } from "../lib/stores.svelte";
   import type { Mode } from "../lib/api";
   import Icon from "./Icon.svelte";
+  import RecordingIndicator from "./RecordingIndicator.svelte";
 
   let { sidebarShown }: { sidebarShown: boolean } = $props();
 
@@ -88,6 +89,13 @@
   </nav>
 
   <div class="right" data-tauri-drag-region>
+    {#if app.recording}
+      <span class="recording"><RecordingIndicator status={app.transcription} onstop={() => app.stopTranscription()} /></span>
+    {:else if app.canTranscribe}
+      <button class="icon-btn" title="Start Transcription" aria-label="Start Transcription" data-testid="start-transcription" onclick={() => app.startTranscription()}>
+        <Icon name="mic" />
+      </button>
+    {/if}
     <button class="icon-btn" title="Command Palette (⌘K)" aria-label="Command Palette" onclick={() => app.togglePalette("commands")}>
       <Icon name="command" />
     </button>
@@ -255,5 +263,10 @@
 
   .edited {
     color: var(--text-muted);
+  }
+
+  .recording {
+    display: inline-flex;
+    margin-right: 6px;
   }
 </style>

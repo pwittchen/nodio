@@ -463,6 +463,7 @@ export function installMock(): MockBackend {
     },
     sheets: { decimal_separator: ".", thousands_separator: ",", currency: "", date_format: "YYYY-MM-DD", inline_formulas: true },
     mcp: { enabled: false, access: "read", port: 7339 },
+    transcription: { enabled: params.get("transcription") === "on", microphone: true, system_audio: true, folder: "Recordings", language: "" },
     updates: { check_automatically: true },
   };
   let state: WorkspaceState = {
@@ -473,6 +474,23 @@ export function installMock(): MockBackend {
   let token = "nodio_mock_token_0123456789";
   let mcpRunning = false;
   let cliInstalled = false;
+  // Transcription (SPEC §4.9): ?model=ready starts with the speech model downloaded,
+  // ?transcription=on also turns transcription on.
+  /** `?mic=granted|denied`; undetermined by default (asking grants it). */
+  let micAccess = (params.get("mic") ?? "undetermined") as "granted" | "denied" | "undetermined";
+  let modelState: "absent" | "downloading" | "ready" = params.get("model") === "ready" || params.get("transcription") === "on" ? "ready" : "absent";
+  const MODEL_SIZE = 1_614_794_610;
+  const modelStatus = () => ({
+    name: "Whisper large-v3-turbo",
+    state: modelState,
+    size: MODEL_SIZE,
+    downloaded: modelState === "downloading" ? MODEL_SIZE / 2 : 0,
+    error: null,
+    path: "/Users/mock/.nodio/models/whisper-large-v3-turbo",
+  });
+  const idleRecording = { state: "idle", started_at: null, elapsed_ms: 0, sources: [] as string[], pending_secs: 0 };
+  let recording: { state: string; started_at: number | null; elapsed_ms: number; sources: string[]; pending_secs: number } =
+    params.get("recording") === "on" ? { state: "recording", started_at: Date.now(), elapsed_ms: 0, sources: ["microphone", "system audio"], pending_secs: 0 } : { ...idleRecording };
 
   const mcpStatus = (): McpStatus => ({
     enabled: config.mcp.enabled,
@@ -725,6 +743,7 @@ export function installMock(): MockBackend {
     get_config: () => config,
     set_config: (a) => {
       Object.assign(config, structuredClone(a.config));
+      if (modelState !== "ready") config.transcription.enabled = false;
       return config;
     },
     set_state: (a) => {
@@ -1052,6 +1071,64 @@ export function installMock(): MockBackend {
       a.kind === "claude_code"
         ? `claude mcp add --transport http nodio http://127.0.0.1:${config.mcp.port}/mcp --header "Authorization: Bearer ${token}"`
         : JSON.stringify({ mcpServers: { nodio: { command: "/Applications/nodio.app/Contents/MacOS/nodio", args: ["mcp"] } } }, null, 2),
+    transcription_model: () => modelStatus(),
+    transcription_download_model: () => {
+      if (modelState !== "absent") return modelStatus();
+      modelState = "downloading";
+      setTimeout(() => {
+        if (modelState !== "downloading") return;
+        modelState = "ready";
+        emit("transcribe://model", modelStatus());
+      }, Number(params.get("download_ms") ?? 300));
+      return modelStatus();
+    },
+    transcription_cancel_download: () => {
+      modelState = "absent";
+      setTimeout(() => emit("transcribe://model", modelStatus()), 0);
+    },
+    transcription_remove_model: () => {
+      if (recording.state !== "idle") throw new Error("stop the recording first");
+      modelState = "absent";
+      config.transcription.enabled = false;
+      return modelStatus();
+    },
+    transcription_status: () => recording,
+    transcription_start: () => {
+      if (!config.transcription.enabled) throw new Error("transcription is turned off (Settings → Transcription)");
+      if (recording.state !== "idle") throw new Error("already recording");
+      const sources = [config.transcription.microphone && "microphone", config.transcription.system_audio && "system audio"].filter(Boolean) as string[];
+      if (!sources.length) throw new Error("choose what to record: the microphone, system audio or both");
+      recording = { state: "recording", started_at: Date.now(), elapsed_ms: 0, sources, pending_secs: 0 };
+      setTimeout(() => emit("transcribe://status", recording), 0);
+      return recording;
+    },
+    transcription_stop: () => {
+      if (recording.state !== "recording") return recording;
+      const started = recording.started_at ?? Date.now();
+      recording = { ...recording, state: "finishing", elapsed_ms: Date.now() - started, pending_secs: 4 };
+      setTimeout(() => {
+        const dir = config.transcription.folder.replace(/^\/+|\/+$/g, "");
+        const d = new Date(started);
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const title = `Recording ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        if (dir) folders.add(dir);
+        const path = unique(dir, slug(title), "_");
+        put(path, `# ${title}\n\nRecorded ${pad(d.getHours())}:${pad(d.getMinutes())} · 1 min · ${recording.sources.join(" and ")}\n\n**00:00** Good morning everyone. Let's start the weekly meeting.\n`);
+        fsChanged([path], true);
+        recording = { ...idleRecording };
+        emit("transcribe://status", recording);
+        emit("transcribe://done", { path });
+      }, Number(params.get("transcribe_ms") ?? 200));
+      setTimeout(() => emit("transcribe://status", recording), 0);
+      return recording;
+    },
+    show_main_window: () => undefined,
+    open_privacy_settings: () => undefined,
+    transcription_permissions: () => ({ microphone: micAccess, bundled: params.get("bundled") !== "no" }),
+    transcription_request_permission: (a) => {
+      if (a.source === "microphone" && micAccess === "undetermined") micAccess = "granted";
+      return { microphone: micAccess, bundled: params.get("bundled") !== "no" };
+    },
     cli_pending: () => null,
     cli_status: () => cliInstalled,
     install_cli: () => {

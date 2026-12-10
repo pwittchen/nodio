@@ -57,6 +57,9 @@ y: Amount
   (commit, pull and push the workspace after you confirm the message).
 - Built-in MCP server (off by default) so AI agents like Claude Code can read your notes,
   tasks and computed tables — and, if you allow it, write notes.
+- Meeting transcription (off by default): record the microphone and system audio (Zoom,
+  Google Meet, …) and get a timed transcript as a new note. Whisper large-v3-turbo runs
+  locally on MLX; the model (1.6 GB) is downloaded and removed in Settings.
 - A `nodio` command line tool: list, read, search, create and append to notes, check tasks,
   print computed tables, evaluate formulas, and open notes in the app.
 
@@ -109,8 +112,9 @@ Layout (SPEC §11):
 |------|------|
 | `crates/nodio-sheet` | Formula engine: parser, evaluator, dependency graph, formats |
 | `crates/nodio-chart` | ` ```chart ` spec parser and SVG renderer |
+| `crates/nodio-whisper` | Speech-to-text: Whisper on MLX (Metal) |
 | `crates/nodio-core` | Note model, render pipeline, tables as text, tasks, images, workspace index |
-| `app/` | Tauri app: commands, watcher, git, config, themes, export, MCP server, CLI |
+| `app/` | Tauri app: commands, watcher, git, config, themes, export, MCP server, CLI, transcription |
 | `ui/` | Svelte 5 + TypeScript frontend, CodeMirror 6 editor |
 | `themes/` | Bundled themes (same format as kayet / nox) |
 

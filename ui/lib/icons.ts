@@ -30,6 +30,9 @@ export const icons = {
   sync: `<path d="M13 6.5A5.25 5.25 0 0 0 3.4 5M3 9.5A5.25 5.25 0 0 0 12.6 11"/><path d="M3.25 2.5V5.25H6M12.75 13.5V10.75H10"/>`,
   trash: `<path d="M2.75 4.25h10.5M6.25 4.25V2.75h3.5v1.5M4.25 4.25l.6 8.6a1 1 0 0 0 1 .9h4.3a1 1 0 0 0 1-.9l.6-8.6"/>`,
   terminal: `<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="m4.75 6.25 2 1.75-2 1.75M8.5 10.25h2.75"/>`,
+  // Transcription: record (microphone) and stop.
+  mic: `<rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25"/><path d="M3.25 7.75a4.75 4.75 0 0 0 9.5 0M8 12.5v1.75"/>`,
+  stop: `<rect x="4" y="4" width="8" height="8" rx="1.75" fill="currentColor" stroke="none"/>`,
   plug: `<path d="M5.75 1.75v3M10.25 1.75v3M3.75 4.75h8.5v2.5a4.25 4.25 0 0 1-8.5 0zM8 11.5v2.75"/>`,
   grid: `<rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/>`,
   list: `<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.75" cy="4" r=".6" fill="currentColor"/><circle cx="2.75" cy="8" r=".6" fill="currentColor"/><circle cx="2.75" cy="12" r=".6" fill="currentColor"/>`,

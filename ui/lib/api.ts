@@ -70,6 +70,17 @@ export interface Config {
     inline_formulas: boolean;
   };
   mcp: { enabled: boolean; access: "read" | "read_write"; port: number };
+  /** Transcription of recordings (SPEC §4.9); `enabled` only while the model is downloaded. */
+  transcription: {
+    enabled: boolean;
+    microphone: boolean;
+    /** The sound of other apps: online meetings (Zoom, Google Meet, …). */
+    system_audio: boolean;
+    /** Where transcripts are saved, workspace-relative ("" = the root). */
+    folder: string;
+    /** A language code ("pl"); "" detects the language. */
+    language: string;
+  };
   /** `skipped_version`: a release Skip This Version hid from automatic checks (absent when none). */
   updates: { check_automatically: boolean; skipped_version?: string };
 }
@@ -407,6 +418,40 @@ export interface McpStatus {
   error: string | null;
 }
 
+/** A recording being transcribed (`transcribe://status`). */
+export interface TranscriptionStatus {
+  /** `finishing`: stopped, the rest of the audio is being transcribed. */
+  state: "idle" | "recording" | "finishing";
+  /** Unix ms. */
+  started_at: number | null;
+  /** Length of the recording (ms) when the status was sent; fixed once it stops. */
+  elapsed_ms: number;
+  sources: ("microphone" | "system audio")[];
+  /** Seconds of audio not transcribed yet. */
+  pending_secs: number;
+}
+
+/** Microphone access as macOS reports it; system audio has no readable status. */
+export type Access = "granted" | "denied" | "undetermined";
+export interface TranscriptionPermissions {
+  microphone: Access;
+  /** False for a bare binary started from a terminal (`tauri dev`): macOS can't grant it access. */
+  bundled: boolean;
+}
+
+/** The speech model (Settings → Transcription; `transcribe://model`). */
+export interface TranscriptionModel {
+  name: string;
+  state: "absent" | "downloading" | "ready";
+  /** Bytes of the whole download. */
+  size: number;
+  downloaded: number;
+  /** Why the last download failed. */
+  error: string | null;
+  /** ~/.nodio/models/… */
+  path: string;
+}
+
 // ───────────────────────────── commands ─────────────────────────────
 
 export const api = {
@@ -520,6 +565,25 @@ export const api = {
   mcpRegenerateToken: () => invoke<McpStatus>("mcp_regenerate_token"),
   mcpClientConfig: (kind: "claude_code" | "claude_desktop" | "http") => invoke<string>("mcp_client_config", { kind }),
 
+  transcriptionStatus: () => invoke<TranscriptionStatus>("transcription_status"),
+  /** Starts recording (fails when transcription is off, the model is missing or no source opens). */
+  transcriptionStart: () => invoke<TranscriptionStatus>("transcription_start"),
+  /** Stops recording; the transcript note follows as `transcribe://done`. */
+  transcriptionStop: () => invoke<TranscriptionStatus>("transcription_stop"),
+  transcriptionModel: () => invoke<TranscriptionModel>("transcription_model"),
+  /** Starts the download in the background; progress comes as `transcribe://model`. */
+  transcriptionDownloadModel: () => invoke<TranscriptionModel>("transcription_download_model"),
+  transcriptionCancelDownload: () => invoke<void>("transcription_cancel_download"),
+  /** Deletes the model and turns transcription off. */
+  transcriptionRemoveModel: () => invoke<TranscriptionModel>("transcription_remove_model"),
+  /** Brings nodio's window to the front (from the floating recorder). */
+  showMainWindow: () => invoke<void>("show_main_window"),
+  openPrivacySettings: (pane: "microphone" | "system_audio") => invoke<void>("open_privacy_settings", { pane }),
+  transcriptionPermissions: () => invoke<TranscriptionPermissions>("transcription_permissions"),
+  /** Shows the macOS access prompt (first time) and resolves once it is answered. */
+  transcriptionRequestPermission: (source: "microphone" | "system_audio") =>
+    invoke<TranscriptionPermissions>("transcription_request_permission", { source }),
+
   /** Looks for a newer release on GitHub (SPEC §5.12). */
   checkForUpdates: () => invoke<UpdateChecked>("check_for_updates"),
   /** Installs the release the last check found; `download`: nodio can't replace itself, open its page. */
@@ -577,6 +641,13 @@ export const events = {
   notice: (cb: (n: Notice) => void): Promise<UnlistenFn> => listen<Notice>("notice", (e) => cb(e.payload)),
   mcpStatus: (cb: (s: McpStatus) => void): Promise<UnlistenFn> => listen<McpStatus>("mcp://status", (e) => cb(e.payload)),
   mcpWrite: (cb: (w: McpWrite) => void): Promise<UnlistenFn> => listen<McpWrite>("mcp://write", (e) => cb(e.payload)),
+  transcribeStatus: (cb: (s: TranscriptionStatus) => void): Promise<UnlistenFn> =>
+    listen<TranscriptionStatus>("transcribe://status", (e) => cb(e.payload)),
+  transcribeModel: (cb: (m: TranscriptionModel) => void): Promise<UnlistenFn> =>
+    listen<TranscriptionModel>("transcribe://model", (e) => cb(e.payload)),
+  /** A recording's transcript was saved as a new note. */
+  transcribeDone: (cb: (d: { path: string }) => void): Promise<UnlistenFn> =>
+    listen<{ path: string }>("transcribe://done", (e) => cb(e.payload)),
   /** Native menu bar item chosen: id is a palette command id (see ui/lib/commands.ts). */
   menu: (cb: (id: string) => void): Promise<UnlistenFn> => listen<string>("menu", (e) => cb(e.payload)),
   /** A background check found a newer release that wasn't skipped. */

@@ -62,8 +62,9 @@ The web view has no file-system or shell access: it renders what Rust returns an
 
 ## 2. Crate map
 
-A Cargo workspace with three library crates and one binary. Dependencies point downwards only;
-the libraries do no I/O beyond what `nodio-core` needs to walk a workspace.
+A Cargo workspace with four library crates and one binary. Dependencies point downwards only;
+the libraries do no I/O beyond what `nodio-core` needs to walk a workspace and `nodio-whisper` to load a model. `nodio-whisper`
+stands apart: only `app` uses it.
 
 ```
                         ┌───────────────────────────────────┐
@@ -92,7 +93,8 @@ the libraries do no I/O beyond what `nodio-core` needs to walk a workspace.
 | `nodio-sheet` | `chrono` | `Workbook::new(tables, locale).evaluate()`, `eval_formula`, `format_value`, `functions()`, `matches_criterion` |
 | `nodio-chart` | — | `parse_spec(src)`, `render(...)`, `sparkline(values)` |
 | `nodio-core`  | `pulldown-cmark`, `ammonia` | `render(text, opts) -> Rendered`, `Patch`, `tables::*`, `check`, `index::Index`, `links`, `templates` |
-| `app`         | `tauri`, `notify`, `gix`, `rmcp`, `axum`, `tokio`, `trash`, `ureq`, `security-framework` | `main.rs` |
+| `nodio-whisper` | `mlx-rs` (`metal-jit`, `accelerate`), `base64`, `flate2` | `Whisper::load(dir)`, `Session::new(language).push/ready/step`, `audio::Resampler` |
+| `app`         | `tauri`, `notify`, `gix`, `rmcp`, `axum`, `tokio`, `trash`, `ureq`, `security-framework`, `cpal`, `sha2` | `main.rs` |
 
 `nodio-sheet` and `nodio-chart` each declare a **public contract** at the top of their `lib.rs`.
 Downstream crates are written against those items, so they may be extended but not renamed.
@@ -119,6 +121,9 @@ app/src/
 ├── control.rs     ~/.nodio/app.sock for `nodio open`; Install Command Line Tool
 ├── update.rs      GitHub Releases check, in-place .dmg install with signature check
 ├── cli.rs         `nodio <command>`
+├── transcribe/    SPEC §4.9: recording worker + transcript note + floating `recorder`
+│                  window (mod.rs), microphone / system-audio capture via cpal (capture.rs),
+│                  pinned model download and removal (model.rs)
 ├── mcp.rs         Mcp: start/stop, status events, Backend impl, stdio bridge entry
 └── mcp/
     ├── server.rs  axum guard (Host/Origin/Bearer) + rmcp Streamable HTTP, own tokio runtime

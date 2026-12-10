@@ -15,6 +15,7 @@ mod mcp;
 mod menu;
 mod state;
 mod themes;
+mod transcribe;
 mod update;
 mod weather;
 mod workspace;
@@ -86,16 +87,20 @@ fn main() {
             let app = window.app_handle();
             let state = app.state::<AppState>();
             match event {
-                WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) if window.label() == "main" => {
                     remember_geometry(window, &state);
                 }
-                WindowEvent::Focused(true) => {
+                WindowEvent::Focused(focused) if window.label() == "main" => {
+                    state.transcribe.main_focus_changed(app, *focused);
+                    if !*focused {
+                        return;
+                    }
                     control::refresh(app);
                     if let Ok(ws) = state.ws() {
                         ws.refresh_git_later(app);
                     }
                 }
-                WindowEvent::Destroyed => {
+                WindowEvent::Destroyed if window.label() == "main" => {
                     state.save_config();
                     if let Ok(ws) = state.ws() {
                         ws.save_index();
@@ -166,6 +171,17 @@ fn main() {
             commands::absolute_path,
             commands::read_config_text,
             commands::write_config_text,
+            commands::transcription_status,
+            commands::transcription_start,
+            commands::transcription_stop,
+            commands::transcription_model,
+            commands::transcription_download_model,
+            commands::transcription_cancel_download,
+            commands::transcription_remove_model,
+            commands::show_main_window,
+            commands::open_privacy_settings,
+            commands::transcription_permissions,
+            commands::transcription_request_permission,
             commands::mcp_set_enabled,
             commands::mcp_status,
             commands::mcp_regenerate_token,

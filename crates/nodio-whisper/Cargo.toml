@@ -1,0 +1,15 @@
+[package]
+name = "nodio-whisper"
+description = "Local speech-to-text for nodio: Whisper on Apple's MLX"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# MLX with JIT-compiled Metal kernels: a 1.5 MB metallib instead of ~136 MB (crate README).
+mlx-rs = { version = "0.34", default-features = false, features = ["metal-jit", "accelerate"] }
+base64 = "0.22"
+flate2 = "1"
+
+[lints]
+workspace = true

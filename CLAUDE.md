@@ -8,6 +8,12 @@ behaviour and design — read it before changing features.
 
 - `crates/nodio-sheet` — formula engine (no I/O): `Workbook::new(tables).evaluate()`, formats, criteria.
 - `crates/nodio-chart` — ` ```chart ` spec parser + SVG renderer (classes `c1..c8` + `fill`/`stroke`, no inline colors).
+- `crates/nodio-whisper` — Whisper large-v3-turbo on MLX (`mlx-rs`, `metal-jit`): log-mel, model, tokenizer,
+  decoding; `Session` transcribes 16 kHz audio window by window. Needs the Metal Toolchain
+  (`xcodebuild -downloadComponent MetalToolchain`); the metallib is built into `target/mlx/` and bundled.
+  Real-model test: `NODIO_WHISPER_MODEL` / `NODIO_WHISPER_AUDIO` (see `tests/model.rs`).
+  Recording under `npx tauri dev` gets no microphone / system-audio access (macOS attributes it to
+  the terminal); test it with the built `nodio.app` (`npx tauri build --bundles app`).
 - `crates/nodio-core` — note model (`notes.rs`), render pipeline (`markdown.rs`: own pulldown-cmark
   HTML writer with `data-line`, tables/charts substituted, `ammonia` in `sanitize.rs`), tables as
   text + table actions (`tables.rs`), problems report for agents (`check.rs`), tasks, images, workspace index + search (`index.rs`),
@@ -20,7 +26,9 @@ behaviour and design — read it before changing features.
   git writes — commit, pull (fast-forward / rebase, aborted on conflicts) + push of the workspace, after the user confirms the message; `git reset --hard` after a confirmation), `config.rs` (`~/.nodio/`, `NODIO_HOME` overrides it), `mcp.rs`
   (MCP server + `nodio mcp` stdio bridge; agent syntax guide in `mcp/syntax.md`), `cli.rs`
   (`nodio <command>`: the app binary doubles as a CLI over the MCP tools' code), `control.rs`
-  (app control socket for `nodio open`, Install Command Line Tool), `export.rs`, `menu.rs`, `themes.rs`, `update.rs`.
+  (app control socket for `nodio open`, Install Command Line Tool), `export.rs`, `menu.rs`, `themes.rs`, `update.rs`,
+  `transcribe/` (SPEC §4.9: `capture.rs` microphone + system audio via cpal, `model.rs` pinned download /
+  removal, `mod.rs` recording worker, transcript note, floating `recorder` window).
 - `ui/` — `lib/api.ts` (typed commands/events — keep in sync with `commands.rs`),
   `lib/editor/` (CodeMirror: smart Markdown, tables, slash menu, formulas; contract in
   `lib/editor/types.ts`), `lib/preview.ts` (preview interactions), `lib/commands.ts` (palette

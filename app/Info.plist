@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>nodio records your microphone to transcribe it into a note, on this Mac, when you start a transcription.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>nodio records the sound of other apps (online meetings) to transcribe it into a note, on this Mac, when you start a transcription.</string>
+</dict>
+</plist>

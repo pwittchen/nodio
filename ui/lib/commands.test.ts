@@ -14,6 +14,9 @@ function ctx(over: Partial<Record<string, unknown>> = {}): App {
     singleVariant: false,
     canToggleEditor: true,
     canTogglePreview: true,
+    canTranscribe: false,
+    recording: false,
+    capturing: false,
     ...over,
   } as unknown as App;
 }
@@ -45,6 +48,22 @@ describe("when filtering", () => {
     expect(ids).not.toContain("toggle_preview");
     expect(ids).not.toContain("pin_note");
     expect(ids).not.toContain("undo_trash"); // hidden
+  });
+
+  it("offers transcription only when it's on, and stop only while recording", () => {
+    const off = paletteCommands(ctx()).map((c) => c.id);
+    expect(off).not.toContain("start_transcription");
+    expect(off).not.toContain("stop_transcription");
+    const on = paletteCommands(ctx({ canTranscribe: true })).map((c) => c.id);
+    expect(on).toContain("start_transcription");
+    expect(on).not.toContain("stop_transcription");
+    const rec = paletteCommands(ctx({ canTranscribe: true, recording: true, capturing: true })).map((c) => c.id);
+    expect(rec).not.toContain("start_transcription");
+    expect(rec).toContain("stop_transcription");
+    // Stopped, the rest is being transcribed: neither start nor stop.
+    const finishing = paletteCommands(ctx({ canTranscribe: true, recording: true })).map((c) => c.id);
+    expect(finishing).not.toContain("start_transcription");
+    expect(finishing).not.toContain("stop_transcription");
   });
 
   it("shows table commands only in a table", () => {

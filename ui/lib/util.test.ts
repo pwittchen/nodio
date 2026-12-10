@@ -5,6 +5,9 @@ import {
   activityLevel,
   activityMonths,
   debounce,
+  formatBytes,
+  formatClock,
+  recordingElapsed,
   stemTitle,
   withTitle,
   folderOf,
@@ -182,5 +185,33 @@ describe("greeting", () => {
       "Good evening",
       "Good evening",
     ]);
+  });
+});
+
+describe("recording clock", () => {
+  it("formats minutes and hours", () => {
+    expect(formatClock(0)).toBe("0:00");
+    expect(formatClock(7_900)).toBe("0:07");
+    expect(formatClock(754_000)).toBe("12:34");
+    expect(formatClock(3_723_000)).toBe("1:02:03");
+    expect(formatClock(-5)).toBe("0:00");
+  });
+
+  it("counts from the start while recording, then stays", () => {
+    const start = 1_000_000;
+    expect(recordingElapsed({ state: "recording", started_at: start, elapsed_ms: 2_000 }, start + 65_000)).toBe(65_000);
+    // A status sent later than the local clock (skew) never makes the time go back.
+    expect(recordingElapsed({ state: "recording", started_at: start, elapsed_ms: 9_000 }, start + 5_000)).toBe(9_000);
+    expect(recordingElapsed({ state: "finishing", started_at: start, elapsed_ms: 42_000 }, start + 99_000)).toBe(42_000);
+    expect(recordingElapsed({ state: "idle", started_at: null, elapsed_ms: 0 }, start)).toBe(0);
+  });
+});
+
+describe("formatBytes", () => {
+  it("rounds to a readable unit", () => {
+    expect(formatBytes(268)).toBe("268 B");
+    expect(formatBytes(816_730)).toBe("817 KB");
+    expect(formatBytes(1_614_794_610)).toBe("1.6 GB");
+    expect(formatBytes(25_400_000)).toBe("25 MB");
   });
 });

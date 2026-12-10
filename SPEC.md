@@ -46,7 +46,7 @@ labels or decorations. Where details differ, zora's `docs/design.md` "App Direct
 - Branching, merging or any git workflow beyond Git Sync (commit, pull by fast-forward or
   rebase, push, 4.5) and Discard (`git reset --hard`, 4.5).
 - Plugins, scripting, JavaScript in notes.
-- Multiple windows.
+- Multiple windows (the floating recorder of 4.9 aside).
 - Intel Macs, Linux, Windows, iOS.
 
 ## 3. Tech Stack
@@ -67,6 +67,7 @@ labels or decorations. Where details differ, zora's `docs/design.md` "App Direct
 | Trash              | `trash` crate (macOS Trash)                                                  |
 | Config             | `serde` + TOML in `~/.nodio/config.toml`                                     |
 | MCP server         | `rmcp` (official Rust MCP SDK), Streamable HTTP via `axum` on 127.0.0.1      |
+| Transcription      | Own crate (`nodio-whisper`): Whisper large-v3-turbo on MLX (`mlx-rs`, Metal); audio via `cpal` (microphone + Core Audio system-audio tap) |
 | Build / CI         | `cargo`, `tauri-cli`, GitHub Actions; `cargo test`, `vitest`, `playwright`   |
 
 **Platform: macOS on Apple Silicon only** (`aarch64-apple-darwin`), macOS 14 Sonoma or newer.
@@ -369,6 +370,48 @@ link). The menu follows changes made in a terminal when the window gets focus.
   is a date (`YYYY-MM-DD.md`) is never renamed from its title (4.2), so editing the daily
   note's heading keeps it findable.
 
+### 4.9 Transcription
+- **Off by default.** Settings → Transcription (5.10) turns it on — only once the speech model
+  is downloaded; removing the model turns it off again. While it is off nothing records and
+  the title bar shows no microphone button.
+- **Model:** Whisper large-v3-turbo (the `mlx-community` conversion, fp16, about 1.6 GB),
+  running locally on the GPU through MLX. Downloaded on request from pinned URLs into
+  `~/.nodio/models/whisper-large-v3-turbo/` (each file streamed to `.part`, checked against
+  its SHA-256, then renamed; the download can be cancelled and shows its progress). **Remove…**
+  deletes the folder after a confirmation. Audio never leaves the Mac.
+- **Sources:** the microphone (default input) and/or system audio (default output, captured
+  with a Core Audio process tap: Zoom, Google Meet in a browser, any app; macOS 14.4+), each
+  resampled to 16 kHz mono and mixed. macOS asks once for each permission
+  (`NSMicrophoneUsageDescription`, `NSAudioCaptureUsageDescription`). At least one source
+  must be on.
+- **Access:** macOS lists an app under Privacy & Security only after it has asked, so Settings
+  → Transcription asks up front. The microphone shows its status (Allowed / Not allowed / Not
+  asked yet); **Allow…** shows the macOS prompt (`AVAudioApplication`), **Open System
+  Settings…** appears once access was declined. System audio has no readable status: **Ask
+  Now…** records it for 1.5 s (discarded), which makes macOS ask, and **System Settings…** opens
+  Screen & System Audio Recording. The status is read again when nodio regains focus. The first
+  recording also asks, for anything not asked yet. A bare binary (`tauri dev`, started from a
+  terminal) can't be granted access — macOS asks for the app that started it and refuses
+  silently when that app may not record — so Settings says so and points to `nodio.app`.
+- **Start / stop:** the microphone button in the title bar (5.2) or **Start Transcription** /
+  **Stop Transcription** in the palette. While recording, the title bar shows a pulsing red
+  dot, the elapsed time (`m:ss`, `h:mm:ss` past an hour) and a stop button.
+- **Floating recorder:** while recording and the main window isn't the active one (minimized,
+  hidden, behind the meeting app), a small always-on-top pill (148×36; the pill is the whole
+  window, without a border, under the native window shadow; top-right corner, on every Space)
+  shows the same dot, time and stop button; clicking the time brings nodio back.
+  It hides when the main window is focused and closes when the transcript is saved.
+- **Transcribing:** every complete 30 s window is transcribed while recording (temperature
+  fallback, no-speech and silence detection, the previous text as context), so stopping only
+  finishes the tail — the indicator then shows "Transcribing…". Language: detected per window,
+  or fixed in Settings.
+- **Result:** a new note `Recording YYYY-MM-DD HH:MM` in the transcripts folder
+  (`[transcription] folder`, default `Recordings`, created on first use; `""` = the root), named
+  like any new note (4.2), then opened, with a toast. The note: the title, a muted line
+  `Recorded HH:MM–HH:MM · N min · microphone + system audio`, then paragraphs starting with
+  their offset in bold (`**12:04** …`), split at pauses over 2 s or every minute of speech.
+  No speech → `_No speech was recognized._`. The audio itself is never written anywhere.
+
 ## 5. Window & Layout
 
 ```
@@ -440,6 +483,7 @@ Three regions, left to right:
   | Pencil | Show / hide the editor (only with a note open; grayed out while the preview is hidden) | `⌘E` |
   | Arrows (before the eye) | Expand the preview to the full width / narrow it back to the readable column (only while the preview shows; `[ui] preview_full_width`); on the home summary the same icon widens / narrows the summary (`[ui] home_full_width`) | — |
   | Eye | Show / hide the preview (only with a note open; grayed out in read mode) | `⌘⇧P` |
+  | Microphone | Start a transcription (only while transcription is on, 4.9); while recording it gives way to the red dot, elapsed time and a stop button | — |
   | Sliders | Settings (see 5.10), always last — the same icon as kayet's | `⌘,` |
 
 - **Focus mode** (`⌘⇧J`, palette): hides the sidebar and the title bar (title bar reveals on
@@ -567,6 +611,13 @@ Three regions, left to right:
     token (masked, Copy / Regenerate), and **Copy client config** buttons that put a ready
     snippet on the clipboard for Claude Code (`claude mcp add …`), Claude Desktop (stdio bridge
     JSON) and a generic HTTP client.
+  - **Transcription** — **Transcription** on/off switch (grayed out until the model is
+    downloaded, 4.9), the speech model row (**Download · 1.6 GB** / progress bar with
+    **Cancel** / "Downloaded · 1.6 GB" with **Remove…**; Remove is grayed out while recording),
+    record the microphone, record system audio, microphone access (status with
+    **Allow…** / **Open System Settings…**), system audio access (**Ask Now…**, **System
+    Settings…**; 4.9), language (Detect automatically or a fixed one)
+    and the transcripts folder.
   - **Terminal** — the `nodio` command (see 4.7): **Install Command Line Tool…**, or, once
     installed, "Installed in /usr/local/bin" with a green dot and **Uninstall Command Line
     Tool…**, above a note that the command works on the notes directly (MCP limits don't apply).
@@ -1015,8 +1066,10 @@ legend: auto         # auto | top | bottom | none
 2. Sheet features use only standard Markdown plus invisible HTML comments
    (`<!-- nodio:… -->`) and ` ```chart ` fences — files stay valid, readable Markdown that
    renders sensibly on GitHub.
-3. Images: `<note dir>/.img/`. Nothing else is written into the workspace.
-4. App state (config, per-workspace UI state, pinned notes, caches, search index) lives in
+3. Images: `<note dir>/.img/`. Nothing else is written into the workspace (transcripts are
+   ordinary notes, 4.9).
+4. App state (config, per-workspace UI state, pinned notes, caches, search index, the speech
+   model) lives in
    `~/.nodio/` and can be deleted at any time without losing data.
 5. nodio preserves everything it doesn't understand (unknown directive attributes, front
    matter keys, HTML) byte for byte; edits from the preview change only the affected lines.
@@ -1079,7 +1132,8 @@ nodio/
 │   │       ├── index.rs       # workspace index: titles, tags, tasks, stats, full-text
 │   │       └── sanitize.rs    # ammonia policy (+ SVG allow-list for charts)
 │   ├── nodio-sheet/           # formula lexer/parser, values, functions, dependency graph, formats
-│   └── nodio-chart/           # chart spec parser + SVG renderer
+│   ├── nodio-chart/           # chart spec parser + SVG renderer
+│   └── nodio-whisper/         # Whisper on MLX: log-mel, encoder / decoder, tokenizer, decoding (4.9)
 ├── app/                       # Tauri app (bin)
 │   ├── src/
 │   │   ├── main.rs            # bootstrap, window, menu bar, nodio-img:// protocol
@@ -1095,7 +1149,8 @@ nodio/
 │   │   ├── mcp.rs             # MCP server (rmcp, Streamable HTTP on 127.0.0.1) + stdio bridge
 │   │   ├── cli.rs             # `nodio <command>`: the binary as a CLI (4.7)
 │   │   ├── control.rs         # control socket for `nodio open`, Install Command Line Tool
-│   │   └── update.rs          # update check & install (as kayet)
+│   │   ├── update.rs          # update check & install (as kayet)
+│   │   └── transcribe/        # recording (cpal), model download / removal, worker, floating recorder (4.9)
 │   ├── capabilities/
 │   └── tauri.conf.json
 ├── ui/                        # Svelte 5 + TS
@@ -1162,19 +1217,26 @@ nodio/
 | `check_for_updates / install_update / restart_app` | Updates (5.12) |
 | `mcp_set_enabled(bool)` / `mcp_status() -> McpStatus` | Start / stop the MCP server; URL, port, clients |
 | `mcp_regenerate_token()` / `mcp_client_config(kind) -> String` | Token and client config snippets |
+| `transcription_status() -> TranscriptionStatus` / `transcription_start()` / `transcription_stop()` | Recording state (idle / recording / finishing, elapsed), start, stop (4.9) |
+| `transcription_model()` / `transcription_download_model()` / `transcription_cancel_download()` / `transcription_remove_model()` | Speech model: status, download with progress, cancel, remove |
+| `transcription_permissions() -> Permissions` / `transcription_request_permission(source) -> Permissions` | Microphone access status; ask macOS for `microphone` / `system_audio` access (shows its prompt, resolves when answered) |
+| `open_privacy_settings(pane)` | Open System Settings → Privacy & Security at `microphone` / `system_audio` (fixed URLs) |
+| `show_main_window()` | Bring the main window to the front (from the floating recorder) |
 
 ### 11.4 Events (Rust → UI)
 `fs://changed` (tree / note changed on disk), `index://updated`, `git://changed`,
 `theme://changed`, `notice` (toast), `update://checked` (a background check found a newer release), `mcp://status` (server started / stopped,
-clients connected).
+clients connected), `transcribe://status` (recording state, every second while recording),
+`transcribe://model` (model download progress / state), `transcribe://done` (transcript saved: its path).
 
 ### 11.5 Security
 - Tauri capabilities: no FS / shell access from the web view; all access through commands that
   validate paths are inside the workspace (or `~/.nodio/` for the settings file).
 - Strict CSP; no remote scripts; preview HTML always sanitized (`ammonia` with an explicit SVG
   allow-list for chart output); `nodio-img://` serves only image files inside the workspace.
-- No network access except the update check, remote images referenced by notes and, only while
-  the Weather widget is enabled, its lookup (7.1).
+- No network access except the update check, remote images referenced by notes, only while
+  the Weather widget is enabled its lookup (7.1), and the speech model download the user
+  starts in Settings (4.9; Hugging Face and GitHub, pinned files checked by SHA-256).
 - The MCP server (when enabled) listens on `127.0.0.1` only, requires a bearer token, checks the
   `Origin` header (rejects browser origins to prevent DNS-rebinding), uses the same path
   validation as the Tauri commands and never exposes delete.
@@ -1240,6 +1302,13 @@ inline_formulas = true
 enabled = false                  # MCP server on / off (Settings → MCP)
 access = "read"                  # "read" | "read_write"
 port = 7339                      # 127.0.0.1 only; token is kept in the macOS Keychain
+
+[transcription]
+enabled = false                  # can be on only while the speech model is downloaded (4.9)
+microphone = true
+system_audio = true              # Zoom, Google Meet, … (macOS 14.4+)
+language = ""                    # "" = detect; else a code such as "en", "pl"
+folder = "Recordings"            # transcripts folder; "" = the workspace root
 
 [updates]
 check_automatically = true       # look for a new release at launch and once a day (see 5.12)

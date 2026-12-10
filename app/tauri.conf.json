@@ -50,6 +50,7 @@
     "shortDescription": "Your knowledge. Your files. Your rules.",
     "longDescription": "A minimalistic, Markdown-first note taking app for macOS with computed tables and charts.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "macOS": { "minimumSystemVersion": "14.0" }
+    "macOS": { "minimumSystemVersion": "14.0" },
+    "resources": { "../target/mlx/mlx.metallib": "mlx.metallib" }
   }
 }

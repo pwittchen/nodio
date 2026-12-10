@@ -25,6 +25,8 @@ import {
   type TableAction,
   type TaskItem,
   type Theme,
+  type TranscriptionModel,
+  type TranscriptionStatus,
   type TreeNode,
   type UpdateChecked,
   type WorkspaceInfo,
@@ -68,7 +70,9 @@ import { columnAlign, setCellText } from "./editor/table";
 export const CONFIG_PATH = "::config";
 
 export type HomeKind = "summary" | "library";
-export type SettingsTab = "general" | "appearance" | "editor" | "sheets" | "integrations" | "terminal";
+export type SettingsTab = "general" | "appearance" | "editor" | "sheets" | "integrations" | "transcription" | "terminal";
+
+const IDLE_RECORDING: TranscriptionStatus = { state: "idle", started_at: null, elapsed_ms: 0, sources: [], pending_secs: 0 };
 
 export interface ToastAction {
   label: string;
@@ -163,6 +167,7 @@ export function defaultConfig(): Config {
     },
     sheets: { decimal_separator: ".", thousands_separator: ",", currency: "", date_format: "YYYY-MM-DD", inline_formulas: true },
     mcp: { enabled: false, access: "read", port: 7339 },
+    transcription: { enabled: false, microphone: true, system_audio: true, folder: "Recordings", language: "" },
     updates: { check_automatically: true },
   };
 }
@@ -213,6 +218,10 @@ export class App {
   #gitFilesLoading = false;
   #gitFilesPending = false;
   mcp = $state.raw<McpStatus | null>(null);
+  /** The recording being transcribed (SPEC §4.9). */
+  transcription = $state.raw<TranscriptionStatus>(IDLE_RECORDING);
+  /** The speech model (Settings → Transcription); loaded when needed. */
+  transcriptionModel = $state.raw<TranscriptionModel | null>(null);
   themes = $state.raw<string[]>([]);
 
   view = $state<"home" | "note">("home");
@@ -349,6 +358,8 @@ export class App {
     this.ready = true;
     if (this.workspace) await this.loadWorkspace(true);
     if (this.config.mcp.enabled) this.refreshMcp();
+    // A recording outlives a reload of the window.
+    api.transcriptionStatus().then((t) => (this.transcription = t)).catch(() => {});
     await this.handleCliOpen();
     api.listThemes().then((t) => (this.themes = t)).catch(() => {});
   }
@@ -390,6 +401,12 @@ export class App {
     events.notice((n: Notice) => this.toast(n.message, { kind: n.kind, action: n.action ? { label: n.action.label, command: n.action.command } : undefined }));
     events.mcpStatus((s) => (this.mcp = s));
     events.mcpWrite((w) => this.onMcpWrite(w));
+    events.transcribeStatus((t) => (this.transcription = t));
+    events.transcribeModel((m) => {
+      this.transcriptionModel = m;
+      if (m.state !== "ready") this.config.transcription.enabled = false;
+    });
+    events.transcribeDone((d) => this.onTranscriptSaved(d.path));
     events.menu((id) => this.runCommand(id));
     events.cliOpen(() => this.handleCliOpen());
     events.cliChanged((on) => (this.cliInstalled = on));
@@ -1953,6 +1970,101 @@ export class App {
     const next = !this.config.mcp.enabled;
     await this.setMcpEnabled(next);
     if (this.config.mcp.enabled === next) this.toast(next ? "MCP server on" : "MCP server off");
+  }
+
+  // ───────────────────────────── transcription (SPEC §4.9) ─────────────────────────────
+
+  /** Recording or transcribing what's left of a recording. */
+  get recording(): boolean {
+    return this.transcription.state !== "idle";
+  }
+
+  /** Audio is being recorded (Stop applies). */
+  get capturing(): boolean {
+    return this.transcription.state === "recording";
+  }
+
+  /** Transcription is on: the record button and its commands show. */
+  get canTranscribe(): boolean {
+    return this.config.transcription.enabled && this.hasWorkspace;
+  }
+
+  async startTranscription(): Promise<void> {
+    if (this.recording) return;
+    try {
+      this.transcription = await api.transcriptionStart();
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async stopTranscription(): Promise<void> {
+    if (!this.capturing) return;
+    try {
+      this.transcription = await api.transcriptionStop();
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async toggleTranscription(): Promise<void> {
+    if (this.capturing) await this.stopTranscription();
+    else if (!this.recording) await this.startTranscription();
+  }
+
+  /** The transcript of a recording became a note: open it. */
+  private async onTranscriptSaved(path: string): Promise<void> {
+    await this.refreshTree();
+    if (await this.openNote(path)) this.toast("Transcript saved");
+  }
+
+  async loadTranscriptionModel(): Promise<void> {
+    try {
+      this.transcriptionModel = await api.transcriptionModel();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async downloadTranscriptionModel(): Promise<void> {
+    try {
+      this.transcriptionModel = await api.transcriptionDownloadModel();
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async cancelTranscriptionDownload(): Promise<void> {
+    try {
+      await api.transcriptionCancelDownload();
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  async removeTranscriptionModel(): Promise<void> {
+    const r = await this.ask({
+      title: "Remove the speech model?",
+      message: "Transcription is turned off until you download the model again. Your transcripts stay.",
+      buttons: [
+        { id: "remove", label: "Remove", destructive: true },
+        { id: "cancel", label: "Cancel", primary: true },
+      ],
+    });
+    if (r.button !== "remove") return;
+    try {
+      this.transcriptionModel = await api.transcriptionRemoveModel();
+      this.config.transcription.enabled = false;
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** Turns transcription on (only with the model downloaded) or off. */
+  setTranscriptionEnabled(on: boolean): void {
+    if (on && this.transcriptionModel?.state !== "ready") return;
+    this.config.transcription.enabled = on;
+    this.configChanged();
   }
 
   // ───────────────────────────── command line ─────────────────────────────

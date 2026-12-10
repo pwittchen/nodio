@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api, type Config, type HomeWidget, type Mode } from "../lib/api";
+  import { api, type Access, type Config, type HomeWidget, type Mode } from "../lib/api";
   import type { IconName } from "../lib/icons";
   import { app, type SettingsTab } from "../lib/stores.svelte";
   import { BUILTIN_THEME } from "../lib/theme";
-  import { errorMessage, panelIn, tildePath } from "../lib/util";
+  import { errorMessage, formatBytes, panelIn, tildePath } from "../lib/util";
   import Icon from "./Icon.svelte";
 
   const TABS: { id: SettingsTab; label: string; icon: IconName }[] = [
@@ -13,6 +13,7 @@
     { id: "editor", label: "Editor", icon: "pencil" },
     { id: "sheets", label: "Sheets", icon: "table" },
     { id: "integrations", label: "MCP", icon: "plug" },
+    { id: "transcription", label: "Transcription", icon: "mic" },
     { id: "terminal", label: "Terminal", icon: "terminal" },
   ];
 
@@ -65,6 +66,8 @@
     if (app.themes.length === 0) api.listThemes().then((t) => (app.themes = t)).catch(() => {});
     if (app.config.mcp.enabled) app.refreshMcp();
     void app.loadCliStatus();
+    void app.loadTranscriptionModel();
+    void loadPermissions();
     place();
     const observer = new ResizeObserver(place);
     if (inner) observer.observe(inner);
@@ -228,10 +231,67 @@
     return app.workspace ? [app.workspace.path, ...others] : others;
   });
 
+  // ── transcription
+
+  /** Whisper's languages people are likeliest to pick; "" detects the language per window. */
+  const LANGUAGES: [string, string][] = [
+    ["", "Detect automatically"],
+    ["en", "English"],
+    ["pl", "Polish"],
+    ["de", "German"],
+    ["fr", "French"],
+    ["es", "Spanish"],
+    ["it", "Italian"],
+    ["pt", "Portuguese"],
+    ["nl", "Dutch"],
+    ["sv", "Swedish"],
+    ["cs", "Czech"],
+    ["uk", "Ukrainian"],
+    ["ru", "Russian"],
+    ["tr", "Turkish"],
+    ["ja", "Japanese"],
+    ["ko", "Korean"],
+    ["zh", "Chinese"],
+  ];
+  const model = $derived(app.transcriptionModel);
+  const modelReady = $derived(model?.state === "ready");
+  const progress = $derived(model && model.size > 0 ? Math.min(1, model.downloaded / model.size) : 0);
+
+  /** Microphone access (null until read); refreshed when nodio comes back from System Settings. */
+  let micAccess = $state<Access | null>(null);
+  /** False when nodio runs as a bare binary (`tauri dev`): macOS can't grant it access. */
+  let bundled = $state(true);
+  /** The source whose macOS prompt is open. */
+  let asking = $state<"microphone" | "system_audio" | null>(null);
+  async function loadPermissions() {
+    try {
+      ({ microphone: micAccess, bundled } = await api.transcriptionPermissions());
+    } catch {
+      micAccess = null;
+    }
+  }
+  async function askAccess(source: "microphone" | "system_audio") {
+    asking = source;
+    try {
+      ({ microphone: micAccess, bundled } = await api.transcriptionRequestPermission(source));
+      if (source === "microphone" && micAccess !== "granted")
+        app.toast(
+          bundled
+            ? "Microphone access is off: allow nodio in System Settings"
+            : "macOS didn't ask: nodio isn't running as an app (see Settings → Transcription)",
+          { kind: "error" },
+        );
+    } catch (e) {
+      app.toast(errorMessage(e), { kind: "error" });
+    } finally {
+      asking = null;
+    }
+  }
+
   const mask = (t: string) => t.slice(0, 6) + "•".repeat(Math.max(4, Math.min(24, t.length - 10))) + t.slice(-4);
 </script>
 
-<svelte:window {onresize} />
+<svelte:window {onresize} onfocus={loadPermissions} />
 
 <div class="scrim centered" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
   <div class="panel settings" role="dialog" aria-labelledby="settings-title" tabindex="-1" bind:this={panel} onkeydown={onKey} in:panelIn
@@ -533,6 +593,95 @@
             </span>
           </div>
         {/if}
+      {:else if app.settingsTab === "transcription"}
+        <div class="row">
+          <label for="transcription">Transcription <span class="muted small">— turn recordings into notes, on this Mac</span></label>
+          <input
+            id="transcription"
+            type="checkbox"
+            class="switch"
+            data-testid="transcription-switch"
+            disabled={!modelReady || app.recording}
+            checked={c.transcription.enabled && modelReady}
+            onchange={(e) => app.setTranscriptionEnabled((e.currentTarget as HTMLInputElement).checked)}
+          />
+        </div>
+        <div class="row">
+          <span>Speech model <span class="muted small">— {model?.name ?? "Whisper large-v3-turbo"} on MLX</span></span>
+          <span class="value status" data-testid="model-status">
+            {#if !model}
+              <span class="dot"></span>…
+            {:else if model.state === "ready"}
+              <span class="dot on"></span>Downloaded · {formatBytes(model.size)}
+              <button class="btn small" disabled={app.recording} onclick={() => app.removeTranscriptionModel()}>Remove…</button>
+            {:else if model.state === "downloading"}
+              <progress class="download" max="1" value={progress} aria-label="Download progress"></progress>
+              {Math.floor(progress * 100)}% of {formatBytes(model.size)}
+              <button class="btn small" onclick={() => app.cancelTranscriptionDownload()}>Cancel</button>
+            {:else}
+              {#if model.error}<span class="dot err"></span><span class="error" title={model.error}>Download failed</span>{/if}
+              <button class="btn small" data-testid="download-model" onclick={() => app.downloadTranscriptionModel()}>Download · {formatBytes(model.size)}</button>
+            {/if}
+          </span>
+        </div>
+        {#if !modelReady}
+          <p class="note muted">Download the speech model to turn transcription on. It is saved in {model ? tilde(model.path) : "~/.nodio/models"}.</p>
+        {/if}
+        <div class="row">
+          <label for="tr-mic">Record the microphone</label>
+          <input id="tr-mic" type="checkbox" class="switch" disabled={app.recording} checked={c.transcription.microphone} onchange={(e) => set("transcription", "microphone", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+        <div class="row">
+          <label for="tr-system">Record system audio <span class="muted small">— Zoom, Google Meet and other apps</span></label>
+          <input id="tr-system" type="checkbox" class="switch" disabled={app.recording} checked={c.transcription.system_audio} onchange={(e) => set("transcription", "system_audio", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+        {#if !bundled}
+          <p class="note warn" data-testid="not-bundled">
+            nodio is running as a bare binary (a development build started from a terminal), so macOS asks the app
+            that started it for access — and refuses without a prompt when that app may not record. Open the built
+            <code>nodio.app</code> to grant access.
+          </p>
+        {/if}
+        <div class="row">
+          <span>Microphone access</span>
+          <span class="value status perms" data-testid="mic-access">
+            {#if asking === "microphone"}
+              <span class="dot"></span>Waiting for macOS…
+            {:else if micAccess === "granted"}
+              <span class="dot on"></span>Allowed
+            {:else if micAccess === "denied"}
+              <span class="dot err"></span>Not allowed
+              <button class="btn small" data-testid="privacy-microphone" onclick={() => api.openPrivacySettings("microphone")}>Open System Settings…</button>
+            {:else if micAccess === "undetermined"}
+              <span class="dot"></span>Not asked yet
+              <button class="btn small" data-testid="allow-microphone" disabled={app.recording} onclick={() => askAccess("microphone")}>Allow…</button>
+            {/if}
+          </span>
+        </div>
+        <div class="row">
+          <span>System audio access <span class="muted small">— macOS asks when nodio first records it</span></span>
+          <span class="value perms">
+            <button class="btn small" data-testid="allow-system-audio" disabled={app.recording || asking !== null} onclick={() => askAccess("system_audio")}>{asking === "system_audio" ? "Asking…" : "Ask Now…"}</button>
+            <button class="btn small" data-testid="privacy-system-audio" onclick={() => api.openPrivacySettings("system_audio")}>System Settings…</button>
+          </span>
+        </div>
+        <div class="row">
+          <label for="tr-lang">Language</label>
+          <select id="tr-lang" class="field" value={c.transcription.language} onchange={(e) => set("transcription", "language", (e.currentTarget as HTMLSelectElement).value)}>
+            {#each LANGUAGES as [code, label] (code)}<option value={code}>{label}</option>{/each}
+            {#if !LANGUAGES.some(([code]) => code === c.transcription.language)}<option value={c.transcription.language}>{c.transcription.language}</option>{/if}
+          </select>
+        </div>
+        <div class="row">
+          <label for="tr-folder">Transcripts folder</label>
+          <input id="tr-folder" class="field" type="text" placeholder="Workspace root" spellcheck="false" value={c.transcription.folder} onchange={(e) => set("transcription", "folder", (e.currentTarget as HTMLInputElement).value.trim().replace(/^\/+|\/+$/g, ""))} />
+        </div>
+        <p class="hint tr-hint">
+          Start a recording with the microphone button in the title bar or <code>Start Transcription</code> in the palette.
+          Each recording becomes a new note. Audio never leaves this Mac and isn't kept. macOS asks once for access to the
+          microphone and to system audio (Allow… / Ask Now… above ask before the first recording); if you declined,
+          allow nodio in System Settings — system audio is under Screen &amp; System Audio Recording.
+        </p>
       {:else if app.settingsTab === "terminal"}
         <div class="cli">
           <span class="cli-label">Command line</span>
@@ -782,6 +931,15 @@
     font-size: 12px;
   }
 
+  .note.warn {
+    margin: 8px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--warning);
+    border-radius: 6px;
+    color: var(--text);
+    line-height: 1.45;
+  }
+
   .seg {
     display: flex;
     gap: 2px;
@@ -850,6 +1008,12 @@
     letter-spacing: -2px;
   }
 
+  .perms {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .status {
     font-size: 12px;
     color: var(--text-muted);
@@ -902,6 +1066,33 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+  }
+
+  progress.download {
+    width: 96px;
+    height: 4px;
+    appearance: none;
+    border: 0;
+    border-radius: 2px;
+    background: var(--pill-strong);
+    overflow: hidden;
+  }
+
+  progress.download::-webkit-progress-bar {
+    background: var(--pill-strong);
+  }
+
+  progress.download::-webkit-progress-value {
+    background: var(--accent);
+    transition: width var(--fade);
+  }
+
+  .error {
+    color: var(--negative);
+  }
+
+  .tr-hint {
+    margin-top: 12px;
   }
 
   .hint {

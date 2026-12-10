@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the main window. All file-system access goes through nodio's own commands, which restrict it to the workspace (SPEC §11.5).",
-  "windows": ["main"],
+  "description": "Permissions for the main window and the floating recorder (transcription). All file-system access goes through nodio's own commands, which restrict it to the workspace (SPEC §11.5).",
+  "windows": ["main", "recorder"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

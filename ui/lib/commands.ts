@@ -77,6 +77,8 @@ export const commands: Command[] = [
   { id: "git_sync", title: "Git: Sync (Commit, Pull & Push)…", when: (c) => c.hasWorkspace && !!c.git, run: (c) => c.syncGit() },
   { id: "git_discard", title: "Git: Discard All Changes…", when: (c) => c.hasWorkspace && !!c.git && c.git.dirty > 0, run: (c) => c.discardGit() },
   { id: "toggle_mcp", title: "Toggle MCP Server", run: (c) => c.toggleMcp() },
+  { id: "start_transcription", title: "Start Transcription", when: (c) => c.canTranscribe && !c.recording, run: (c) => c.startTranscription() },
+  { id: "stop_transcription", title: "Stop Transcription", when: (c) => c.capturing, run: (c) => c.stopTranscription() },
   { id: "install_cli", title: "Install Command Line Tool…", menu: true, when: (c) => !c.cliInstalled, run: (c) => c.installCli() },
   { id: "uninstall_cli", title: "Uninstall Command Line Tool…", menu: true, when: (c) => c.cliInstalled, run: (c) => c.uninstallCli() },
 

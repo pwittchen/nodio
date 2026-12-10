@@ -107,6 +107,7 @@ fn apply_config(app: &AppHandle, state: &AppState, mut new: Config) -> Config {
     // The workspace and window geometry are owned by the backend.
     new.workspace = old.workspace.clone();
     new.window = old.window.clone();
+    crate::transcribe::sanitize(&mut new.transcription, state.transcribe.model_ready());
     state.update_config(|c| *c = new.clone());
     if old.mcp.enabled != new.mcp.enabled {
         state.mcp.set_enabled(app, new.mcp.enabled);
@@ -1227,6 +1228,90 @@ pub fn write_config_text(app: AppHandle, state: State<AppState>, text: String) -
         let _ = state.open_workspace(&app, &config::expand_tilde(&new_ws));
     }
     Ok(cfg)
+}
+
+// ───────────────────────────── transcription (SPEC §4.9) ─────────────────────────────
+
+#[tauri::command]
+pub fn transcription_status(state: State<AppState>) -> crate::transcribe::Status {
+    state.transcribe.status()
+}
+
+#[tauri::command]
+pub fn transcription_start(
+    app: AppHandle,
+    state: State<AppState>,
+) -> Res<crate::transcribe::Status> {
+    state.transcribe.start(&app)
+}
+
+#[tauri::command]
+pub fn transcription_stop(app: AppHandle, state: State<AppState>) -> crate::transcribe::Status {
+    state.transcribe.stop(&app)
+}
+
+#[tauri::command]
+pub fn transcription_model(state: State<AppState>) -> crate::transcribe::model::ModelStatus {
+    state.transcribe.model_status()
+}
+
+#[tauri::command]
+pub fn transcription_download_model(
+    app: AppHandle,
+    state: State<AppState>,
+) -> crate::transcribe::model::ModelStatus {
+    state.transcribe.download_model(&app)
+}
+
+#[tauri::command]
+pub fn transcription_cancel_download(state: State<AppState>) {
+    state.transcribe.cancel_download();
+}
+
+#[tauri::command]
+pub fn transcription_remove_model(
+    app: AppHandle,
+    state: State<AppState>,
+) -> Res<crate::transcribe::model::ModelStatus> {
+    state.transcribe.remove_model(&app)
+}
+
+/// Brings nodio's window to the front (the floating recorder's time).
+#[tauri::command]
+pub fn show_main_window(app: AppHandle) {
+    crate::control::bring_to_front(&app);
+}
+
+/// Microphone access as macOS reports it (system audio has no status to read).
+#[tauri::command]
+pub fn transcription_permissions() -> crate::transcribe::permissions::Permissions {
+    crate::transcribe::permissions::status()
+}
+
+/// Asks macOS for access to `source` (`microphone` / `system_audio`), showing its prompt the
+/// first time, so nodio appears in Privacy & Security; resolves once the user has answered.
+#[tauri::command]
+pub async fn transcription_request_permission(
+    state: State<'_, AppState>,
+    source: String,
+) -> Res<crate::transcribe::permissions::Permissions> {
+    if state.transcribe.is_active() {
+        return Err("stop the recording first".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || crate::transcribe::permissions::request(&source))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Opens the System Settings pane where recording is allowed (`microphone` / `system_audio`).
+#[tauri::command]
+pub fn open_privacy_settings(pane: String) -> Res<()> {
+    let url = crate::transcribe::privacy_settings_url(&pane).ok_or("unknown settings pane")?;
+    std::process::Command::new("/usr/bin/open")
+        .arg(url)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[tauri::command]
