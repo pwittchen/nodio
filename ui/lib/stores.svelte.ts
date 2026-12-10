@@ -822,6 +822,12 @@ export class App {
     this.configChanged();
   }
 
+  /** Long lines of the editor wrap at the pane's edge (soft wrap) or scroll sideways. */
+  toggleLineWrapping(): void {
+    this.config.editor.line_wrapping = !this.config.editor.line_wrapping;
+    this.configChanged();
+  }
+
   /** The preview's text spans the pane (wide) or keeps the readable column (narrow). */
   togglePreviewWidth(): void {
     this.config.ui.preview_full_width = !this.config.ui.preview_full_width;

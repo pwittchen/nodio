@@ -122,6 +122,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &item(app, "toggle_sidebar", "Sidebar", Some("CmdOrCtrl+\\"))?,
             &item(app, "toggle_preview", "Preview", Some("CmdOrCtrl+Shift+P"))?,
             &item(app, "read_mode", "Toggle Editor", Some("CmdOrCtrl+E"))?,
+            &item(app, "toggle_line_wrapping", "Wrap Lines", None)?,
             &item(app, "toggle_editor_width", "Editor Full Width", None)?,
             &item(app, "toggle_preview_width", "Preview Full Width", None)?,
             &item(app, "focus_mode", "Focus Mode", Some("CmdOrCtrl+Shift+J"))?,

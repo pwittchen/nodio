@@ -442,3 +442,21 @@ test("emoji: :shortcode completes, :name: converts, slash and Insert open the li
   await accept();
   await expect.poll(() => mockFile(page, "Party.md"), { timeout: 5000 }).toBe("# Party\n\nYay 🎉 ok 👍\n\nat 12:30 `:tada:`\n\n🚀");
 });
+
+test("the title bar wraps and unwraps the editor's lines", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const wrap = page.getByTestId("toggle-wrap");
+  const content = page.locator(".cm-content");
+  await expect(wrap).toHaveAttribute("aria-pressed", "true");
+  await expect(content).toHaveClass(/cm-lineWrapping/);
+  await wrap.click();
+  await expect(wrap).toHaveAttribute("aria-pressed", "false");
+  await expect(content).not.toHaveClass(/cm-lineWrapping/);
+  await expect.poll(() => page.evaluate(() => (window.__nodioMock as any).config.editor.line_wrapping)).toBe(false);
+  await wrap.click();
+  await expect(content).toHaveClass(/cm-lineWrapping/);
+  // Only while the editor shows.
+  await page.keyboard.press("Meta+Shift+KeyP");
+  await expect(wrap).toBeHidden();
+});

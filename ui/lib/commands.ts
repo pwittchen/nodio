@@ -39,6 +39,7 @@ export const commands: Command[] = [
   { id: "forward", title: "Go Forward", shortcut: "⌘]", menu: true, when: (c) => c.canGoForward, run: (c) => c.goForward() },
   { id: "toggle_sidebar", title: "Toggle Sidebar", shortcut: "⌘\\", menu: true, when: ws, run: (c) => c.toggleSidebar() },
   { id: "toggle_preview", title: "Toggle Preview", shortcut: "⌘⇧P", menu: true, when: (c) => textNote(c) && c.canTogglePreview, run: (c) => c.togglePreview() },
+  { id: "toggle_line_wrapping", title: "Toggle Line Wrapping", menu: true, when: (c) => textNote(c) && !c.readMode, run: (c) => c.toggleLineWrapping() },
   { id: "toggle_editor_width", title: "Toggle Editor Full Width", menu: true, when: (c) => textNote(c) && !c.readMode, run: (c) => c.toggleEditorWidth() },
   { id: "toggle_preview_width", title: "Toggle Preview Full Width", menu: true, when: (c) => textNote(c) && c.previewShown, run: (c) => c.togglePreviewWidth() },
   { id: "toggle_home_width", title: "Toggle Home Full Width", when: (c) => c.hasWorkspace && c.onHomeSummary, run: (c) => c.toggleHomeWidth() },

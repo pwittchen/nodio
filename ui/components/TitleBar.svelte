@@ -137,6 +137,17 @@
       {#if !app.readMode}
         <button
           class="icon-btn"
+          class:on={app.config.editor.line_wrapping}
+          title={app.config.editor.line_wrapping ? "Unwrap Lines" : "Wrap Lines"}
+          aria-label="Wrap Lines"
+          aria-pressed={app.config.editor.line_wrapping}
+          data-testid="toggle-wrap"
+          onclick={() => app.toggleLineWrapping()}
+        >
+          <Icon name={app.config.editor.line_wrapping ? "wrap" : "noWrap"} />
+        </button>
+        <button
+          class="icon-btn"
           title={app.config.ui.editor_full_width ? "Narrow Editor" : "Expand Editor to Full Width"}
           aria-label={app.config.ui.editor_full_width ? "Narrow Editor" : "Expand Editor"}
           onclick={() => app.toggleEditorWidth()}

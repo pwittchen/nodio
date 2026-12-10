@@ -479,6 +479,7 @@ Three regions, left to right:
   | Pin | Pin / unpin the open note (only with a note open) | `⌘⇧D` |
   | Theme | Appearance: System / Light / Dark list | `⌘⇧L` |
   | Image | Insert an image at the cursor (native file picker; see 7) | — |
+  | Wrapped line (before the arrows) | Wrap / unwrap the editor's long lines (soft wrap ↔ sideways scrolling; `[editor] line_wrapping`, also Settings → Editor, the View menu and `Toggle Line Wrapping` in the palette); highlighted while lines wrap; only while the editor shows | — |
   | Arrows (before the pencil) | Expand the editor to the full width / narrow it back to the readable column — the same editor, nothing else changes (only while the editor shows; `[ui] editor_full_width`) | — |
   | Pencil | Show / hide the editor (only with a note open; grayed out while the preview is hidden) | `⌘E` |
   | Arrows (before the eye) | Expand the preview to the full width / narrow it back to the readable column (only while the preview shows; `[ui] preview_full_width`); on the home summary the same icon widens / narrows the summary (`[ui] home_full_width`) | — |
@@ -669,7 +670,7 @@ Three regions, left to right:
 ## 6. Editor
 
 - CodeMirror 6, Markdown mode, no gutter / line numbers by default (`[editor] line_numbers`).
-- Soft wrap by default (`[editor] line_wrapping`, Settings → Editor; off: long lines scroll
+- Soft wrap by default (`[editor] line_wrapping`, Settings → Editor or the title bar's wrap icon; off: long lines scroll
   horizontally), readable max line width (~72ch, configurable) centered in the editor pane.
 - Font: monospace (SF Mono) by default, optional system font; 15px, line height 1.6.
 - Subtle Markdown highlighting (weights and opacity; accent only for links, inline code muted).
