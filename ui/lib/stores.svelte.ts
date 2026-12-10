@@ -447,6 +447,8 @@ export class App {
 
   async openWorkspace(path: string): Promise<void> {
     if (!(await this.leaveCurrent())) return;
+    // The backend writes the config too (recent workspaces) and it is read back after the switch.
+    await this.saveConfigNow();
     try {
       const r = await api.openWorkspace(path);
       this.switchedWorkspace(r.info, r.state);
@@ -459,6 +461,8 @@ export class App {
 
   async createDefaultWorkspace(): Promise<void> {
     if (!(await this.leaveCurrent())) return;
+    // The backend writes the config too (recent workspaces) and it is read back after the switch.
+    await this.saveConfigNow();
     try {
       const r = await api.createDefaultWorkspace();
       this.switchedWorkspace(r.info, r.state);
@@ -762,13 +766,21 @@ export class App {
     root.classList.toggle("translucent", !!this.config.ui.transparency);
   }
 
-  private persistConfig = debounce(async () => {
-    try {
-      await api.setConfig($state.snapshot(this.config) as Config);
-    } catch (e) {
-      this.toast(errorMessage(e), { kind: "error" });
-    }
+  /** The last config write, awaited before the backend reads or rewrites the config. */
+  private configSaved: Promise<void> = Promise.resolve();
+
+  private persistConfig = debounce(() => {
+    this.configSaved = api.setConfig($state.snapshot(this.config) as Config).then(
+      () => {},
+      (e) => this.toast(errorMessage(e), { kind: "error" }),
+    );
   }, 150);
+
+  /** Writes a pending config change now (it would otherwise be lost to a config reload). */
+  private async saveConfigNow(): Promise<void> {
+    this.persistConfig.flush();
+    await this.configSaved;
+  }
 
   /** Persists config changes (Settings, layout) and applies their side effects. */
   configChanged(opts: { theme?: boolean } = {}): void {
