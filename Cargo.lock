@@ -3605,7 +3605,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nodio"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -3645,7 +3645,7 @@ dependencies = [
 
 [[package]]
 name = "nodio-chart"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "nodio-sheet",
  "serde",
@@ -3653,7 +3653,7 @@ dependencies = [
 
 [[package]]
 name = "nodio-core"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "ammonia",
  "chrono",
@@ -3669,7 +3669,7 @@ dependencies = [
 
 [[package]]
 name = "nodio-sheet"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "chrono",
  "serde",
@@ -3677,7 +3677,7 @@ dependencies = [
 
 [[package]]
 name = "nodio-whisper"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",
