@@ -104,6 +104,17 @@
           <li><a href="#chart-types">Chart types</a></li>
           <li><a href="#chart-examples">Examples</a></li>
         </ul>
+        <p class="docs-group">presentations</p>
+        <ul>
+          <li><a href="#presentation">Presenting a note</a></li>
+          <li><a href="#presentation-slides">Slides &amp; steps</a></li>
+        </ul>
+        <p class="docs-group">transcription</p>
+        <ul>
+          <li><a href="#transcription">Recording a meeting</a></li>
+          <li><a href="#transcription-setup">Setting it up</a></li>
+          <li><a href="#transcripts">Transcripts</a></li>
+        </ul>
         <p class="docs-group">finding things</p>
         <ul>
           <li><a href="#palette">Command palette</a></li>
@@ -138,7 +149,7 @@
       <header class="docs-head">
         <p class="eyebrow">~/notes/Docs.md</p>
         <h1>Documentation</h1>
-        <p class="docs-lead">How to use nodio day to day: Markdown and tasks, tables that compute, charts, the <code>nodio</code> command, the MCP server for AI agents, and every shortcut. All examples can be pasted into a note as they are.</p>
+        <p class="docs-lead">How to use nodio day to day: Markdown and tasks, tables that compute, charts, presentations, meeting transcripts, the <code>nodio</code> command, the MCP server for AI agents, and every shortcut. All examples can be pasted into a note as they are.</p>
       </header>
 
       <!-- ============================================================ getting started -->
@@ -169,7 +180,7 @@
           <li><strong>Side by side</strong>: turn on Settings → Editor → side by side (<code>[ui] side_by_side = true</code>). The preview takes the right half; drag the divider to resize. <kbd>⌘E</kbd> is then <strong>read mode</strong>: the preview alone, handy for dashboards.</li>
           <li><strong>Focus mode</strong> (<kbd>⌘⇧J</kbd>) hides the sidebar and the title bar; <kbd>Esc</kbd> leaves it.</li>
           <li>The arrows in the title bar widen the editor or the preview from the readable column to the full pane.</li>
-          <li>The title bar also holds the breadcrumb of the open note, back / forward (<kbd>⌘[</kbd> / <kbd>⌘]</kbd>), the command palette, pin, appearance, insert image and Settings.</li>
+          <li>The title bar also holds the breadcrumb of the open note, back / forward (<kbd>⌘[</kbd> / <kbd>⌘]</kbd>), the command palette, pin, appearance, the preview toggle, <a href="#presentation">presentation</a>, <a href="#transcription">recording</a> (when transcription is on), insert image and Settings.</li>
         </ul>
         <p>Closing the window keeps nodio running in the Dock (with the MCP server and the file watcher); <kbd>⌘Q</kbd> quits.</p>
       </section>
@@ -1087,6 +1098,98 @@ title: Budget split
         </div>
       </section>
 
+      <!-- ============================================================ presentations -->
+      <section class="doc" id="presentation">
+        <h2><a class="anchor" href="#presentation">Presenting a note</a></h2>
+        <p>Any note can be shown as slides, full window, without leaving nodio. Start with the screen icon in the title bar (next to the eye), <strong>View → Presentation</strong> or <strong>Toggle Presentation</strong> in the palette. It opens on the first slide and shows the note as you are editing it, unsaved changes included.</p>
+        <ul class="docs-list">
+          <li>One slide fills the window, over the sidebar, editor and preview. It is rendered like the preview, in larger type that scales with the window, centered when it fits and scrollable when it doesn't.</li>
+          <li>Slides are read-only: no editing, no table and chart toolbars, checkboxes don't toggle. Tables, formulas and charts work as in the preview, even when they refer to each other across slides.</li>
+          <li>Previous / next buttons sit on the left and right edges, the slide number (<code>2 / 10</code>) in the lower right corner. On the last slide a button next to it goes back to the first one.</li>
+          <li>To leave, press <kbd>Esc</kbd>, run <strong>Toggle Presentation</strong> again, or use the exit button in the strip that appears when you hover over the top edge. Opening another note or a link to one ends the presentation too.</li>
+          <li>Edits made to the note meanwhile, by another app or a <code>git pull</code>, show up right away, on the same slide.</li>
+        </ul>
+        <p class="docs-note">Presentation mode is on by default. Turn it off in Settings → Appearance (<code>[ui] presentation = false</code>): the icon, the menu item and the palette command then go away.</p>
+      </section>
+
+      <section class="doc" id="presentation-slides">
+        <h2><a class="anchor" href="#presentation-slides">Slides &amp; steps</a></h2>
+        <p>Slides are the parts of the note between lines of <code>---</code>, the same dividers you would write anyway, so the note stays an ordinary note. A note without them is a single slide.</p>
+        <pre class="code" data-lang="md"><code>---
+title: Q4 review
+---
+
+# Q4 review
+Team update, 14 December
+
+---
+
+## Budget
+| Item   | Plan | Spent |
+|--------|-----:|------:|
+| Travel | 4000 | 3120  |
+| Tools  | 1500 | 1610  |
+
+---
+
+## Next steps
+- Hire a designer
+- Ship 1.0 in January</code></pre>
+        <p>That is three slides. The front matter at the top is never a slide, <code>---</code> inside a code block doesn't count, and empty slides are skipped.</p>
+        <p>By default a slide is revealed <strong>step by step</strong>: it opens with its first block, and each move forward reveals the next one before going on to the next slide. A step is a block (a paragraph, heading, table, chart, code block, quote, callout or image) or a list item with its nested items; a heading and the heading right after it come together. Blocks not shown yet keep their place, so the slide doesn't jump. Moving back hides the last step, then returns to the previous slide in full. To show whole slides instead, turn off <strong>Reveal slides step by step</strong> in Settings → Appearance (<code>[ui] presentation_steps = false</code>).</p>
+        <table class="docs-table docs-keys">
+          <tbody>
+            <tr><td>Next step or slide</td><td><kbd>→</kbd> <kbd>↓</kbd> <kbd>Page Down</kbd> <kbd>Space</kbd></td></tr>
+            <tr><td>Previous step or slide</td><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>Page Up</kbd> <kbd>⇧Space</kbd></td></tr>
+            <tr><td>First / last slide</td><td><kbd>Home</kbd> / <kbd>End</kbd></td></tr>
+            <tr><td>End the presentation</td><td><kbd>Esc</kbd></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- ============================================================ transcription -->
+      <section class="doc" id="transcription">
+        <h2><a class="anchor" href="#transcription">Recording a meeting</a></h2>
+        <p>nodio can record the microphone and the sound your Mac plays (a Zoom call, Google Meet in a browser, any app) and turn it into a note with a timed transcript. Speech is recognized on your Mac by Whisper large-v3-turbo, running on the GPU. <strong>The audio never leaves your Mac and is never saved</strong>: only the text ends up in the note.</p>
+        <ul class="docs-list">
+          <li>Start with the microphone button in the title bar or <strong>Start Transcription</strong> in the palette. While recording, the title bar shows a pulsing red dot, the elapsed time and a stop button.</li>
+          <li>Switch to your meeting app and a small floating recorder stays on top in the upper right corner, on every Space, with the same dot, time and stop button. Click the time to come back to nodio.</li>
+          <li>Speech is transcribed every 30 seconds while you record, so stopping only finishes the last bit (“Transcribing…”) and the note is ready moments later.</li>
+          <li>Stop with the stop button or <strong>Stop Transcription</strong> in the palette.</li>
+        </ul>
+        <p class="docs-note">Transcription is off by default, and while it's off nothing records and the microphone button doesn't show. See <a href="#transcription-setup">Setting it up</a>.</p>
+      </section>
+
+      <section class="doc" id="transcription-setup">
+        <h2><a class="anchor" href="#transcription-setup">Setting it up</a></h2>
+        <ul class="docs-list">
+          <li>Open Settings → Transcription and click <strong>Download</strong> to get the speech model (about 1.6 GB, into <code>~/.nodio/models/</code>). The download shows its progress, can be cancelled, and each file is checked against its checksum.</li>
+          <li>Turn on <strong>Transcription</strong>. The switch works once the model is downloaded; <strong>Remove…</strong> deletes the model and turns transcription off again.</li>
+          <li>Choose what to record: <strong>the microphone</strong>, <strong>system audio</strong> (macOS 14.4 or newer), or both, mixed into one transcript.</li>
+          <li>Give macOS access. The microphone shows its status: <strong>Allow…</strong> brings up the macOS prompt, or <strong>Open System Settings…</strong> once access was declined. For system audio, <strong>Ask Now…</strong> makes macOS ask, and <strong>System Settings…</strong> opens Screen &amp; System Audio Recording. Anything not asked yet is asked on the first recording.</li>
+          <li>Optionally fix the <strong>language</strong> (it is detected automatically every 30 seconds by default) and pick the <strong>transcripts folder</strong>.</li>
+        </ul>
+        <pre class="code" data-lang="toml"><code>[transcription]
+enabled = false                  # on only while the model is downloaded
+microphone = true
+system_audio = true              # Zoom, Google Meet, … (macOS 14.4+)
+language = ""                    # "" = detect; or "en", "pl", …
+folder = "Recordings"            # "" = the workspace root</code></pre>
+      </section>
+
+      <section class="doc" id="transcripts">
+        <h2><a class="anchor" href="#transcripts">Transcripts</a></h2>
+        <p>Each recording becomes a new note, <code>Recording 2026-12-11 14:00</code>, in the <code>Recordings</code> folder (created on first use), and opens with a toast. It is an ordinary note: rename it, move it, add your own notes and tasks around the text.</p>
+        <pre class="code" data-lang="md"><code># Recording 2026-12-11 14:00
+
+Recorded 14:00–14:32 · 32 min · microphone and system audio
+
+**00:00** Okay, let's start with the budget. Travel is under plan…
+
+**01:12** Tools went over by about a hundred, mostly the new licenses…</code></pre>
+        <p>Paragraphs start with their time from the beginning of the recording, and break at pauses longer than two seconds or after a minute of speech. When nothing was said, the note says <em>No speech was recognized.</em></p>
+      </section>
+
       <!-- ============================================================ finding things -->
       <section class="doc" id="palette">
         <h2><a class="anchor" href="#palette">Command palette</a></h2>
@@ -1335,6 +1438,15 @@ Summarize my standup notes from this week into a new note.</code></pre>
             <tr><td>Quick-look a note in the library</td><td><kbd>Space</kbd></td></tr>
           </tbody>
         </table>
+
+        <h3>Presentation</h3>
+        <table class="docs-table docs-keys">
+          <tbody>
+            <tr><td>Next / previous step or slide</td><td><kbd>→</kbd> / <kbd>←</kbd>, <kbd>Space</kbd> / <kbd>⇧Space</kbd></td></tr>
+            <tr><td>First / last slide</td><td><kbd>Home</kbd> / <kbd>End</kbd></td></tr>
+            <tr><td>End the presentation</td><td><kbd>Esc</kbd></td></tr>
+          </tbody>
+        </table>
       </section>
 
       <section class="doc" id="config">
@@ -1356,6 +1468,8 @@ preview_editing = true           # click anything in the preview to edit it
 strike_done_tasks = true
 clickable_links = true
 transparency = false             # translucent sidebar and title bar
+presentation = true              # present a note as slides divided by ---
+presentation_steps = true        # reveal slides step by step
 
 [sidebar]
 sort = "name"                    # "name" | "modified"
@@ -1391,6 +1505,13 @@ enabled = false
 access = "read"                  # "read" | "read_write"
 port = 7339
 
+[transcription]
+enabled = false                  # on only while the speech model is downloaded
+microphone = true
+system_audio = true              # Zoom, Google Meet, … (macOS 14.4+)
+language = ""                    # "" = detect; or "en", "pl", …
+folder = "Recordings"            # transcripts; "" = the workspace root
+
 [updates]
 check_automatically = true</code></pre>
       </section>
@@ -1425,10 +1546,11 @@ accent = "#8839ef"</code></pre>
             <tr><td><code>~/.nodio/workspaces/</code></td><td>Per-workspace state: pinned notes, expanded folders, history, table groupings.</td></tr>
             <tr><td><code>~/.nodio/cache/</code></td><td>The search index, for instant start. Safe to delete.</td></tr>
             <tr><td><code>~/.nodio/themes/</code></td><td>Your themes.</td></tr>
+            <tr><td><code>~/.nodio/models/</code></td><td>The speech model for <a href="#transcription">transcription</a>, when downloaded. Remove it in Settings → Transcription.</td></tr>
             <tr><td>Keychain</td><td>The MCP token.</td></tr>
           </tbody>
         </table>
-        <p>nodio has no account and no telemetry, and nothing you write leaves your Mac. The only network traffic is the update check (GitHub Releases) and remote images your notes link to. Everything in <code>~/.nodio/</code> can be deleted at any time without losing a note.</p>
+        <p>nodio has no account and no telemetry, and nothing you write leaves your Mac. Recordings are transcribed on your Mac and the audio is never saved. The only network traffic is the update check (GitHub Releases), remote images your notes link to, and the speech model download when you ask for it. Everything in <code>~/.nodio/</code> can be deleted at any time without losing a note.</p>
       </section>
 
       <nav class="docs-end">
