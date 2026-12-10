@@ -38,6 +38,10 @@ export interface Config {
     home_full_width: boolean;
     /** The sidebar and the title bar are translucent; the note pane stays opaque. */
     transparency: boolean;
+    /** Presentation mode: the open note shown slide by slide, slides divided by `---` (SPEC §8.10). */
+    presentation: boolean;
+    /** Slides are revealed step by step (block by block, list item by list item). */
+    presentation_steps: boolean;
   };
   sidebar: { sort: "name" | "modified"; show_other_files: boolean };
   notes: {

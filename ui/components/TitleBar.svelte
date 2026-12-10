@@ -183,6 +183,11 @@
       >
         <Icon name={app.previewShown ? "eye" : "eyeOff"} />
       </button>
+      {#if app.canPresent}
+        <button class="icon-btn" title="Present as Slides" aria-label="Present as Slides" data-testid="start-presentation" onclick={() => app.togglePresentation()}>
+          <Icon name="present" />
+        </button>
+      {/if}
     {/if}
     <button class="icon-btn" title="Settings (⌘,)" aria-label="Settings" onclick={() => app.openSettings()}>
       <Icon name="settings" />

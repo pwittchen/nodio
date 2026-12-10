@@ -484,6 +484,7 @@ Three regions, left to right:
   | Pencil | Show / hide the editor (only with a note open; grayed out while the preview is hidden) | `⌘E` |
   | Arrows (before the eye) | Expand the preview to the full width / narrow it back to the readable column (only while the preview shows; `[ui] preview_full_width`); on the home summary the same icon widens / narrows the summary (`[ui] home_full_width`) | — |
   | Eye | Show / hide the preview (only with a note open; grayed out in read mode) | `⌘⇧P` |
+  | Screen (after the eye) | Present the note as slides (see 8.10); only with a note open and presentation mode on (`[ui] presentation`) | — |
   | Microphone | Start a transcription (only while transcription is on, 4.9); while recording it gives way to the red dot, elapsed time and a stop button | — |
   | Sliders | Settings (see 5.10), always last — the same icon as kayet's | `⌘,` |
 
@@ -602,7 +603,8 @@ Three regions, left to right:
     open — switches back to `~/.nodio/workspace`, creating it if needed), home screen (see 7) and its widgets, new-note naming,
     autosave, automatic update checks with a **Check Now…** button (see 5.12).
   - **Appearance** — theme, appearance mode, UI font size, editor font (mono / system / custom)
-    and size, line height, readable line width, clickable links in the preview (on).
+    and size, line height, readable line width, clickable links in the preview (on),
+    presentation mode (on, see 8.10) and, while it's on, revealing slides step by step (on).
   - **Editor** — editor and preview side by side (off), edit in the preview (on, see 8.9),
     spell check, smart Markdown, table auto-format, vim keys (off).
   - **Sheets** — number locale (decimal / thousands separators), default currency, date
@@ -1061,6 +1063,44 @@ legend: auto         # auto | top | bottom | none
   on hover; selecting text to copy it doesn't start an edit; `⌥`-click still reveals the source
   line in the editor.
 
+### 8.10 Presentation mode
+- On by default; Settings → Appearance "Presentation mode" (`[ui] presentation`) turns it off,
+  and the title bar icon, the palette command and the menu item then do nothing / don't show.
+  Works like kayet's presentation mode.
+- Any note (not `config.toml`, not a large note shown as plain text) can be presented. Slides
+  are the parts of the note between lines of `---` (three or more dashes, up to three spaces of
+  indent, nothing else on the line); such lines inside fenced code blocks and a YAML front
+  matter block at the very start don't count (the front matter is never a slide). Slides with
+  only whitespace are skipped; a note without separators is one slide.
+- The note is rendered once, whole (its `---` lines as an empty comment, so a paragraph above
+  doesn't turn into a heading and a list doesn't run on into the next slide), and its top-level
+  blocks are grouped into slides by source line: tables, charts and formulas referring to each
+  other across slides keep working.
+- The screen icon in the title bar (after the eye), `View → Presentation` or `Toggle
+  Presentation` in the palette start it from the first slide, showing the note as currently
+  edited (unsaved changes included).
+- One slide fills the window (over the sidebar, title bar, editor and preview), vertically
+  centered when it fits and scrollable when it doesn't, rendered like the preview in larger type
+  that scales with the window; read-only (no editing, table and chart toolbars, backlinks;
+  checkboxes don't toggle). Previous / next buttons sit on the left and right edges (disabled at
+  the very start / end), the slide number and count (`2 / 10`) in the lower right corner. On the
+  last slide a button to the left of the count goes back to the first slide.
+- By default (`[ui] presentation_steps = true`) a slide is revealed step by step: it opens with
+  its first step, and moving forward reveals the next one, then goes to the next slide. A step
+  is a block (paragraph, heading, code block, table, chart, quote, callout, image…) or a list
+  item, nested items included; consecutive headings are one step. Blocks not revealed yet keep
+  their place, so the slide doesn't shift. Moving back hides the last revealed step, then goes
+  to the previous slide, revealed in full. With `presentation_steps = false` slides are shown
+  whole and moving goes straight between them.
+- `←` / `→`, `↑` / `↓`, `Page Up` / `Page Down`, `Space` / `⇧Space` and the previous / next
+  buttons move through steps and slides. `Home` goes to the start of the first slide, `End` to
+  the last slide, revealed in full.
+- A hover-revealed strip at the top (it drags the window, like the title bar) holds an exit
+  button; it, `Esc` or `Toggle Presentation` return to the note. Opening another note, going
+  home or turning presentation mode off ends the presentation too. Changes to the note meanwhile
+  (e.g. reloaded from disk) are followed, staying on the same slide and step. A link to a note
+  ends the presentation and opens it.
+
 ## 9. Data & Metadata Policy (summary)
 1. The `.md` files are the single source of truth. Everything nodio shows can be recomputed
    from them alone.
@@ -1269,6 +1309,8 @@ library_view = "list"            # "list" | "grid"
 strike_done_tasks = true
 clickable_links = true           # clicking a link in the preview opens it (4.2)
 transparency = false             # translucent sidebar + title bar; the note pane stays opaque (5.1)
+presentation = true              # present a note as slides divided by --- (8.10)
+presentation_steps = true        # reveal presentation slides step by step instead of whole (8.10)
 
 [sidebar]
 sort = "name"                    # "name" | "modified"

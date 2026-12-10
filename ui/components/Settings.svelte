@@ -495,6 +495,16 @@
           <label for="clickable-links">Clickable links in the preview</label>
           <input id="clickable-links" type="checkbox" class="switch" checked={c.ui.clickable_links} onchange={(e) => set("ui", "clickable_links", (e.currentTarget as HTMLInputElement).checked)} />
         </div>
+        <div class="row">
+          <label for="presentation">Presentation mode <span class="muted small">— slides divided by ---</span></label>
+          <input id="presentation" type="checkbox" class="switch" checked={c.ui.presentation} onchange={(e) => set("ui", "presentation", (e.currentTarget as HTMLInputElement).checked)} />
+        </div>
+        {#if c.ui.presentation}
+          <div class="row">
+            <label for="presentation-steps">Reveal slides step by step</label>
+            <input id="presentation-steps" type="checkbox" class="switch" checked={c.ui.presentation_steps} onchange={(e) => set("ui", "presentation_steps", (e.currentTarget as HTMLInputElement).checked)} />
+          </div>
+        {/if}
       {:else if app.settingsTab === "editor"}
         <div class="row">
           <label for="side-by-side">Editor and preview side by side <span class="muted small">— off: one at a time</span></label>

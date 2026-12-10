@@ -150,6 +150,8 @@ export function defaultConfig(): Config {
       preview_full_width: false,
       home_full_width: false,
       transparency: false,
+      presentation: true,
+      presentation_steps: true,
     },
     sidebar: { sort: "name", show_other_files: false },
     notes: { autosave: true, rename_from_title: true, update_links: true, daily_folder: "Daily", templates_folder: "Templates" },
@@ -233,6 +235,8 @@ export class App {
   cursor = $state<{ line: number; table: number | null }>({ line: 0, table: null });
   readModes = $state<string[]>([]);
   focusMode = $state(false);
+  /** The open note is shown as slides over the whole window (SPEC §8.10). */
+  presenting = $state(false);
   zoomLevel = $state(0);
   windowWidth = $state(typeof window === "undefined" ? 1200 : window.innerWidth);
 
@@ -775,6 +779,7 @@ export class App {
     this.preview?.setStrikeDone(this.config.ui.strike_done_tasks);
     this.preview?.setEditable(this.config.ui.preview_editing);
     this.preview?.setClickableLinks(this.config.ui.clickable_links);
+    if (!this.config.ui.presentation) this.presenting = false;
   }
 
   private persistState = debounce(async () => {
@@ -895,6 +900,33 @@ export class App {
 
   toggleFocusMode(): void {
     this.focusMode = !this.focusMode;
+  }
+
+  /** The open note can be shown as slides: presentation mode is on in Settings and the note
+   *  is an ordinary one (not config.toml, not a large note rendered as plain text). */
+  get canPresent(): boolean {
+    return this.config.ui.presentation && this.hasNote && !this.isConfigNote && !this.rendered?.large;
+  }
+
+  /** Starts presenting the open note (as edited, unsaved changes included) or stops. */
+  togglePresentation(): void {
+    if (this.presenting) {
+      this.stopPresentation();
+      return;
+    }
+    if (!this.canPresent) return;
+    this.palette = null;
+    this.menu = null;
+    this.settingsOpen = false;
+    this.aboutOpen = false;
+    this.gitPopoverOpen = false;
+    this.presenting = true;
+  }
+
+  stopPresentation(): void {
+    if (!this.presenting) return;
+    this.presenting = false;
+    if (!this.readMode) tick().then(() => this.editor?.focus());
   }
 
   async focusSidebar(): Promise<void> {

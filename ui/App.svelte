@@ -15,6 +15,7 @@
   import QuickLook from "./components/QuickLook.svelte";
   import TaskList from "./components/TaskList.svelte";
   import ImageCleanup from "./components/ImageCleanup.svelte";
+  import Presentation from "./components/Presentation.svelte";
 
   const sidebarShown = $derived(app.hasWorkspace && app.config.ui.sidebar_visible && !app.focusMode);
   let resizing = $state(false);
@@ -46,6 +47,7 @@
     class:focus-mode={app.focusMode}
     class:with-sidebar={sidebarShown}
     class:resizing
+    inert={app.presenting}
     style:--sidebar-width="{sidebarShown ? app.config.ui.sidebar_width : 0}px"
   >
     {#if app.hasWorkspace}
@@ -72,6 +74,7 @@
     {/if}
   </div>
 
+  {#if app.presenting}<Presentation />{/if}
   {#if app.palette}
     {#key app.palette}
       <Palette source={app.palette} />

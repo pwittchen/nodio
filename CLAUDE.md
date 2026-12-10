@@ -31,7 +31,7 @@ behaviour and design — read it before changing features.
   removal, `mod.rs` recording worker, transcript note, floating `recorder` window).
 - `ui/` — `lib/api.ts` (typed commands/events — keep in sync with `commands.rs`),
   `lib/editor/` (CodeMirror: smart Markdown, tables, slash menu, formulas; contract in
-  `lib/editor/types.ts`), `lib/preview.ts` (preview interactions), `lib/commands.ts` (palette
+  `lib/editor/types.ts`), `lib/preview.ts` (preview interactions), `lib/presentation.ts` (presentation mode: slides divided by `---`), `lib/commands.ts` (palette
   command registry; native menu items emit these ids), `lib/mock.ts` (in-memory backend used in
   a plain browser and by Playwright), `components/` (Svelte), `styles/`.
 

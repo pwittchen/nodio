@@ -44,6 +44,7 @@ export const commands: Command[] = [
   { id: "toggle_preview_width", title: "Toggle Preview Full Width", menu: true, when: (c) => textNote(c) && c.previewShown, run: (c) => c.togglePreviewWidth() },
   { id: "toggle_home_width", title: "Toggle Home Full Width", when: (c) => c.hasWorkspace && c.onHomeSummary, run: (c) => c.toggleHomeWidth() },
   { id: "read_mode", title: "Toggle Editor (Read Mode)", shortcut: "⌘E", menu: true, when: (c) => textNote(c) && c.canToggleEditor, run: (c) => c.toggleReadMode() },
+  { id: "toggle_presentation", title: "Toggle Presentation", menu: true, when: (c) => c.canPresent || c.presenting, run: (c) => c.togglePresentation() },
   { id: "focus_mode", title: "Toggle Focus Mode", shortcut: "⌘⇧J", menu: true, when: ws, run: (c) => c.toggleFocusMode() },
   { id: "focus_sidebar", title: "Focus Sidebar", shortcut: "⌘1", when: ws, run: (c) => c.focusSidebar() },
   { id: "focus_editor", title: "Focus Editor", shortcut: "⌘2", when: note, run: (c) => c.focusEditor() },

@@ -49,6 +49,12 @@ export const icons = {
   // Line wrapping on (a line wraps back under itself) / off (lines run past the edge).
   wrap: `<path d="M2.25 3.75h11.5M2.25 8h9.25a2.25 2.25 0 0 1 0 4.5H8.5"/><path d="M10 11 8.5 12.5 10 14M2.25 12.25h3.5"/>`,
   noWrap: `<path d="M2.25 4.25h11.5M2.25 8h11.5M2.25 11.75h6.5"/><path d="M11 2.25v11.5" opacity=".5"/>`,
+  // A screen on a stand with a play mark: present the note as slides (SPEC §8.10).
+  present: `<rect x="1.75" y="2.25" width="12.5" height="8.5" rx="1.5"/><path d="M8 10.75v3M5.5 13.75h5M6.75 4.75v3.5l3-1.75z"/>`,
+  chevronLeft: `<path d="M10 3.5 5.5 8l4.5 4.5"/>`,
+  chevronRight: `<path d="M6 3.5 10.5 8 6 12.5"/>`,
+  // Back to the first slide.
+  toStart: `<path d="M3.5 3.5v9M12 3.5 7.5 8l4.5 4.5"/>`,
   pencilOff: `<path d="M10.5 2.75 13.25 5.5 6 12.75H3.25V10z"/><path d="M8.75 4.5 11.5 7.25"/><path d="m2.5 2.5 11 11"/>`,
   table: `<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M1.75 6.25h12.5M1.75 9.75h12.5M6 6.25v7"/>`,
   info: `<circle cx="8" cy="8" r="5.75"/><path d="M8 7.25v3.5M8 5.1v.05"/>`,

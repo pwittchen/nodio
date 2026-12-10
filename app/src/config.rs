@@ -78,6 +78,10 @@ pub struct UiCfg {
     /// The sidebar and the title bar let the desktop show through the window material; the
     /// note pane stays opaque. Off by default.
     pub transparency: bool,
+    /// Presentation mode: a note shown slide by slide, slides divided by `---` (SPEC §8.10).
+    pub presentation: bool,
+    /// Reveal presentation slides step by step instead of showing each one whole.
+    pub presentation_steps: bool,
 }
 
 impl Default for UiCfg {
@@ -99,6 +103,8 @@ impl Default for UiCfg {
             preview_full_width: false,
             home_full_width: false,
             transparency: false,
+            presentation: true,
+            presentation_steps: true,
         }
     }
 }
@@ -524,6 +530,22 @@ mod tests {
         assert_eq!(cfg.ui.mode, "dark");
         assert_eq!(cfg.ui.theme, "nodio");
         assert!(std::fs::read_to_string(&p).unwrap().contains("[mcp]"));
+    }
+
+    #[test]
+    fn presentation_is_on_unless_turned_off() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("config.toml");
+        std::fs::write(&p, "[ui]\nmode = \"dark\"\n").unwrap();
+        let (cfg, _) = load_from(&p);
+        assert!(cfg.ui.presentation && cfg.ui.presentation_steps);
+        std::fs::write(
+            &p,
+            "[ui]\npresentation = false\npresentation_steps = false\n",
+        )
+        .unwrap();
+        let (cfg, _) = load_from(&p);
+        assert!(!cfg.ui.presentation && !cfg.ui.presentation_steps);
     }
 
     #[test]

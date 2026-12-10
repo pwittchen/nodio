@@ -460,3 +460,45 @@ test("the title bar wraps and unwraps the editor's lines", async ({ page }) => {
   await page.keyboard.press("Meta+Shift+KeyP");
   await expect(wrap).toBeHidden();
 });
+
+test("a note is presented as slides divided by ---, step by step", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.editor!.replaceAll("# Deck\n\nIntro\n\n---\n\n- one\n- two\n\n---\n\nThe end");
+  });
+  await page.getByTestId("start-presentation").click();
+  const deck = page.getByTestId("presentation");
+  const counter = page.getByTestId("slide-counter");
+  await expect(counter).toHaveText("1 / 3");
+  await expect(deck.getByRole("heading", { name: "Deck" })).toBeVisible();
+  await expect(deck.getByText("Intro")).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  await expect(deck.getByText("Intro")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(counter).toHaveText("2 / 3");
+  await expect(deck.getByText("one")).toBeVisible();
+  await expect(deck.getByText("two")).toBeHidden();
+  // Back on the first step: the previous slide, revealed in full; back again hides its last step.
+  await page.keyboard.press("ArrowLeft");
+  await expect(counter).toHaveText("1 / 3");
+  await expect(deck.getByText("Intro")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(deck.getByText("Intro")).toBeHidden();
+  await page.keyboard.press("End");
+  await expect(counter).toHaveText("3 / 3");
+  await expect(deck.getByText("The end")).toBeVisible();
+  await deck.getByRole("button", { name: "Back to the First Slide" }).click();
+  await expect(counter).toHaveText("1 / 3");
+  await page.keyboard.press("Escape");
+  await expect(deck).toBeHidden();
+  await expect(page.locator(".cm-content")).toBeVisible();
+  // Turned off in Settings: no title bar icon, no palette command.
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.ui.presentation = false;
+    app.configChanged();
+  });
+  await expect(page.getByTestId("start-presentation")).toBeHidden();
+});
