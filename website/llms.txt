@@ -48,3 +48,8 @@
 - Formulas and charts: https://raw.githubusercontent.com/pwittchen/nodio/master/docs/formulas-and-charts.md
 - Command line: https://raw.githubusercontent.com/pwittchen/nodio/master/docs/cli.md
 - Releases: https://github.com/pwittchen/nodio/releases
+
+## Contact
+
+- [Email](mailto:piotr@wittchen.io): questions, feedback and bug reports
+- [Author's website](https://wittchen.io)

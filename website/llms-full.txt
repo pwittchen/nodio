@@ -177,3 +177,12 @@ folder · ⌘W close note · ⌘⇧H home · ⌘⇧Y library · ⌘\ sidebar · 
 Built-in `nodio` palette plus 1984, ayu, bluloco, catppuccin, everforest, flexoki, github,
 gruvbox, kanagawa, modus, nord, rose-pine, solarized, tokyo-night, vitesse, white, zenwritten —
 the same format as kayet and nox.
+
+## Contact & Support
+
+Piotr Wittchen, software engineer and creator of nodio. Questions, feedback or bug reports: piotr@wittchen.io. I am available for contracts, project development and consulting.
+
+- Email: [piotr@wittchen.io](mailto:piotr@wittchen.io)
+- Website: [wittchen.io](https://wittchen.io)
+- GitHub: [github.com/pwittchen](https://github.com/pwittchen)
+- Source code: [github.com/pwittchen/nodio](https://github.com/pwittchen/nodio)
