@@ -15,8 +15,8 @@ bun run preview   # build, then serve dist/ (PORT env var, default 3000)
   with its Markdown source and live preview. `script.js` evaluates the table, the inline
   formulas and the chart from the editable Plan / Spent cells, toggles tasks from the preview
   into the source, and recolors the window with the theme picked under it (`DARK` / `LIGHT`
-  tables, from `themes/*.toml`). Keep it in step with the app (SPEC §5, §8) and the tables
-  with the bundled themes.
+  tables: the built-in palette and a few of `themes/*.toml`). Keep it in step with the app (SPEC §5,
+  §8) and the tables with the bundled themes.
 - `docs.html`, `docs.css`, `docs.js`: the documentation, served at `/docs/` (the build copies
   `dist/docs.html` to `dist/docs/index.html` with `../` asset paths). Layout as the nox docs: a
   filterable contents sidebar with a scroll spy, and code blocks colored by `data-lang`

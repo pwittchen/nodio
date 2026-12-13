@@ -7,47 +7,26 @@ const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 
 // ---------------------------------------------------------------------------------------------
 // Theme palettes of the window preview: the built-in `nodio` palette (SPEC.md §10,
-// ui/lib/theme.ts) and the bundled themes (themes/*.toml). Each entry:
+// ui/lib/theme.ts) and a few of the bundled themes (themes/*.toml); the caption says there are
+// more. Each entry:
 // [bg, bg-sidebar, text, text-muted, border, accent, hl-title, hl-string, hl-number, hl-keyword].
 // Nord is dark only.
 const DARK = {
   nodio: ["#161618", "#1c1c1f", "#ededef", "#8a8a8f", "#2a2a2e", "#22d3ee", "#8fb2f5", "#9ccc8c", "#e3a26f", "#c792ea"],
-  "1984": ["#0d0f31", "#070825", "#f1f1f1", "#7b7f86", "#181a1f", "#46bdff", "#96a1ff", "#df81fc", "#ff16b0", "#ff16b0"],
-  ayu: ["#10141c", "#0d1017", "#bfbdb6", "#5a6378", "#1b1f29", "#e6b450", "#aad94c", "#aad94c", "#d2a6ff", "#ff8f40"],
-  bluloco: ["#282c34", "#22252a", "#abb2bf", "#636d83", "#3d434f", "#3691ff", "#f9c859", "#f9c859", "#ff78f8", "#10b1fe"],
   catppuccin: ["#1e1e2e", "#181825", "#cdd6f4", "#9399b2", "#313244", "#cba6f7", "#89b4fa", "#a6e3a1", "#fab387", "#cba6f7"],
-  everforest: ["#2d353b", "#232a2e", "#d3c6aa", "#859289", "#3d484d", "#a7c080", "#e69875", "#83c092", "#d699b6", "#e67e80"],
-  flexoki: ["#100f0f", "#1c1b1a", "#cecdc3", "#878580", "#282726", "#4385be", "#da702c", "#3aa99f", "#8b7ec8", "#879a39"],
-  github: ["#0d1117", "#010409", "#e6edf3", "#7d8590", "#30363d", "#2f81f7", "#79c0ff", "#a5d6ff", "#79c0ff", "#ff7b72"],
   gruvbox: ["#282828", "#1d2021", "#ebdbb2", "#928374", "#3c3836", "#83a598", "#fabd2f", "#b8bb26", "#d3869b", "#fb4934"],
-  kanagawa: ["#1f1f28", "#181820", "#dcd7ba", "#727169", "#2a2a37", "#7fb4ca", "#7e9cd8", "#98bb6c", "#d27e99", "#957fb8"],
-  modus: ["#000000", "#1e1e1e", "#ffffff", "#989898", "#303030", "#2fafff", "#feacd0", "#79a8ff", "#00bcff", "#b6a0ff"],
   nord: ["#2e3440", "#3b4252", "#d8dee9", "#7b88a1", "#434c5e", "#88c0d0", "#88c0d0", "#a3be8c", "#b48ead", "#81a1c1"],
   "rose-pine": ["#191724", "#1f1d2e", "#e0def4", "#908caa", "#26233a", "#c4a7e7", "#9ccfd8", "#f6c177", "#ebbcba", "#31748f"],
   solarized: ["#002b36", "#073642", "#839496", "#586e75", "#073642", "#268bd2", "#cb4b16", "#2aa198", "#d33682", "#859900"],
   "tokyo-night": ["#1a1b26", "#16161e", "#c0caf5", "#737aa2", "#292e42", "#7aa2f7", "#7aa2f7", "#9ece6a", "#ff9e64", "#bb9af7"],
-  vitesse: ["#121212", "#121212", "#dbd7ca", "#959da5", "#191919", "#4d9375", "#4d9375", "#c98a7d", "#4c9a91", "#4d9375"],
-  white: ["#000000", "#000000", "#ffffff", "#a8a8b1", "#1e1d27", "#7d46fc", "#ffffff", "#a8a8b1", "#ffffff", "#ffffff"],
-  zenwritten: ["#191919", "#202020", "#bbbbbb", "#6d6d6d", "#2c2c2c", "#6099c0", "#c9c9c9", "#9b9b9b", "#bbbbbb", "#bbbbbb"],
 };
 const LIGHT = {
   nodio: ["#ffffff", "#f7f7f8", "#1d1d1f", "#8a8a8e", "#e6e6e8", "#0891b2", "#3b5bb5", "#3e7d4f", "#b0602a", "#a0469e"],
-  "1984": ["#e4e5f5", "#dfe0f0", "#19152c", "#585d74", "#dcddec", "#ff16b0", "#4d5eff", "#c300ff", "#ff16b0", "#ff16b0"],
-  ayu: ["#fcfcfc", "#f8f9fa", "#5c6166", "#828e9f", "#e1e5e9", "#f29718", "#86b300", "#86b300", "#a37acc", "#fa8532"],
-  bluloco: ["#f9f9f9", "#e8e8e8", "#383a42", "#a0a1a7", "#d5d7d8", "#0099e1", "#c5a332", "#c5a332", "#ce33c0", "#0098dd"],
   catppuccin: ["#eff1f5", "#e6e9ef", "#4c4f69", "#6c6f85", "#ccd0da", "#8839ef", "#1e66f5", "#40a02b", "#fe640b", "#8839ef"],
-  everforest: ["#fdf6e3", "#efebd4", "#5c6a72", "#939f91", "#e6e2cc", "#8da101", "#f57d26", "#35a77c", "#df69ba", "#f85552"],
-  flexoki: ["#fffcf0", "#f2f0e5", "#100f0f", "#6f6e69", "#e6e4d9", "#205ea6", "#bc5215", "#24837b", "#5e409d", "#66800b"],
-  github: ["#ffffff", "#f6f8fa", "#1f2328", "#656d76", "#d0d7de", "#0969da", "#0550ae", "#0a3069", "#0550ae", "#cf222e"],
   gruvbox: ["#fbf1c7", "#ebdbb2", "#3c3836", "#928374", "#d5c4a1", "#076678", "#b57614", "#79740e", "#8f3f71", "#9d0006"],
-  kanagawa: ["#f2ecbc", "#e5ddb0", "#545464", "#8a8980", "#dcd5ac", "#6693bf", "#4d699b", "#6f894e", "#b35b79", "#624c83"],
-  modus: ["#ffffff", "#f2f2f2", "#000000", "#595959", "#e0e0e0", "#0031a9", "#721045", "#3548cf", "#0000b0", "#531ab6"],
   "rose-pine": ["#faf4ed", "#fffaf3", "#575279", "#797593", "#f2e9e1", "#907aa9", "#56949f", "#ea9d34", "#d7827e", "#286983"],
   solarized: ["#fdf6e3", "#eee8d5", "#657b83", "#93a1a1", "#eee8d5", "#268bd2", "#cb4b16", "#2aa198", "#d33682", "#859900"],
   "tokyo-night": ["#e1e2e7", "#e9e9ed", "#3760bf", "#68709a", "#c4c8da", "#2e7de9", "#2e7de9", "#587539", "#b15c00", "#9854f1"],
-  vitesse: ["#ffffff", "#ffffff", "#393a34", "#6a737d", "#f0f0f0", "#1c6b48", "#1c6b48", "#b56959", "#2f798a", "#1e754f"],
-  white: ["#ffffff", "#ffffff", "#000000", "#6b7a88", "#e7ecf2", "#004bff", "#000000", "#6b7a88", "#000000", "#000000"],
-  zenwritten: ["#eeeeee", "#e5e5e5", "#353535", "#8e8e8e", "#d8d8d8", "#286486", "#2c2c2c", "#5f5f5f", "#353535", "#353535"],
 };
 // The built-in chart-1 / chart-2 of each variant.
 const BUILTIN_CHART = { dark: ["#22d3ee", "#818cf8"], light: ["#0e7490", "#4f46e5"] };
@@ -84,8 +63,7 @@ function applyWinTheme() {
 }
 
 const picker = $("theme-picker");
-for (const [i, name] of ["nodio", ...Object.keys(DARK).filter((n) => n !== "nodio")].entries()) {
-  if (i === 9) picker.append(document.createElement("br")); // two lines of 9, see .theme-picker
+for (const name of Object.keys(DARK)) {
   const chip = document.createElement("button");
   chip.type = "button";
   chip.className = "theme-chip";
