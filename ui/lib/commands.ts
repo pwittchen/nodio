@@ -98,6 +98,7 @@ export const commands: Command[] = [
   { id: "bold", title: "Bold", shortcut: "⌘B", editorKey: true, when: textNote, run: (c) => c.editorCommand("bold") },
   { id: "italic", title: "Italic", shortcut: "⌘I", editorKey: true, when: textNote, run: (c) => c.editorCommand("italic") },
   { id: "strike", title: "Strikethrough", shortcut: "⌘⇧X", editorKey: true, when: textNote, run: (c) => c.editorCommand("strike") },
+  { id: "highlight", title: "Highlight", shortcut: "⌘⇧M", editorKey: true, when: textNote, run: (c) => c.editorCommand("highlight") },
   { id: "inline_code", title: "Inline Code", shortcut: "⌘⇧C", editorKey: true, when: textNote, run: (c) => c.editorCommand("code") },
   { id: "toggle_task", title: "Toggle Task Checkbox", shortcut: "⌘L", editorKey: true, when: textNote, run: (c) => c.editorCommand("toggle_task") },
   { id: "insert_image", title: "Insert Image…", menu: true, when: textNote, run: (c) => c.insertImage() },

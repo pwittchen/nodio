@@ -43,6 +43,7 @@ export type EditorCommand =
   | "bold"
   | "italic"
   | "strike"
+  | "highlight"
   | "code"
   | "toggle_task"
   | "find"

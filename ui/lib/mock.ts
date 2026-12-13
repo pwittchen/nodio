@@ -158,6 +158,7 @@ function inline(s: string, notePath: string): string {
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>");
   out = out.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  out = out.replace(/==(?=\S)([^=]+?)(?<=\S)==/g, "<mark>$1</mark>");
   out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, src) => {
     const url = /^https?:/.test(src) ? src : "nodio-img://localhost/" + [folderOf(notePath), src].filter(Boolean).join("/");
     return `<img alt="${alt}" src="${url}">`;

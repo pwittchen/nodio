@@ -1,4 +1,4 @@
-// Smart Markdown editing (SPEC §6): list continuation with renumbering, emphasis / strike / code
+// Smart Markdown editing (SPEC §6): list continuation with renumbering, emphasis / strike / highlight / code
 // toggles, ⌘L task cycling, URL paste → link, image paste and drop.
 
 import { EditorSelection, type EditorState, type Extension, Prec, type StateCommand, type Text } from "@codemirror/state";
@@ -75,7 +75,7 @@ function toggleEmphasis(size: number): StateCommand {
   };
 }
 
-/** Wraps / unwraps each selection in a fixed marker (`~~` strike, `` ` `` code). */
+/** Wraps / unwraps each selection in a fixed marker (`~~` strike, `==` highlight, `` ` `` code). */
 function toggleWrap(marker: string): StateCommand {
   const n = marker.length;
   return ({ state, dispatch }) => {
@@ -119,6 +119,7 @@ function toggleWrap(marker: string): StateCommand {
 export const toggleBold = toggleEmphasis(2);
 export const toggleItalic = toggleEmphasis(1);
 export const toggleStrike = toggleWrap("~~");
+export const toggleHighlight = toggleWrap("==");
 export const toggleCode = toggleWrap("`");
 
 // ───────────────────────────── ⌘L task cycle ─────────────────────────────
@@ -282,6 +283,7 @@ export function smartMarkdown(): Extension {
         { key: "Mod-b", run: toggleBold },
         { key: "Mod-i", run: toggleItalic },
         { key: "Mod-Shift-x", run: toggleStrike },
+        { key: "Mod-Shift-m", run: toggleHighlight },
         { key: "Mod-Shift-c", run: toggleCode },
         { key: "Mod-l", run: cycleTask },
       ]),

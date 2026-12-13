@@ -48,7 +48,7 @@
 
 - Editor or preview, one at a time (⌘E / ⌘⇧P swap them), or side by side (`[ui] side_by_side`).
 - Read mode (⌘E), focus mode (⌘⇧J), full-width editor or preview.
-- Preview: CommonMark + GFM tables, task lists, strikethrough, footnotes, autolinks, callouts
+- Preview: CommonMark + GFM tables, task lists, strikethrough, `==highlight==`, footnotes, autolinks, callouts
   (`> [!NOTE]`), images; HTML sanitized, no scripts from notes.
 - Clickable checkboxes in the preview update the file (one undoable edit, saved immediately).
 - Editing in the preview (on by default, can be turned off): click any block, chart or table cell to edit its Markdown in place, or below the content to add text.

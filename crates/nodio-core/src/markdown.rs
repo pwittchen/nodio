@@ -321,7 +321,9 @@ impl<'a> Writer<'a> {
 
     fn run(&mut self) {
         let parser = Parser::new_ext(self.text, parser_options());
-        let mut events = parser.into_offset_iter().peekable();
+        let mut events = crate::highlight::apply(parser.into_offset_iter())
+            .into_iter()
+            .peekable();
         while let Some((ev, range)) = events.next() {
             let line = self.line_of(range.start);
             let end = self.end_line_of(&range);

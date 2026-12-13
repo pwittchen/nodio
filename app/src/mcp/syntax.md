@@ -1,7 +1,7 @@
 # nodio syntax for agents
 
 nodio notes are plain Markdown (CommonMark + GFM: tables, task lists, strikethrough, footnotes,
-autolinks) with three additions that stay valid Markdown: **computed tables** (Excel-like
+autolinks; `==highlighted text==`) with three additions that stay valid Markdown: **computed tables** (Excel-like
 formulas in GFM table cells), **inline formulas** in prose and **charts** drawn from tables.
 The `.md` file is the only source of truth — write everything as text in the note.
 

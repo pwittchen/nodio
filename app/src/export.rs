@@ -25,6 +25,7 @@ pre { background: var(--bg-sidebar); padding: 12px 14px; border-radius: 6px; ove
 pre code { background: none; padding: 0; }
 blockquote { margin: 0; padding: 0 1em; color: var(--text-muted); border-left: 3px solid var(--border); }
 img { max-width: 100%; }
+mark { background: color-mix(in srgb, var(--warning) 25%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
 hr { border: 0; border-top: 1px solid var(--border); }
 ul li.task { list-style: none; margin-left: -1.3em; }
 li.task.done { color: var(--text-muted); text-decoration: line-through; }

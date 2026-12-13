@@ -4,6 +4,7 @@
 pub mod autolink;
 pub mod check;
 pub mod groups;
+pub mod highlight;
 pub mod images;
 pub mod index;
 pub mod links;

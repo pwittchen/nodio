@@ -249,7 +249,7 @@ export function fadeIn(_node: Element, { duration = 120 }: { duration?: number }
 export function plainInline(s: string): string {
   return s
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/(\*\*|__|~~|`)(.+?)\1/g, "$2")
+    .replace(/(\*\*|__|~~|==|`)(.+?)\1/g, "$2")
     .replace(/(^|[^\w*])[*_]([^*_]+)[*_](?=$|[^\w*])/g, "$1$2");
 }
 

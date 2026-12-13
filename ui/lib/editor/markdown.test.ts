@@ -3,7 +3,8 @@ import { EditorSelection, EditorState, Text, type StateCommand } from "@codemirr
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree } from "@codemirror/language";
 
-import { continueList, cycleTask, cycleTaskLine, diffChange, patchToChange, toggleBold, toggleCode, toggleStrike } from "./markdown";
+import { continueList, cycleTask, cycleTaskLine, diffChange, patchToChange, toggleBold, toggleCode, toggleHighlight, toggleStrike } from "./markdown";
+import { markSyntax } from "./highlight";
 import { enterRow, moveColumnBy, moveRowBy, nextCell, prevCell, tableOp } from "./tableedit";
 
 /** A state from text with `‸` marking the cursor. */
@@ -64,6 +65,24 @@ describe("toggles", () => {
     const code = run(toggleCode, stateSel("a b", 0, 1)).state;
     expect(code.doc.toString()).toBe("`a` b");
     expect(run(toggleCode, code).state.doc.toString()).toBe("a b");
+  });
+  it("wraps and unwraps highlight", () => {
+    const on = run(toggleHighlight, stateSel("a key idea", 2, 5)).state;
+    expect(on.doc.toString()).toBe("a ==key== idea");
+    expect(run(toggleHighlight, on).state.doc.toString()).toBe("a key idea");
+  });
+});
+
+describe("==highlight== syntax", () => {
+  const marks = (doc: string) => {
+    const tree = markdown({ base: markdownLanguage, extensions: markSyntax }).language.parser.parse(doc);
+    const found: string[] = [];
+    tree.iterate({ enter: (n) => void (n.name === "Mark" && found.push(doc.slice(n.from, n.to))) });
+    return found;
+  };
+  it("parses marked text and leaves other equals signs alone", () => {
+    expect(marks("a ==key words== and **==b==**")).toEqual(["==key words==", "==b=="]);
+    expect(marks("a == b, ===c===, `==d==`")).toEqual([]);
   });
 });
 

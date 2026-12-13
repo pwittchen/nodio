@@ -17,7 +17,7 @@ import { emojiClose, emojiSource, openEmojiPicker } from "./emoji";
 import { linkSource } from "./links";
 import { findBar, openFind } from "./find";
 import { formulaGhost, formulaSource, tableIndexAt } from "./formula";
-import { nodioHighlight } from "./highlight";
+import { markSyntax, nodioHighlight } from "./highlight";
 import {
   cycleTask,
   diffChange,
@@ -29,6 +29,7 @@ import {
   toggleCode,
   toggleItalic,
   toggleStrike,
+  toggleHighlight,
 } from "./markdown";
 import { type SlashId, TABLE_TEMPLATE, chartTemplate, dismissSlash, dismissedSlash, slashAt, slashSource, slashTemplate } from "./slash";
 import { spellCheck } from "./spellcheck";
@@ -172,7 +173,7 @@ class NodioEditor implements EditorHandle {
     const extensions: Extension[] = [
       ...common,
       hangingIndent,
-      markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: false }),
+      markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: false, extensions: markSyntax }),
       syntaxHighlighting(nodioHighlight),
       dismissedSlash,
       // Before the completion keymap (same precedence, earlier wins): remembers a dismissed slash.
@@ -480,6 +481,9 @@ class NodioEditor implements EditorHandle {
         break;
       case "strike":
         exec(toggleStrike);
+        break;
+      case "highlight":
+        exec(toggleHighlight);
         break;
       case "code":
         exec(toggleCode);

@@ -121,13 +121,27 @@ pub fn first_h1(text: &str, skip: usize) -> Option<String> {
     None
 }
 
-/// Strips common inline Markdown (`**`, `*`, `_`, `` ` ``, `~~`, links) for titles and excerpts.
+/// Strips common inline Markdown (`**`, `*`, `_`, `` ` ``, `~~`, `==`, links) for titles and
+/// excerpts.
 pub fn strip_inline(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut chars = s.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
             '*' | '`' | '~' => {}
+            // `==highlight==` markers (a lone `==` between spaces stays).
+            '=' if chars.peek() == Some(&'=') => {
+                chars.next();
+                let prev_solid = out.chars().last().is_some_and(|p| !p.is_whitespace());
+                let next_solid = chars.peek().is_some_and(|n| !n.is_whitespace());
+                if !prev_solid && !next_solid || chars.peek() == Some(&'=') {
+                    out.push_str("==");
+                    while chars.peek() == Some(&'=') {
+                        out.push('=');
+                        chars.next();
+                    }
+                }
+            }
             '_' => {
                 // Keep intra-word underscores (snake_case).
                 let prev_alnum = out.chars().last().is_some_and(char::is_alphanumeric);
@@ -339,6 +353,12 @@ mod tests {
         assert_eq!(fm.tags, vec!["money", "home"]);
         assert_eq!(fm.lines, 5);
         assert_eq!(title(t, "file"), "Budget 2026");
+    }
+
+    #[test]
+    fn strips_highlight_markers() {
+        assert_eq!(strip_inline("A ==key== idea"), "A key idea");
+        assert_eq!(strip_inline("a == b, x === y"), "a == b, x === y");
     }
 
     #[test]

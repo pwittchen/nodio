@@ -110,6 +110,13 @@
   color: var(--text-muted);
 }
 
+.markdown-body mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
 .markdown-body ul,
 .markdown-body ol {
   padding-left: 1.6em;

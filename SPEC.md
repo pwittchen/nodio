@@ -57,7 +57,7 @@ labels or decorations. Where details differ, zora's `docs/design.md` "App Direct
 | App shell          | Tauri 2.x                                                                    |
 | Frontend           | TypeScript + Svelte 5 (as in zora), Vite                                     |
 | Editor component   | CodeMirror 6 (Markdown mode, as in kayet)                                    |
-| Markdown parsing   | `pulldown-cmark` (CommonMark + GFM tables, task lists, strikethrough, footnotes) with source offsets |
+| Markdown parsing   | `pulldown-cmark` (CommonMark + GFM tables, task lists, strikethrough, footnotes; `==highlight==` added by nodio) with source offsets |
 | HTML sanitizing    | `ammonia` — everything rendered from a note is sanitized before it reaches the web view |
 | Formula engine     | Own small crate (`nodio-sheet`): parser (hand-written / `chumsky`), evaluator |
 | Charts             | Own SVG renderer in Rust (`nodio-chart`), colored via CSS variables          |
@@ -681,7 +681,7 @@ Three regions, left to right:
   spanning the whole editor pane. Nothing else changes — same font, highlighting and gutter.
 - **Smart Markdown** (as in kayet): `Enter` continues lists, numbered lists (renumbered),
   task lists (`- [ ] `) and quotes; empty item ends the list; `⌘B` / `⌘I` / `⌘⇧X` (strike) /
-  `⌘⇧C` (inline code) toggle; pasting a URL over a selection makes a link; `⌘L` toggles a
+  `⌘⇧M` (`==highlight==`) / `⌘⇧C` (inline code) toggle; pasting a URL over a selection makes a link; `⌘L` toggles a
   task checkbox on the current line(s) (`- ` → `- [ ] ` → `- [x] `).
 - **Slash menu**: typing `/` at the start of an empty line opens a small inline menu (same
   look as the palette) to insert blocks: Heading 1–3, Bullet list, Numbered list, Task list,
@@ -784,7 +784,8 @@ Default widgets: `["recent", "tasks", "stats", "activity"]`.
   engine (8.3–8.6), chart blocks rendered to SVG (8.7) → HTML → `ammonia` sanitize → injected
   into the preview container. Every block carries `data-line` (source line) for checkbox
   toggling, scroll sync and `⌥`-click.
-- Supported: CommonMark, GFM tables, task lists, strikethrough, autolinks (also bare `http(s)://`
+- Supported: CommonMark, GFM tables, task lists, strikethrough, `==highlight==` (`<mark>`; the
+  `==` pair must hug its text, as `**` does: `a == b` stays as written), autolinks (also bare `http(s)://`
   and `www.` URLs, as on GitHub: trailing punctuation and an unbalanced `)` are left out; not in
   code or inside links), footnotes, fenced
   code (lightweight highlighting), GitHub-style callouts (`> [!NOTE]`, `TIP`, `WARNING`…),
@@ -1390,6 +1391,7 @@ open note, note history, library sort / filters, recent palette commands.
 | Save (autosave off)            | `⌘S`            |
 | Find / replace                 | `⌘F` / `⌘⌥F`    |
 | Bold / italic / strike / code  | `⌘B` / `⌘I` / `⌘⇧X` / `⌘⇧C` |
+| Highlight (`==text==`)         | `⌘⇧M`           |
 | Toggle task checkbox           | `⌘L`            |
 | Insert table                   | `⌘⌥T`           |
 | Next / previous table cell     | `Tab` / `⇧Tab`  |
