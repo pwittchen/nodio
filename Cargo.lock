@@ -3614,6 +3614,7 @@ dependencies = [
  "cpal",
  "dirs 6.0.0",
  "gix",
+ "mlx-sys",
  "nodio-core",
  "nodio-sheet",
  "nodio-whisper",

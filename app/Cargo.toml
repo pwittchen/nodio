@@ -16,6 +16,10 @@ tauri-build = { version = "2", features = [] }
 nodio-core.workspace = true
 nodio-sheet.workspace = true
 nodio-whisper.workspace = true
+# Not used in code: a direct dependency on a `links` crate makes Cargo run its build script
+# (which writes target/mlx/mlx.metallib) before ours, where tauri-build checks that the bundled
+# resource exists (tauri.conf.json). Through nodio-whisper alone the two raced on cold builds.
+mlx-sys = { version = "0.7", default-features = false }
 cpal = "0.18"
 sha2 = "0.11"
 serde.workspace = true
