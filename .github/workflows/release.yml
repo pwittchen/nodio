@@ -75,6 +75,21 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # mlx-sys's build script writes the metallib bundled as a resource (tauri.conf.json) to
+      # target/mlx, which rust-cache doesn't keep. When rust-cache restores mlx-sys as built, its
+      # build script doesn't run again, so cache the metallib too (this post step saves before
+      # rust-cache's cleanup) and, when it's still missing, make Cargo rebuild mlx-sys.
+      - uses: actions/cache@v6
+        with:
+          path: target/mlx
+          key: mlx-metallib-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Rebuild mlx-sys when the metallib is missing
+        run: |
+          if [ -d target ] && [ ! -f target/mlx/mlx.metallib ]; then
+            find target -type d -path '*/.fingerprint/mlx-sys-*' -prune -exec rm -rf {} +
+          fi
+
       - name: Install the Metal Toolchain (MLX kernels for transcription)
         run: xcodebuild -downloadComponent MetalToolchain
 
