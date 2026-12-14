@@ -517,7 +517,10 @@ Three regions, left to right:
     shows **Pin / Unpin** and **Move to Trash** icons at the row's right end (trash asks first
     and can be undone, like the context menu's).
   - Context menu (native): New Note, New Folder, Rename, Duplicate, Pin / Unpin, Reveal in
-    Finder, Copy Path, Move to Trash.
+    Finder, Copy Path, Move to Trash. On the daily notes folder (4.8) it also offers **New Daily
+    Note** (Open Today's Note), on the transcripts folder (4.9) **Start Transcription** (while
+    transcription is on and nothing is recording); when that folder is the root, the menu of the
+    tree's empty space does.
   - Drag and drop moves notes and folders (images follow, see 4.4): drop on a folder, on a note
     (its folder) or on empty space (the top level); the target folder is tinted, a collapsed
     folder opens after hovering it briefly, the tree scrolls near its edges, `Esc` cancels.

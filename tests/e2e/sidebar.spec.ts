@@ -364,3 +364,24 @@ test("pinned notes reorder by dragging", async ({ page }) => {
   // The drag didn't open the note.
   await expect(page.getByTestId("breadcrumb-title")).not.toHaveText("Lisbon");
 });
+
+test("daily-notes and recordings folders offer New Daily Note and Start Transcription", async ({ page }) => {
+  await openApp(page, "?transcription=on");
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.notes.daily_folder = "trips";
+    app.config.transcription.folder = "/work/";
+  });
+  const sidebar = page.locator(".sidebar");
+  const menu = page.getByRole("menu");
+
+  await sidebar.getByRole("treeitem", { name: "work" }).click({ button: "right" });
+  await expect(menu.getByRole("menuitem", { name: "Start Transcription" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "New Daily Note" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await sidebar.getByRole("treeitem", { name: "trips" }).click({ button: "right" });
+  await expect(menu.getByRole("menuitem", { name: "Start Transcription" })).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "New Daily Note" }).click();
+  expect(await mockCalls(page, "daily_note")).toHaveLength(1);
+});

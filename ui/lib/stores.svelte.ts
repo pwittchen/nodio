@@ -2446,6 +2446,16 @@ export class App {
       { label: "New Note", run: () => this.newNote(dir) },
       { label: "New Folder", run: () => this.newFolder(dir) },
     ];
+    // The daily-notes and recordings folders (or the empty space, when that folder is the root).
+    if (!node || node.kind === "folder") {
+      const here = (folder: string) => sameFolder(folder, node?.path ?? "");
+      if (this.hasWorkspace && here(this.config.notes.daily_folder)) {
+        items.push({ label: "New Daily Note", run: () => this.openDailyNote() });
+      }
+      if (this.canTranscribe && !this.recording && here(this.config.transcription.folder)) {
+        items.push({ label: "Start Transcription", run: () => this.startTranscription() });
+      }
+    }
     if (node && node.path !== "") {
       items.push({ separator: true });
       items.push({ label: "Rename", run: () => this.startRename(node.path) });
@@ -2462,6 +2472,12 @@ export class App {
     }
     this.openMenu({ x, y, items });
   }
+}
+
+/** Whether a configured folder (`"Daily"`, `"/Daily/"`, `""` = the root) is the tree folder `path`. */
+function sameFolder(configured: string, path: string): boolean {
+  // Case-insensitive like the file system (and the daily-note lookup).
+  return configured.replace(/^\/+|\/+$/g, "").toLowerCase() === path.toLowerCase();
 }
 
 export let app: App;
