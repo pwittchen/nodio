@@ -110,6 +110,13 @@ describe("activity grid", () => {
     expect(labels).toEqual(["Aug", "Sep", "Oct", "Nov", "Dec"]);
   });
 
+  it("leaves out the first column's month when the next one starts a column later", () => {
+    // 112 days to 2026-12-14 start on Mon 2026-08-24; September begins in the second column.
+    const labels = activityMonths(activityGrid(days("2026-12-14", 112)));
+    expect(labels.slice(0, 2)).toEqual([null, "Sep"]);
+    expect(labels.filter(Boolean)).toEqual(["Sep", "Oct", "Nov", "Dec"]);
+  });
+
   it("maps counts to 0–4 levels", () => {
     expect(activityLevel(0, 10)).toBe(0);
     expect(activityLevel(1, 10)).toBe(1);

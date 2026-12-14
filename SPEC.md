@@ -759,7 +759,9 @@ their order are configurable (`[home] widgets`, reorder by drag in Settings):
 - **Stats** — tiles: notes, folders, words, images, tables, charts; reading time total.
 - **Activity** — a 16-week grid (GitHub-style squares, one per day) of notes modified per day,
   from file modification times (and, in git repos, commit dates of `.md` files from the last
-  16 weeks of local history). Hover shows the day and count; click lists those notes.
+  16 weeks of local history). Month labels mark the column where each month begins (the
+  first column's month is left out when the next one begins right after it). Hover shows the
+  day and count; click lists those notes.
 - **Folders** — horizontal bar chart of note count per top-level folder.
 - **Git** (only in repositories) — branch, remote, uncommitted changes, last commit.
 

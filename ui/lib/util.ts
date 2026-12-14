@@ -170,7 +170,7 @@ export function activityLevel(count: number, max: number): number {
  */
 export function activityMonths(weeks: (ActivityDay | null)[][]): (string | null)[] {
   let last = -1;
-  return weeks.map((week, i) => {
+  const labels = weeks.map((week, i) => {
     const firstOfMonth = week.find((d) => d !== null && d.date.endsWith("-01"));
     const pick = firstOfMonth ?? (i === 0 ? week.find((d) => d !== null) : undefined);
     if (!pick) return null;
@@ -179,6 +179,10 @@ export function activityMonths(weeks: (ActivityDay | null)[][]): (string | null)
     last = m;
     return MONTHS[m];
   });
+  // A label is wider than one column: the first column's month (it may start mid-month) is
+  // left out when the next month begins right after it, as on GitHub.
+  for (let i = 0; i + 1 < labels.length; i++) if (labels[i] && labels[i + 1]) labels[i] = null;
+  return labels;
 }
 
 export interface Debounced<A extends unknown[]> {
