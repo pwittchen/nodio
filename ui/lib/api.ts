@@ -15,7 +15,7 @@ export type Mode = "system" | "light" | "dark";
 
 export interface Config {
   workspace: { path: string; recent: string[] };
-  home: { screen: HomeScreen; note: string; widgets: HomeWidget[] };
+  home: { screen: HomeScreen; note: string; widgets: HomeWidget[]; beside: HomeWidget[]; below: HomeWidget[] };
   ui: {
     theme: string;
     mode: Mode;

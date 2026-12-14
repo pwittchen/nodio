@@ -734,8 +734,24 @@ A single scrollable column (max 880px wide, centered), a header greeting by the 
 "Good morning" (5:00–11:59), "Good afternoon" (12:00–17:59), "Good evening" (18:00–4:59;
 checked each minute) — over a muted line with the workspace name and its size
 ("nodio · 214 notes · 38 folders · 52,310 words"),
-then **widgets**, each a borderless section with a small uppercase muted heading. Widgets and
-their order are configurable (`[home] widgets`, reorder by drag in Settings):
+then **widgets**, each a borderless section with a small uppercase muted heading. Which widgets
+show is set in Settings (checkboxes, `[home] widgets`); they are arranged on the home screen
+itself in rows of columns, each column a stack of widgets. Hovering a widget shows a drag
+handle (grip icon) left of its heading and a remove button (`×`) right of it. Dragging a widget
+by its handle:
+- onto another widget's left or right quarter puts it in a column of its own beside that
+  widget's column, in the same row (`[home] beside`);
+- onto the rest of a widget puts it above or below that widget — in its column when the row has
+  several columns (`[home] below`), else in a row of its own;
+- onto the free space under a shorter column (e.g. beside a tall Recent) stacks it at the
+  bottom of that column, so several widgets can sit beside one;
+- onto the space between rows (or after the last one) puts it in a row of its own.
+
+An accent line shows where it will land; `Esc` cancels. Columns in one row share its width and
+wrap below each other when the column is too narrow (under ~240px each); a column left alone in
+its row becomes one row per widget. The remove button asks every time ("Remove “Tasks” from
+the home screen?", Remove / Cancel) before hiding the widget; Settings shows it again. A widget
+turned on in Settings starts a row of its own at the end.
 
 - **Today** — today's date (weekday, day, month, year) in the system's locale and the current
   time on a 24-hour clock (`HH:MM`, ticking each minute). Off by default.
@@ -1298,6 +1314,8 @@ recent = []                      # last 5 workspaces
 screen = "summary"               # "summary" | "last_note" | "library" | "note"
 note = ""                        # for screen = "note", relative to the workspace
 widgets = ["recent", "tasks", "stats", "activity"]   # + "today", "weather", "pinned", "folders", "git"
+beside = []                      # widgets starting a column right of the one before them (same row)
+below = []                       # widgets stacked under the one before them (same column)
 
 [ui]
 theme = "nodio"

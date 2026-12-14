@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api, type Access, type Config, type HomeWidget, type Mode } from "../lib/api";
+  import { fromLayout, removeWidget, toLayout } from "../lib/homeLayout";
   import type { IconName } from "../lib/icons";
   import { app, type SettingsTab } from "../lib/stores.svelte";
   import { BUILTIN_THEME } from "../lib/theme";
@@ -33,14 +34,9 @@
   let body: HTMLElement | undefined = $state();
   let inner: HTMLElement | undefined = $state();
   let showToken = $state(false);
-  let dragWidget = $state<HomeWidget | null>(null);
   const c = $derived(app.config);
   const themes = $derived([BUILTIN_THEME, ...app.themes.filter((t) => t !== BUILTIN_THEME)]);
   const fontChoice = $derived(c.editor.font_family === "mono" || c.editor.font_family === "system" ? c.editor.font_family : "custom");
-  const widgetOrder = $derived([
-    ...c.home.widgets,
-    ...WIDGETS.map((w) => w.id).filter((id) => !c.home.widgets.includes(id)),
-  ]);
 
   // Sized to its content, like zora's Settings: switching tabs (or a list growing) makes the
   // panel glide to its new height and stay centred instead of jumping. It scrolls only when the
@@ -89,59 +85,14 @@
     return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
   }
 
+  /** Shows or hides a summary widget; a shown one starts a row of its own at the end. They are
+   *  arranged by dragging on the home screen. */
   function toggleWidget(id: HomeWidget, on: boolean) {
-    const list = c.home.widgets.filter((w) => w !== id);
-    if (on) {
-      const order = widgetOrder;
-      const result = order.filter((w) => w === id || list.includes(w));
-      app.config.home.widgets = result;
-    } else app.config.home.widgets = list;
+    let layout = removeWidget(toLayout(c.home.widgets, c.home.beside ?? [], c.home.below ?? []), id);
+    if (on) layout = [...layout, [[id]]];
+    app.config.home = { ...app.config.home, ...fromLayout(layout) };
     changed();
     app.refreshHome();
-  }
-
-  /* Reordering uses pointer events, not HTML5 drag and drop: in the app's webview native
-     drag handling (Tauri's file drops) and WebKit's rules for dragging from a label made
-     the list undraggable. */
-  let dragStart: { id: HomeWidget; x: number; y: number; moved: boolean } | null = null;
-
-  function widgetPointerDown(e: PointerEvent, id: HomeWidget) {
-    if (e.button !== 0 || !c.home.widgets.includes(id)) return;
-    if ((e.target as HTMLElement).closest("input")) return;
-    dragStart = { id, x: e.clientX, y: e.clientY, moved: false };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  }
-
-  function widgetPointerMove(e: PointerEvent) {
-    if (!dragStart) return;
-    if (!dragStart.moved) {
-      if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 4) return;
-      dragStart.moved = true;
-      dragWidget = dragStart.id;
-    }
-    e.preventDefault();
-    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-widget]");
-    const target = over?.dataset.widget as HomeWidget | undefined;
-    if (!target || target === dragStart.id || !c.home.widgets.includes(target)) return;
-    const order = c.home.widgets.filter((w) => w !== dragStart!.id);
-    const from = c.home.widgets.indexOf(dragStart.id);
-    const to = c.home.widgets.indexOf(target);
-    order.splice(order.indexOf(target) + (from < to ? 1 : 0), 0, dragStart.id);
-    app.config.home.widgets = order;
-  }
-
-  function widgetPointerUp(e: PointerEvent) {
-    if (!dragStart) return;
-    const moved = dragStart.moved;
-    dragStart = null;
-    dragWidget = null;
-    (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
-    if (!moved) return;
-    changed();
-    // The pointerup's click would otherwise toggle the row's checkbox through its label.
-    const swallow = (ev: MouseEvent) => ev.preventDefault();
-    window.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
   }
 
   function close() {
@@ -380,24 +331,15 @@
           </div>
         {/if}
         <div class="row column">
-          <span>Summary widgets <span class="muted small">— drag to reorder</span></span>
+          <span>Summary widgets</span>
           <ul class="widgets">
-            {#each widgetOrder as id (id)}
-              {@const on = c.home.widgets.includes(id)}
-              <li
-                data-widget={id}
-                class:on
-                class:dragging={dragWidget === id}
-                onpointerdown={(e) => widgetPointerDown(e, id)}
-                onpointermove={widgetPointerMove}
-                onpointerup={widgetPointerUp}
-                onpointercancel={widgetPointerUp}
-              >
-                <span class="grip" aria-hidden="true">⋮⋮</span>
-                <label><input type="checkbox" checked={on} onchange={(e) => toggleWidget(id, (e.currentTarget as HTMLInputElement).checked)} />{WIDGETS.find((w) => w.id === id)?.label}</label>
+            {#each WIDGETS as w (w.id)}
+              <li>
+                <label><input type="checkbox" checked={c.home.widgets.includes(w.id)} onchange={(e) => toggleWidget(w.id, (e.currentTarget as HTMLInputElement).checked)} />{w.label}</label>
               </li>
             {/each}
           </ul>
+          <span class="muted small">Drag a widget by its handle on the home screen to reorder it or place it beside another one.</span>
         </div>
         <div class="row">
           <label for="rename-title">Name new notes from their first heading</label>
@@ -996,26 +938,10 @@
     background: var(--hover);
   }
 
-  .widgets li.on {
-    cursor: grab;
-    touch-action: none;
-  }
-
-  .widgets li.dragging {
-    opacity: 0.5;
-    cursor: grabbing;
-  }
-
   .widgets label {
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-
-  .grip {
-    color: var(--text-muted);
-    font-size: 10px;
-    letter-spacing: -2px;
   }
 
   .perms {

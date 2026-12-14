@@ -37,6 +37,8 @@ export const icons = {
   grid: `<rect x="2.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="2.25" width="4.5" height="4.5" rx="1"/><rect x="2.25" y="9.25" width="4.5" height="4.5" rx="1"/><rect x="9.25" y="9.25" width="4.5" height="4.5" rx="1"/>`,
   list: `<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.75" cy="4" r=".6" fill="currentColor"/><circle cx="2.75" cy="8" r=".6" fill="currentColor"/><circle cx="2.75" cy="12" r=".6" fill="currentColor"/>`,
   more: `<circle cx="3.5" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r=".9" fill="currentColor" stroke="none"/>`,
+  // Drag handle: two columns of three dots (home widgets).
+  grip: `<circle cx="6" cy="3.75" r=".9" fill="currentColor" stroke="none"/><circle cx="10" cy="3.75" r=".9" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="6" cy="12.25" r=".9" fill="currentColor" stroke="none"/><circle cx="10" cy="12.25" r=".9" fill="currentColor" stroke="none"/>`,
   close: `<path d="M4 4l8 8M12 4l-8 8"/>`,
   check: `<path d="M3.25 8.5 6.5 11.5l6.25-7"/>`,
   sliders: `<path d="M1.75 4.5h7M12.5 4.5h1.75M1.75 11.5h1.75M7 11.5h7.25"/><circle cx="10.75" cy="4.5" r="1.75"/><circle cx="5.25" cy="11.5" r="1.75"/>`,

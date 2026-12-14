@@ -132,7 +132,7 @@ export interface MenuRequest {
 export function defaultConfig(): Config {
   return {
     workspace: { path: "", recent: [] },
-    home: { screen: "summary", note: "", widgets: ["recent", "tasks", "stats", "activity"] },
+    home: { screen: "summary", note: "", widgets: ["recent", "tasks", "stats", "activity"], beside: [], below: [] },
     ui: {
       theme: "nodio",
       mode: "system",

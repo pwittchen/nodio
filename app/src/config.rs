@@ -36,6 +36,12 @@ pub struct HomeCfg {
     pub screen: String,
     pub note: String,
     pub widgets: Vec<String>,
+    /// Widgets starting a column to the right of the widget before them in `widgets`, in the
+    /// same row (arranged by drag on the home screen).
+    pub beside: Vec<String>,
+    /// Widgets stacked under the widget before them in `widgets`, in the same column. Widgets in
+    /// neither list start a row of their own.
+    pub below: Vec<String>,
 }
 
 impl Default for HomeCfg {
@@ -46,6 +52,8 @@ impl Default for HomeCfg {
             widgets: ["recent", "tasks", "stats", "activity"]
                 .map(String::from)
                 .to_vec(),
+            beside: Vec::new(),
+            below: Vec::new(),
         }
     }
 }

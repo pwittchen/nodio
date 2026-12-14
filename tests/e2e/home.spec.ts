@@ -120,3 +120,70 @@ test("the Weather widget shows the current weather when enabled", async ({ page 
   await expect(weather).toContainText("Lisbon");
   await expect(weather.locator("svg.icon")).toBeVisible();
 });
+
+test("home widgets are arranged by dragging their handles: side by side, stacked, in rows", async ({ page }) => {
+  // Tall enough for every widget: no autoscroll moving them under the pointer.
+  await page.setViewportSize({ width: 1400, height: 1600 });
+  await openApp(page);
+  const home = page.getByTestId("home-summary");
+  const layout = () =>
+    page.evaluate(async () => {
+      const { app } = await import("/lib/stores.svelte.ts");
+      const h = app.config.home;
+      return { widgets: [...h.widgets], beside: [...h.beside], below: [...h.below] };
+    });
+  const box = async (name: string) => (await home.locator(`[data-home-widget="${name}"]`).boundingBox())!;
+  const drag = async (name: string, to: { x: number; y: number }) => {
+    const cell = home.locator(`[data-home-widget="${name}"]`);
+    await cell.hover();
+    const grip = (await cell.getByRole("button", { name: `Move ${name[0].toUpperCase()}${name.slice(1)}`, exact: true }).boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await expect(home.locator(".drop-line")).toBeVisible();
+    await page.mouse.up();
+  };
+
+  // Onto the right quarter of Recent: Stats gets a column beside it, in the same row.
+  let r = await box("recent");
+  await drag("stats", { x: r.x + r.width * 0.9, y: r.y + r.height / 2 });
+  expect(await layout()).toEqual({ widgets: ["recent", "stats", "tasks", "activity"], beside: ["stats"], below: [] });
+  r = await box("recent");
+  const s = await box("stats");
+  expect(s.x).toBeGreaterThan(r.x + r.width);
+  expect(Math.abs(s.y - r.y)).toBeLessThan(2);
+
+  // Into the free space under Stats (Recent is taller): Activity is stacked below Stats.
+  await drag("activity", { x: s.x + s.width / 2, y: s.y + s.height + 80 });
+  expect(await layout()).toEqual({ widgets: ["recent", "stats", "activity", "tasks"], beside: ["stats"], below: ["activity"] });
+  const a = await box("activity");
+  expect(Math.abs(a.x - s.x)).toBeLessThan(2);
+  expect(a.y).toBeLessThan(r.y + r.height);
+
+  // Into the space after the last row: Recent gets a row of its own; the column left alone
+  // in its row becomes rows.
+  const gap = (await home.locator("[data-home-gap]").last().boundingBox())!;
+  await drag("recent", { x: gap.x + gap.width / 2, y: gap.y + gap.height / 2 });
+  expect(await layout()).toEqual({ widgets: ["stats", "activity", "tasks", "recent"], beside: [], below: [] });
+});
+
+test("a home widget is removed with its x button after confirming", async ({ page }) => {
+  await openApp(page);
+  const home = page.getByTestId("home-summary");
+  const tasks = home.locator('[data-home-widget="tasks"]');
+  const dialog = page.getByRole("alertdialog", { name: "Remove “Tasks” from the home screen?" });
+  await tasks.hover();
+  await tasks.getByRole("button", { name: "Remove Tasks" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(tasks).toBeVisible();
+
+  await tasks.hover();
+  await tasks.getByRole("button", { name: "Remove Tasks" }).click();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(tasks).toHaveCount(0);
+  const widgets = await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    return [...app.config.home.widgets];
+  });
+  expect(widgets).toEqual(["recent", "stats", "activity"]);
+});
