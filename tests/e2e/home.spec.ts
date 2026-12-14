@@ -121,6 +121,37 @@ test("the Weather widget shows the current weather when enabled", async ({ page 
   await expect(weather.locator("svg.icon")).toBeVisible();
 });
 
+test("the Daily Note widget creates today's note and then shows its tasks", async ({ page }) => {
+  await openApp(page);
+  const home = page.getByTestId("home-summary");
+  await expect(home.getByTestId("daily-widget")).toHaveCount(0);
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.home.widgets = ["daily", ...app.config.home.widgets];
+  });
+  await expect(home.getByRole("heading", { name: "Daily Note" })).toBeVisible();
+  const daily = home.getByTestId("daily-widget");
+  await expect(daily).toContainText("No note for today yet.");
+  await daily.getByRole("button", { name: "Create Today’s Note" }).click();
+  await expect(page.getByTestId("home-summary")).toHaveCount(0);
+
+  // Back home with a task in the note: it shows, checkable.
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    const { api } = await import("/lib/api.ts");
+    const path = app.currentPath!;
+    await app.goHome();
+    await api.writeNote(path, (await api.readNote(path)) + "- [ ] Water the plants\n");
+    await app.refreshHome();
+  });
+  const today = new Date();
+  const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  await expect(daily.getByRole("button", { name: iso })).toBeVisible();
+  await expect(daily).toContainText("1 open · 0 done");
+  await daily.getByRole("checkbox").check();
+  await expect(daily).toContainText("0 open · 1 done");
+});
+
 test("home widgets are arranged by dragging their handles: side by side, stacked, in rows", async ({ page }) => {
   // Tall enough for every widget: no autoscroll moving them under the pointer.
   await page.setViewportSize({ width: 1400, height: 1600 });

@@ -899,21 +899,70 @@ pub struct HomeData {
     activity: Vec<ActivityDay>,
     folders_chart: Vec<FolderCount>,
     git: Option<crate::git::GitInfo>,
+    daily: DailyInfo,
+}
+
+/// The Daily Note widget (SPEC §7.1): today's daily note, when it exists, and the one before it.
+#[derive(Serialize)]
+pub struct DailyInfo {
+    /// Today, `YYYY-MM-DD`.
+    date: String,
+    /// Today's note, when it exists.
+    note: Option<NoteMeta>,
+    /// Its tasks: open first, then done.
+    tasks: Vec<nodio_core::index::TaskItem>,
+    /// The latest daily note before today.
+    previous: Option<NoteMeta>,
 }
 
 #[tauri::command]
 pub async fn home_data(state: State<'_, AppState>) -> Res<HomeData> {
     let ws = state.ws()?;
-    let templates = templates_prefix(&state.config());
-    tauri::async_runtime::spawn_blocking(move || compute_home(&ws, templates.as_deref()))
+    let cfg = state.config();
+    let templates = templates_prefix(&cfg);
+    let daily = config::NotesCfg::folder(&cfg.notes.daily_folder);
+    tauri::async_runtime::spawn_blocking(move || compute_home(&ws, templates.as_deref(), &daily))
         .await
         .map_err(|e| e.to_string())
 }
 
-fn compute_home(ws: &workspace::Workspace, templates: Option<&str>) -> HomeData {
+/// Today's daily note and the latest one before it among `paths` (SPEC §4.8: `<folder>/<date>.md`,
+/// matched case-insensitively), as workspace paths.
+fn daily_notes<'a>(
+    paths: impl Iterator<Item = &'a str>,
+    folder: &str,
+    today: &str,
+) -> (Option<&'a str>, Option<&'a str>) {
+    let (mut current, mut previous) = (None, None::<(&str, &str)>);
+    for p in paths {
+        let (dir, name) = p.rsplit_once('/').unwrap_or(("", p));
+        let Some(date) = name
+            .get(..name.len().saturating_sub(3))
+            .filter(|_| name.to_ascii_lowercase().ends_with(".md"))
+        else {
+            continue;
+        };
+        if !nodio_core::links::same_path(dir, folder) || !nodio_core::templates::is_date(date) {
+            continue;
+        }
+        if date == today {
+            current = Some(p);
+        } else if date < today && previous.is_none_or(|(d, _)| date > d) {
+            previous = Some((date, p));
+        }
+    }
+    (current, previous.map(|(_, p)| p))
+}
+
+fn compute_home(
+    ws: &workspace::Workspace,
+    templates: Option<&str>,
+    daily_folder: &str,
+) -> HomeData {
     use chrono::{Duration, Local, NaiveDate, TimeZone};
     let git = crate::git::status(&ws.root);
     let today = Local::now().date_naive();
+    let today_iso = today.format("%Y-%m-%d").to_string();
     let first = today - Duration::days(111);
     let since_ms = Local
         .from_local_datetime(&first.and_hms_opt(0, 0, 0).unwrap_or_default())
@@ -947,6 +996,12 @@ fn compute_home(ws: &workspace::Workspace, templates: Option<&str>) -> HomeData 
             activity: Vec::new(),
             folders_chart: Vec::new(),
             git,
+            daily: DailyInfo {
+                date: today_iso,
+                note: None,
+                tasks: Vec::new(),
+                previous: None,
+            },
         };
     };
     let notes: Vec<&NoteEntry> = idx.notes.values().collect();
@@ -956,6 +1011,23 @@ fn compute_home(ws: &workspace::Workspace, templates: Option<&str>) -> HomeData 
     let mut all_tasks = idx.tasks(TaskFilter::All, None);
     all_tasks.retain(|t| !in_templates(templates, &t.path));
     let tasks_open = all_tasks.iter().filter(|t| !t.checked).count();
+    let (daily_path, previous_daily) = daily_notes(
+        idx.notes.keys().map(String::as_str),
+        daily_folder,
+        &today_iso,
+    );
+    let mut daily_tasks: Vec<nodio_core::index::TaskItem> = all_tasks
+        .iter()
+        .filter(|t| Some(t.path.as_str()) == daily_path)
+        .cloned()
+        .collect();
+    daily_tasks.sort_by_key(|t| (t.checked, t.line));
+    let daily = DailyInfo {
+        date: today_iso,
+        note: daily_path.and_then(|p| idx.notes.get(p)).map(note_meta),
+        tasks: daily_tasks,
+        previous: previous_daily.and_then(|p| idx.notes.get(p)).map(note_meta),
+    };
     let day_of = |ms: i64| {
         Local
             .timestamp_millis_opt(ms)
@@ -1027,6 +1099,7 @@ fn compute_home(ws: &workspace::Workspace, templates: Option<&str>) -> HomeData 
         activity,
         folders_chart,
         git,
+        daily,
     }
 }
 
@@ -1396,6 +1469,36 @@ pub fn hide_window(window: tauri::WebviewWindow, state: State<AppState>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn daily_notes_finds_today_and_the_one_before() {
+        let paths = [
+            "Daily/2026-12-10.md",
+            "daily/2026-12-12.MD",
+            "Daily/2026-12-14.md",
+            "Daily/2026-12-15.md",
+            "Daily/Notes.md",
+            "Other/2026-12-13.md",
+            "Daily/sub/2026-12-13.md",
+        ];
+        let found = daily_notes(paths.into_iter(), "Daily", "2026-12-14");
+        assert_eq!(
+            found,
+            (Some("Daily/2026-12-14.md"), Some("daily/2026-12-12.MD"))
+        );
+        assert_eq!(
+            daily_notes(paths.into_iter(), "Daily", "2026-12-11"),
+            (None, Some("Daily/2026-12-10.md"))
+        );
+        assert_eq!(
+            daily_notes(
+                ["2026-12-14.md", "Daily/2026-12-13.md"].into_iter(),
+                "",
+                "2026-12-14"
+            ),
+            (Some("2026-12-14.md"), None)
+        );
+    }
 
     #[test]
     fn diff_patches() {

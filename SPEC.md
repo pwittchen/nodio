@@ -762,6 +762,13 @@ turned on in Settings starts a row of its own at the end.
   (ipwho.is); the conditions come from Open-Meteo (no account, no key; refreshed every 20
   minutes). °F in locales that use it, else °C. Offline, it says "Weather unavailable" (or
   keeps the last reading). Off by default.
+- **Daily Note** — today's daily note (4.8): its title (click opens it) with its open / done
+  task counts, then up to 8 of its tasks — open first, then done — each checkbox clickable as
+  in Tasks (`N more` opens the note); a note without tasks shows its first lines instead.
+  Without a note for today: "No note for today yet." and **Create Today’s Note** (as
+  `⌘⇧T`). Below, **Previous:** the latest earlier daily note, with its open task count. Daily
+  notes are the `YYYY-MM-DD.md` files of the daily folder; at midnight the widget moves on to
+  the new day. Off by default.
 - **Recent** — the 8 most recently modified notes: title, folder, relative time, first line
   excerpt. Click opens.
 - **Pinned** — pinned notes as compact cards.
@@ -1315,7 +1322,7 @@ recent = []                      # last 5 workspaces
 [home]
 screen = "summary"               # "summary" | "last_note" | "library" | "note"
 note = ""                        # for screen = "note", relative to the workspace
-widgets = ["recent", "tasks", "stats", "activity"]   # + "today", "weather", "pinned", "folders", "git"
+widgets = ["recent", "tasks", "stats", "activity"]   # + "today", "weather", "daily", "pinned", "folders", "git"
 beside = []                      # widgets starting a column right of the one before them (same row)
 below = []                       # widgets stacked under the one before them (same column)
 

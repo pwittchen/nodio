@@ -21,6 +21,7 @@
   const WIDGETS: { id: HomeWidget; label: string }[] = [
     { id: "today", label: "Today" },
     { id: "weather", label: "Weather" },
+    { id: "daily", label: "Daily Note" },
     { id: "recent", label: "Recent" },
     { id: "pinned", label: "Pinned" },
     { id: "tasks", label: "Tasks" },

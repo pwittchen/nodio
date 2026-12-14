@@ -10,7 +10,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 // ───────────────────────────── configuration (SPEC §12) ─────────────────────────────
 
 export type HomeScreen = "summary" | "last_note" | "library" | "note";
-export type HomeWidget = "today" | "weather" | "recent" | "pinned" | "tasks" | "stats" | "activity" | "folders" | "git";
+export type HomeWidget = "today" | "weather" | "daily" | "recent" | "pinned" | "tasks" | "stats" | "activity" | "folders" | "git";
 export type Mode = "system" | "light" | "dark";
 
 export interface Config {
@@ -345,6 +345,15 @@ export interface HomeData {
   activity: ActivityDay[]; // 16 weeks = 112 days, oldest first, ending today
   folders_chart: { name: string; count: number }[];
   git: GitInfo | null;
+  daily: DailyInfo;
+}
+
+/** The Daily Note widget: today's daily note (SPEC §4.8), when it exists, and the one before it. */
+export interface DailyInfo {
+  date: string; // today, YYYY-MM-DD
+  note: NoteMeta | null;
+  tasks: TaskItem[]; // the note's tasks, open first
+  previous: NoteMeta | null;
 }
 
 /** A file's git status in the tree (as in kayet): added / untracked, modified (staged or not,

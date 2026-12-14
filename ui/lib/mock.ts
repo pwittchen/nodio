@@ -958,6 +958,7 @@ export function installMock(): MockBackend {
       return out;
     },
     home_data: (): HomeData => {
+      const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       const ns = notes();
       const ts = tasks().filter((t) => !isTemplate(t.path));
       const activity: ActivityDay[] = [];
@@ -965,7 +966,7 @@ export function installMock(): MockBackend {
       today.setHours(0, 0, 0, 0);
       for (let d = 111; d >= 0; d--) {
         const day = new Date(today.getTime() - d * DAY);
-        const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+        const iso = isoDay(day);
         const touched = ns.filter((n) => {
           const m = new Date(n.modified);
           m.setHours(0, 0, 0, 0);
@@ -996,6 +997,18 @@ export function installMock(): MockBackend {
         activity,
         folders_chart: [...top.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
         git,
+        daily: (() => {
+          const dir = config.notes.daily_folder.replace(/^\/+|\/+$/g, "").toLowerCase();
+          const date = isoDay(today);
+          const daily = ns
+            .map((n) => ({ n, m: /^(?:(.*)\/)?(\d{4}-\d{2}-\d{2})\.md$/i.exec(n.path) }))
+            .filter((d) => d.m && (d.m[1] ?? "").toLowerCase() === dir)
+            .map((d) => ({ note: d.n, date: d.m![2] }));
+          const note = daily.find((d) => d.date === date)?.note ?? null;
+          const previous = daily.filter((d) => d.date < date).sort((a, b) => b.date.localeCompare(a.date))[0]?.note ?? null;
+          const own = note ? ts.filter((t) => t.path === note.path).sort((a, b) => Number(a.checked) - Number(b.checked) || a.line - b.line) : [];
+          return { date, note, tasks: own, previous };
+        })(),
       };
     },
     list_tasks: (a) => tasks().filter((t) => !isTemplate(t.path) && (a.status === "all" || (a.status === "done") === t.checked)),

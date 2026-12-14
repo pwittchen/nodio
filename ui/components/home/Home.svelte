@@ -5,6 +5,7 @@
   import { formatCount, greeting, plainInline, plural, relativeTime } from "../../lib/util";
   import Icon from "../Icon.svelte";
   import ActivityGrid from "./ActivityGrid.svelte";
+  import DailyNote from "./DailyNote.svelte";
   import Today from "./Today.svelte";
   import Weather from "./Weather.svelte";
 
@@ -19,6 +20,7 @@
   const LABELS: Record<HomeWidget, string> = {
     today: "Today",
     weather: "Weather",
+    daily: "Daily Note",
     recent: "Recent",
     pinned: "Pinned",
     tasks: "Tasks",
@@ -235,6 +237,11 @@
     <section class="widget">
       <h2 class="section-label">Weather</h2>
       <Weather />
+    </section>
+  {:else if w === "daily"}
+    <section class="widget">
+      <h2 class="section-label">Daily Note</h2>
+      <DailyNote daily={data.daily} />
     </section>
   {:else if w === "recent"}
     <section class="widget">
