@@ -760,7 +760,8 @@ turned on in Settings starts a row of its own at the end.
 - **Weather** — the current conditions: a line icon, the temperature, a short label, today's
   high / low and the city. The location is approximate, from the public IP address
   (ipwho.is); the conditions come from Open-Meteo (no account, no key; refreshed every 20
-  minutes). °F in locales that use it, else °C. Offline, it says "Weather unavailable" (or
+  minutes). In °C by default; **Settings → General → Temperature unit** (shown while the
+  widget is on) switches it to °F. Offline, it says "Weather unavailable" (or
   keeps the last reading). Off by default.
 - **Daily Note** — today's daily note (4.8): its title (click opens it) with its open / done
   task counts, then up to 8 of its tasks — open first, then done — each checkbox clickable as
@@ -1325,6 +1326,7 @@ note = ""                        # for screen = "note", relative to the workspac
 widgets = ["recent", "tasks", "stats", "activity"]   # + "today", "weather", "daily", "pinned", "folders", "git"
 beside = []                      # widgets starting a column right of the one before them (same row)
 below = []                       # widgets stacked under the one before them (same column)
+temperature_unit = "celsius"     # Weather widget: "celsius" | "fahrenheit"
 
 [ui]
 theme = "nodio"

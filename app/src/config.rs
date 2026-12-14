@@ -42,6 +42,8 @@ pub struct HomeCfg {
     /// Widgets stacked under the widget before them in `widgets`, in the same column. Widgets in
     /// neither list start a row of their own.
     pub below: Vec<String>,
+    /// Weather widget temperatures: `"celsius"` | `"fahrenheit"`.
+    pub temperature_unit: String,
 }
 
 impl Default for HomeCfg {
@@ -54,6 +56,7 @@ impl Default for HomeCfg {
                 .to_vec(),
             beside: Vec::new(),
             below: Vec::new(),
+            temperature_unit: "celsius".into(),
         }
     }
 }

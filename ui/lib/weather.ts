@@ -22,18 +22,6 @@ export function condition(code: number, isDay: boolean): Condition {
   return { label: "Cloudy", icon: "cloud" };
 }
 
-/** Regions that use Fahrenheit. */
-const FAHRENHEIT = new Set(["US", "LR", "MM", "BS", "BZ", "KY", "PW", "FM", "MH"]);
-
-export function usesFahrenheit(locale: string): boolean {
-  try {
-    const region = new Intl.Locale(locale).maximize().region;
-    return region !== undefined && FAHRENHEIT.has(region);
-  } catch {
-    return false;
-  }
-}
-
 /** Rounded temperature, e.g. "18°", from °C in the given unit. */
 export function degrees(celsius: number, fahrenheit: boolean): string {
   const v = Math.round(fahrenheit ? (celsius * 9) / 5 + 32 : celsius);

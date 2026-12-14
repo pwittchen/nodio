@@ -119,6 +119,12 @@ test("the Weather widget shows the current weather when enabled", async ({ page 
   await expect(weather).toContainText("Partly cloudy");
   await expect(weather).toContainText("Lisbon");
   await expect(weather.locator("svg.icon")).toBeVisible();
+  await expect(weather.locator(".temp")).toHaveText("18°");
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.home.temperature_unit = "fahrenheit";
+  });
+  await expect(weather.locator(".temp")).toHaveText("64°");
 });
 
 test("the Daily Note widget creates today's note and then shows its tasks", async ({ page }) => {

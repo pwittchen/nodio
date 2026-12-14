@@ -342,6 +342,16 @@
           </ul>
           <span class="muted small">Drag a widget by its handle on the home screen to reorder it or place it beside another one.</span>
         </div>
+        {#if c.home.widgets.includes("weather")}
+          <div class="row">
+            <span>Temperature unit</span>
+            <div class="seg" role="radiogroup" aria-label="Temperature unit">
+              {#each [["celsius", "°C"], ["fahrenheit", "°F"]] as const as [u, label] (u)}
+                <button role="radio" aria-checked={c.home.temperature_unit === u} class:on={c.home.temperature_unit === u} onclick={() => set("home", "temperature_unit", u)}>{label}</button>
+              {/each}
+            </div>
+          </div>
+        {/if}
         <div class="row">
           <label for="rename-title">Name new notes from their first heading</label>
           <input id="rename-title" type="checkbox" class="switch" checked={c.notes.rename_from_title} onchange={(e) => set("notes", "rename_from_title", (e.currentTarget as HTMLInputElement).checked)} />

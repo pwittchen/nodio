@@ -10,12 +10,21 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 // ───────────────────────────── configuration (SPEC §12) ─────────────────────────────
 
 export type HomeScreen = "summary" | "last_note" | "library" | "note";
+export type TemperatureUnit = "celsius" | "fahrenheit";
 export type HomeWidget = "today" | "weather" | "daily" | "recent" | "pinned" | "tasks" | "stats" | "activity" | "folders" | "git";
 export type Mode = "system" | "light" | "dark";
 
 export interface Config {
   workspace: { path: string; recent: string[] };
-  home: { screen: HomeScreen; note: string; widgets: HomeWidget[]; beside: HomeWidget[]; below: HomeWidget[] };
+  home: {
+    screen: HomeScreen;
+    note: string;
+    widgets: HomeWidget[];
+    beside: HomeWidget[];
+    below: HomeWidget[];
+    /** Weather widget temperatures. */
+    temperature_unit: TemperatureUnit;
+  };
   ui: {
     theme: string;
     mode: Mode;

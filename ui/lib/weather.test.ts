@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { condition, degrees, usesFahrenheit } from "./weather";
+import { condition, degrees } from "./weather";
 
 describe("weather", () => {
   it("maps WMO codes to conditions", () => {
@@ -11,13 +11,6 @@ describe("weather", () => {
     expect(condition(75, true).icon).toBe("snow");
     expect(condition(96, true).icon).toBe("storm");
     expect(condition(999, true).icon).toBe("cloud");
-  });
-
-  it("picks the unit from the locale", () => {
-    expect(usesFahrenheit("en-US")).toBe(true);
-    expect(usesFahrenheit("en")).toBe(true);
-    expect(usesFahrenheit("en-GB")).toBe(false);
-    expect(usesFahrenheit("pl-PL")).toBe(false);
   });
 
   it("formats rounded degrees", () => {

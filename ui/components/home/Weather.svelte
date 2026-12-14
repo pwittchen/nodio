@@ -1,7 +1,8 @@
 <script lang="ts">
   /** Weather widget: current conditions at the Mac's approximate location. */
   import { api, type Weather } from "../../lib/api";
-  import { condition, degrees, usesFahrenheit } from "../../lib/weather";
+  import { condition, degrees } from "../../lib/weather";
+  import { app } from "../../lib/stores.svelte";
   import Icon from "../Icon.svelte";
 
   /** How often the weather is asked for again (the backend caches it, too). */
@@ -29,7 +30,7 @@
     };
   });
 
-  const fahrenheit = usesFahrenheit(navigator.language);
+  const fahrenheit = $derived(app.config.home.temperature_unit === "fahrenheit");
   const sky = $derived(weather ? condition(weather.code, weather.is_day) : null);
 </script>
 
