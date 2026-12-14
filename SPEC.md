@@ -653,7 +653,9 @@ Three regions, left to right:
   a valid signature from the same Developer ID team as the running app and replaces the running
   `nodio.app` with it (asking for an administrator password if its folder isn't writable; the
   old app is restored if that fails). nodio then saves the open note (or asks, with autosave
-  off) and restarts; if that is cancelled, the new version starts next time.
+  off) and restarts; if that is cancelled, the new version starts next time. The restart is
+  in place: nodio quits first and the new version opens once it has exited, so only one nodio
+  runs and the Dock shows a single icon.
 - When nodio can't update itself (unsigned build, run from a disk image or a translocated copy,
   no `.dmg` for its architecture) the release page opens in the browser instead; when the
   install fails, a dialog offers the release page.

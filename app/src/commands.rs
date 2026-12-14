@@ -1366,7 +1366,7 @@ pub async fn install_update() -> Res<crate::update::InstallOutcome> {
 #[tauri::command]
 pub fn restart_app(app: AppHandle, state: State<AppState>) {
     state.save_config();
-    app.request_restart();
+    crate::update::relaunch(&app);
 }
 
 /// The window's close button hides the window instead of quitting (SPEC §5.13); the Dock icon,

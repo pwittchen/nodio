@@ -257,6 +257,52 @@ fn parse_team(details: &str) -> Option<String> {
         .map(String::from)
 }
 
+/// Quits nodio and starts it again from its bundle — after an update, the new version.
+///
+/// Tauri's own restart runs `open -n` while this process is still alive, so for a moment two
+/// instances run and the Dock shows two nodio icons (the old one's bundle is already gone).
+/// Instead a detached shell waits until this process has exited and only then opens the
+/// bundle, so the new version is the only nodio, in the Dock's own nodio tile. Outside a
+/// bundle (development) Tauri's restart is used.
+pub fn relaunch(app: &AppHandle) {
+    let bundle = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.canonicalize().ok())
+        .and_then(|exe| exe.parent()?.parent()?.parent().map(Path::to_path_buf))
+        .filter(|b| b.extension().is_some_and(|e| e == "app"));
+    let Some(bundle) = bundle else {
+        app.request_restart();
+        return;
+    };
+    let script = relaunch_script(std::process::id(), &bundle);
+    let spawned = {
+        use std::os::unix::process::CommandExt;
+        use std::process::Stdio;
+        Command::new("/bin/sh")
+            .arg("-c")
+            .arg(&script)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn()
+    };
+    if spawned.is_ok() {
+        app.exit(0);
+    } else {
+        app.request_restart();
+    }
+}
+
+/// Waits (up to ~30s) for process `pid` to exit, then opens `bundle` through `LaunchServices`.
+fn relaunch_script(pid: u32, bundle: &Path) -> String {
+    format!(
+        "i=0; while kill -0 {pid} 2>/dev/null && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done; \
+         exec /usr/bin/open {}",
+        sh_quote(&bundle.to_string_lossy())
+    )
+}
+
 /// Downloads the `.dmg` at `url`, verifies the app inside and puts it in place of `bundle`.
 /// Returns false if the user cancelled the administrator password prompt.
 fn install_from(url: &str, bundle: &Path, team: &str) -> Result<bool, String> {
@@ -559,5 +605,13 @@ mod tests {
         ));
         assert!(s.contains("ditto '/tmp/m/nodio.app' '/Users/o'\\''neil/Apps/.nodio-update.app'"));
         assert_eq!(applescript_string(r#"a"b\c"#), r#""a\"b\\c""#);
+    }
+
+    #[test]
+    fn relaunch_waits_for_the_old_process_then_opens_one_instance() {
+        let s = relaunch_script(4242, Path::new("/Users/o'neil/Apps/nodio.app"));
+        assert!(s.contains("kill -0 4242"));
+        assert!(s.ends_with(r"exec /usr/bin/open '/Users/o'\''neil/Apps/nodio.app'"));
+        assert!(!s.contains("open -n"));
     }
 }
