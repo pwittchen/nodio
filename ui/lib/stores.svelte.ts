@@ -398,9 +398,14 @@ export class App {
       if (this.view === "home") this.refreshHome();
     }, 150);
     events.indexUpdated(() => refreshIndex());
+    // The home screen's Git widget and Activity (git history) follow the repository too.
+    const refreshHomeGit = debounce(() => {
+      if (this.view === "home") this.refreshHome();
+    }, 150);
     events.gitChanged((g) => {
-      this.git = g;
+      this.setGit(g);
       this.refreshGitFiles();
+      refreshHomeGit();
     });
     events.notice((n: Notice) => this.toast(n.message, { kind: n.kind, action: n.action ? { label: n.action.label, command: n.action.command } : undefined }));
     events.mcpStatus((s) => (this.mcp = s));
@@ -559,10 +564,16 @@ export class App {
   async refreshGit(): Promise<void> {
     this.refreshGitFiles();
     try {
-      this.git = await api.gitStatus();
+      this.setGit(await api.gitStatus());
     } catch {
-      this.git = null;
+      this.setGit(null);
     }
+  }
+
+  /** The repository's status, also in the home screen's data (its Git widget). */
+  private setGit(g: GitInfo | null): void {
+    this.git = g;
+    if (this.home) this.home = { ...this.home, git: g };
   }
 
   /** Reloads the tree's git colors; a request made while one runs is run after it. */
