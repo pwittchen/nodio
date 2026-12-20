@@ -11,6 +11,9 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 12px 40px rgb(0 0 0 / 8%), 0 40px 80px -20px rgb(0 0 0 / 12%);
   --glow: color-mix(in srgb, var(--accent) 12%, transparent);
   --rule: color-mix(in srgb, var(--text) 6%, transparent);
+  /* Linear-style detail: a light top edge on cards and buttons, hairlines for the nav and the grid. */
+  --highlight: rgb(255 255 255 / 70%);
+  --line: rgb(0 0 0 / 5%);
 
   /* Chart and dropdown tag colors (chart-1…8, tag-<color>). */
   --ch-1: #0e7490;
@@ -49,6 +52,8 @@
     --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 12px 40px rgb(0 0 0 / 40%), 0 40px 80px -20px rgb(0 0 0 / 50%);
     --glow: color-mix(in srgb, var(--accent) 10%, transparent);
     --rule: color-mix(in srgb, var(--text) 5%, transparent);
+    --highlight: rgb(255 255 255 / 6%);
+    --line: rgb(255 255 255 / 4%);
     --ch-1: #22d3ee;
     --ch-2: #818cf8;
     --ch-3: #fbbf24;
@@ -79,6 +84,8 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 12px 40px rgb(0 0 0 / 40%), 0 40px 80px -20px rgb(0 0 0 / 50%);
   --glow: color-mix(in srgb, var(--accent) 10%, transparent);
   --rule: color-mix(in srgb, var(--text) 5%, transparent);
+  --highlight: rgb(255 255 255 / 6%);
+  --line: rgb(255 255 255 / 4%);
   --ch-1: #22d3ee;
   --ch-2: #818cf8;
   --ch-3: #fbbf24;
@@ -100,10 +107,11 @@
 /* ---- base ---- */
 *, *::before, *::after { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+html { scroll-behavior: smooth; scroll-padding-top: 68px; }
 
 body {
   margin: 0;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
   font: 17px/1.5 var(--font-ui);
@@ -143,12 +151,12 @@ section { padding: 0 24px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
+  height: 56px;
   padding: 0 max(24px, calc((100% - 1040px) / 2));
   background: var(--nav-bg);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-bottom: 1px solid var(--line);
 }
 
 .nav-brand {
@@ -167,15 +175,28 @@ section { padding: 0 24px; }
 .nav-links a svg { width: 16px; height: 16px; flex: none; }
 .nav-links a:hover { color: var(--text); text-decoration: none; }
 /* Each section link is marked like a Markdown heading. */
-.nav-links a:not([aria-label])::before {
+.nav-links a:not([aria-label], .nav-cta)::before {
   content: "#";
   margin-right: 4px;
   font: 500 12.5px var(--font-mono);
   color: color-mix(in srgb, var(--accent) 65%, transparent);
   transition: color 0.2s;
 }
-.nav-links a:not([aria-label]):hover::before,
+.nav-links a:not([aria-label], .nav-cta):hover::before,
 .nav-links a[aria-current="page"]::before { color: var(--accent); }
+
+/* The download link is the nav's one button. */
+.nav-links a.nav-cta {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg) 25%, transparent), 0 1px 2px rgb(0 0 0 / 20%);
+  transition: opacity 0.2s;
+}
+.nav-links a.nav-cta:hover { color: var(--bg); opacity: 0.88; }
 
 .theme-toggle {
   display: grid;
@@ -214,7 +235,7 @@ section { padding: 0 24px; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: calc(100svh - 52px);
+  min-height: calc(100svh - 56px);
   text-align: center;
   padding-block: 56px 88px;
   overflow: hidden;
@@ -223,25 +244,58 @@ section { padding: 0 24px; }
   content: "";
   position: absolute;
   inset: 0 0 auto;
-  height: 600px;
-  background: radial-gradient(50% 60% at 50% 22%, var(--glow), transparent 70%);
+  height: 640px;
+  background:
+    radial-gradient(40% 50% at 50% 0%, color-mix(in srgb, var(--text) 7%, transparent), transparent 70%),
+    radial-gradient(60% 60% at 50% -10%, var(--glow), transparent 70%);
   pointer-events: none;
   z-index: -1;
 }
-/* A page of a notebook: ruled lines and a margin, fading out from the middle. */
+/* A faint 64px grid from the top, fading out; the notebook's margin line stays as its one accent. */
 .hero-rule {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 720px;
   z-index: -2;
   background-image:
-    linear-gradient(90deg, transparent calc(50% - 421px), color-mix(in srgb, var(--accent) 30%, transparent) calc(50% - 421px), color-mix(in srgb, var(--accent) 30%, transparent) calc(50% - 420px), transparent calc(50% - 420px)),
-    linear-gradient(var(--rule) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 36px;
-  background-position: 0 0, 0 18px;
-  mask-image: radial-gradient(60% 65% at 50% 40%, #000 25%, transparent 75%);
-  -webkit-mask-image: radial-gradient(60% 65% at 50% 40%, #000 25%, transparent 75%);
+    linear-gradient(90deg, transparent calc(50% - 385px), color-mix(in srgb, var(--accent) 30%, transparent) calc(50% - 385px), color-mix(in srgb, var(--accent) 30%, transparent) calc(50% - 384px), transparent calc(50% - 384px)),
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 100% 100%, 64px 64px, 64px 64px;
+  background-position: 0 0, center top, center top;
+  mask-image: radial-gradient(60% 70% at 50% 0%, #000, transparent 75%);
+  -webkit-mask-image: radial-gradient(60% 70% at 50% 0%, #000, transparent 75%);
   pointer-events: none;
 }
+
+/* The pill above the hero's title, Linear style: a tag and a link. */
+.announce {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  margin: 24px 0 4px;
+  padding: 0 12px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  box-shadow: inset 0 1px 0 var(--highlight);
+  color: color-mix(in srgb, var(--text) 80%, var(--text-muted));
+  font-size: 13px;
+  letter-spacing: 0;
+  transition: border-color 0.2s, color 0.2s;
+}
+.announce:hover { text-decoration: none; color: var(--text); border-color: color-mix(in srgb, var(--text) 22%, transparent); }
+.announce-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+.announce .arrow { color: var(--text-muted); transition: transform 0.2s var(--ease); }
+.announce:hover .arrow { transform: translateX(2px); }
 
 .scroll-hint {
   position: absolute;
@@ -263,17 +317,17 @@ section { padding: 0 24px; }
 .hero-icon {
   display: block;
   margin: 0 auto;
-  width: 128px;
-  height: 128px;
+  width: 104px;
+  height: 104px;
   filter: drop-shadow(0 12px 28px rgb(0 0 0 / 22%));
   animation: float 6s ease-in-out infinite;
 }
 
 .hero h1 {
-  margin-top: 12px;
+  margin-top: 16px;
   font-size: clamp(64px, 12vw, 120px);
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.02;
   letter-spacing: -0.06em;
 }
 
@@ -319,18 +373,19 @@ section { padding: 0 24px; }
   align-items: center;
   gap: 6px;
   font-size: 16px;
-  transition: transform 0.2s var(--ease), background-color 0.2s, box-shadow 0.2s;
+  transition: transform 0.2s var(--ease), opacity 0.2s, filter 0.2s, background-color 0.2s, box-shadow 0.2s;
 }
 .btn:hover { text-decoration: none; }
 /* Monochrome primary buttons, as in the app's dialogs. */
 .btn-primary {
-  padding: 12px 24px;
-  border-radius: 980px;
+  padding: 11px 22px;
+  border-radius: 10px;
   background: var(--text);
   color: var(--bg);
   font-weight: 500;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bg) 25%, transparent), 0 1px 2px rgb(0 0 0 / 20%), 0 8px 24px -8px rgb(0 0 0 / 30%);
 }
-.btn-primary:hover { transform: scale(1.03); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent); }
+.btn-primary:hover { opacity: 0.9; }
 .btn-primary:active { transform: scale(0.98); }
 .btn .apple { width: 1.05em; height: 1.05em; margin-top: -0.15em; fill: currentColor; }
 .btn-video { color: var(--text); }
@@ -400,12 +455,13 @@ section { padding: 0 24px; }
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg-soft);
+  box-shadow: inset 0 1px 0 var(--highlight);
   color: var(--text-muted);
   font: inherit;
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s;
 }
-.install-cmd:hover { border-color: var(--accent); color: var(--text); }
+.install-cmd:hover { border-color: color-mix(in srgb, var(--text) 22%, var(--border)); color: var(--text); }
 .install-cmd:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .install-cmd .dollar { font: 13px var(--font-mono); color: var(--accent); }
 button.install-cmd code {
@@ -433,7 +489,16 @@ button.install-cmd code {
 .note { margin: 18px 0 0; font-size: 13px; line-height: 1.7; color: var(--text-muted); }
 
 /* ---- showcase: the nodio window ---- */
-.showcase { max-width: 1180px; margin: 0 auto; padding-top: 24px; padding-bottom: 140px; perspective: 1400px; }
+.showcase { position: relative; max-width: 1180px; margin: 0 auto; padding-top: 24px; padding-bottom: 140px; perspective: 1400px; }
+.showcase::before {
+  content: "";
+  position: absolute;
+  inset: -40px 5% 30%;
+  background: radial-gradient(50% 50% at 50% 40%, var(--glow), transparent 70%);
+  filter: blur(40px);
+  pointer-events: none;
+  z-index: -1;
+}
 
 /* The window rises, straightens and grows in as it scrolls into view (scroll-driven where the
    browser supports it, a one-off transition elsewhere). */
@@ -627,6 +692,7 @@ button.install-cmd code {
   border: 1px solid var(--border);
   border-radius: 980px;
   background: var(--bg-soft);
+  box-shadow: inset 0 1px 0 var(--highlight);
   color: var(--text-muted);
   font: 12px/normal var(--font-mono);
   white-space: nowrap;
@@ -634,7 +700,7 @@ button.install-cmd code {
   transition: color 0.2s, border-color 0.2s, background-color 0.2s;
 }
 .theme-chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent); }
-.theme-chip:hover { color: var(--text); border-color: var(--text-muted); }
+.theme-chip:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 22%, var(--border)); }
 .theme-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .theme-chip[aria-checked="true"] { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg-soft)); }
 .caption { margin: 16px auto 0; max-width: 44em; text-align: center; font-size: 14px; color: var(--text-muted); }
@@ -645,13 +711,25 @@ button.install-cmd code {
   margin: 0 auto;
   padding-bottom: 140px;
 }
+/* A small label above a section's title: a dot and a word. */
 .eyebrow {
-  margin: 0 0 14px;
-  text-align: center;
-  font: 600 12px var(--font-mono);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font: 500 13px/1 var(--font-ui);
+  letter-spacing: 0;
+}
+.eyebrow::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
 }
 .features h2, .tables h2, .charts h2, .files h2, .agents h2, .cli h2, .shortcuts h2, .config h2, .download h2, .contact-section h2 {
   text-align: center;
@@ -670,13 +748,27 @@ button.install-cmd code {
 }
 .card {
   position: relative;
-  padding: 30px 28px;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 28px 26px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--card);
-  transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease), border-color 0.4s var(--ease), opacity 0.8s var(--ease);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 2.5%, var(--card)), var(--card) 60%);
+  box-shadow: inset 0 1px 0 var(--highlight), 0 1px 2px rgb(0 0 0 / 4%);
+  transition: border-color 0.3s var(--ease), box-shadow 0.4s var(--ease), background-color 0.4s var(--ease), opacity 0.8s var(--ease), transform 0.9s var(--ease);
 }
-.card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); box-shadow: var(--shadow); }
+/* A soft light under the cursor (script.js sets --mx and --my). */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, -100%), color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.card:hover { border-color: color-mix(in srgb, var(--text) 16%, var(--border)); }
+.card:hover::before { opacity: 1; }
 /* The number sits on a little page with a folded corner, like a note. */
 .card-no {
   position: relative;
@@ -702,7 +794,7 @@ button.install-cmd code {
   border-bottom-left-radius: 2px;
   background: linear-gradient(225deg, var(--card) 50%, var(--accent) 50%);
 }
-.card h3 { font-size: 18px; }
+.card h3 { font-size: 18px; font-weight: 600; }
 .card p { margin: 10px 0 0; color: var(--text-muted); font-size: 15px; }
 .card code, .card strong { color: var(--text); }
 
@@ -729,9 +821,9 @@ kbd {
 .rendered {
   padding: 26px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--bg);
-  box-shadow: var(--shadow);
+  box-shadow: inset 0 1px 0 var(--highlight), var(--shadow);
 }
 .md-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .md-table th, .md-table td { padding: 7px 10px; border: 1px solid var(--border); text-align: left; white-space: nowrap; }
@@ -757,6 +849,7 @@ kbd {
   border: 1px solid var(--border);
   border-radius: 980px;
   background: var(--bg-soft);
+  box-shadow: inset 0 1px 0 var(--highlight);
   font-size: 12px;
   color: var(--text-muted);
 }
@@ -774,11 +867,12 @@ kbd {
   gap: 10px;
   padding: 16px 16px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
+  border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 2.5%, var(--card)), var(--card) 60%);
+  box-shadow: inset 0 1px 0 var(--highlight), 0 1px 2px rgb(0 0 0 / 4%);
   transition: border-color 0.3s var(--ease), box-shadow 0.3s var(--ease);
 }
-.chart-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); box-shadow: var(--shadow); }
+.chart-card:hover { border-color: color-mix(in srgb, var(--text) 16%, var(--border)); }
 .chart-card svg { display: block; font-family: var(--font-ui); width: 100%; height: auto; overflow: visible; }
 .chart-card .grid-l { stroke: var(--border); stroke-width: 1; }
 .chart-card code { font-size: 12px; color: var(--text-muted); }
@@ -804,9 +898,9 @@ kbd {
 .cli-window {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--card);
-  box-shadow: var(--shadow);
+  box-shadow: inset 0 1px 0 var(--highlight), var(--shadow);
 }
 .cli-bar {
   position: relative;
@@ -815,6 +909,7 @@ kbd {
   height: 38px;
   padding: 0 14px;
   border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 2%, transparent);
   font: 12px var(--font-mono);
   color: var(--text-muted);
 }
@@ -859,14 +954,15 @@ kbd {
 
 /* ---- download ---- */
 .download {
+  position: relative;
   text-align: center;
   padding-top: 120px;
   padding-bottom: 140px;
-  border-top: 1px solid var(--border);
-  background: linear-gradient(var(--bg), var(--bg-soft));
+  background: radial-gradient(50% 60% at 50% 0%, var(--glow), transparent 70%), linear-gradient(var(--bg), var(--bg-soft));
 }
 .download img { width: 72px; height: 72px; }
-.download h2 { margin: 20px 0 12px; }
+.download .eyebrow { margin-top: 28px; }
+.download h2 { margin: 0 0 12px; }
 .download > p { margin: 0 0 32px; color: var(--text-muted); }
 .download .note code { color: var(--text); }
 .download-version { margin: 20px 0 0; }
@@ -876,6 +972,7 @@ kbd {
   border: 1px solid var(--border);
   border-radius: 980px;
   background: var(--bg-soft);
+  box-shadow: inset 0 1px 0 var(--highlight);
   color: var(--text-muted);
   font: 13px var(--font-mono);
   transition: color 0.2s, border-color 0.2s;
@@ -883,7 +980,15 @@ kbd {
 .version-pill:hover { color: var(--accent); border-color: var(--accent); text-decoration: none; }
 
 /* ---- contact ---- */
-.contact-section { padding-top: 120px; padding-bottom: 140px; border-top: 1px solid var(--border); }
+.contact-section { position: relative; padding-top: 120px; padding-bottom: 140px; }
+/* Section edges fade out at the sides instead of running edge to edge. */
+.contact-section::before, .download::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border) 20%, var(--border) 80%, transparent);
+}
 .contact-section .lead { margin-bottom: 36px; }
 .contact {
   display: flex;
@@ -893,8 +998,9 @@ kbd {
   margin: 0 auto;
   padding: 24px 28px;
   border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--card);
+  border-radius: 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 2.5%, var(--card)), var(--card) 60%);
+  box-shadow: inset 0 1px 0 var(--highlight);
   text-align: left;
 }
 .contact-avatar {
@@ -917,7 +1023,7 @@ kbd {
 /* ---- footer ---- */
 .footer {
   padding: 56px max(24px, calc((100% - 1040px) / 2)) 32px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   background: var(--bg-soft);
   font-size: 13px;
   color: var(--text-muted);
@@ -927,7 +1033,7 @@ kbd {
 .footer-cols { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 40px 32px; }
 .footer-brand .nav-brand { color: var(--text); }
 .footer-brand p { max-width: 22em; margin: 14px 0 0; line-height: 1.6; }
-.footer-title { margin: 0 0 14px; color: var(--text); font-size: 13px; font-weight: 600; }
+.footer-title { margin: 0 0 14px; color: var(--text); font-size: 13px; font-weight: 500; }
 .footer-col ul { margin: 0; padding: 0; list-style: none; }
 .footer-col ul + .footer-title { margin-top: 28px; }
 .footer-col li { margin-bottom: 10px; line-height: 1.4; }
@@ -955,8 +1061,7 @@ kbd {
 }
 .js .reveal.in { opacity: 1; transform: none; }
 .js .reveal.done { transition-delay: 0s; }
-.js .card.done { transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease), border-color 0.4s var(--ease); }
-.js .card.done:hover { transform: translateY(-4px); }
+.js .card.done { transition: border-color 0.3s var(--ease), box-shadow 0.4s var(--ease), background-color 0.4s var(--ease); }
 
 @keyframes float {
   0%, 100% { transform: translateY(0); }
@@ -984,7 +1089,7 @@ kbd {
 /* The section links, each with its # mark, fold away before they reach the logo. */
 @media (max-width: 600px) {
   .nav-links { gap: 12px; }
-  .nav-links a:not([aria-label]) { display: none; }
+  .nav-links a:not([aria-label], .nav-cta) { display: none; }
 }
 
 @media (max-width: 760px) {

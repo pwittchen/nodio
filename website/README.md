@@ -11,6 +11,11 @@ bun run preview   # build, then serve dist/ (PORT env var, default 3000)
 
 - `index.html`, `style.css`, `script.js`: the landing page. Colors are the app's built-in `nodio`
   palette (SPEC.md §10); `theme.js` is the page's System / Light / Dark toggle.
+- Look: Linear/shadcn style on top of those colors: hairline borders (`--line`), a light top edge
+  on cards and buttons (`--highlight`), 10px buttons and 14px cards, solid text (no gradient text),
+  a light beam and a faint 64px grid (with the notebook's margin line) behind the hero, a
+  "See what's new" pill to the GitHub releases above the title, and cards lit under the cursor
+  (`script.js`). Every home page section after the showcase starts with a small label (`.eyebrow`).
 - The window preview is a mock of the app drawn in HTML: the title bar, the sidebar and a note
   with its Markdown source and live preview. `script.js` evaluates the table, the inline
   formulas and the chart from the editable Plan / Spent cells, toggles tasks from the preview
