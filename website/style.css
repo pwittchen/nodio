@@ -711,26 +711,6 @@ button.install-cmd code {
   margin: 0 auto;
   padding-bottom: 140px;
 }
-/* A small label above a section's title: a dot and a word. */
-.eyebrow {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 16px;
-  color: var(--text-muted);
-  font: 500 13px/1 var(--font-ui);
-  letter-spacing: 0;
-}
-.eyebrow::before {
-  content: "";
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 10px var(--accent);
-}
 .features h2, .tables h2, .charts h2, .files h2, .agents h2, .cli h2, .shortcuts h2, .config h2, .download h2, .contact-section h2 {
   text-align: center;
   font-size: clamp(32px, 5vw, 54px);
@@ -961,8 +941,7 @@ kbd {
   background: radial-gradient(50% 60% at 50% 0%, var(--glow), transparent 70%), linear-gradient(var(--bg), var(--bg-soft));
 }
 .download img { width: 72px; height: 72px; }
-.download .eyebrow { margin-top: 28px; }
-.download h2 { margin: 0 0 12px; }
+.download h2 { margin: 28px 0 12px; }
 .download > p { margin: 0 0 32px; color: var(--text-muted); }
 .download .note code { color: var(--text); }
 .download-version { margin: 20px 0 0; }

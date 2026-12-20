@@ -105,7 +105,6 @@
   pointer-events: none;
   z-index: -1;
 }
-.docs-head .eyebrow { justify-content: flex-start; font-family: var(--font-mono); }
 .docs-head h1 { font-size: clamp(40px, 6vw, 60px); line-height: 1.05; }
 .docs-lead { margin: 16px 0 0; max-width: 36em; color: var(--text-muted); font-size: 18px; }
 
@@ -343,7 +342,6 @@ pre.code .copy-btn { top: 8px; transform: none; }
 .c-ref { color: var(--accent); }
 .c-head { color: var(--text); font-weight: 700; }
 .c-key { color: var(--c-blue); }
-.docs-head .eyebrow { text-transform: none; letter-spacing: 0; }
 .docs-keys kbd { font-size: 13px; padding: 3px 7px; }
 
 /* ---- rendered charts: SVG from nodio's own renderer (nodio-chart), styled as in the app
