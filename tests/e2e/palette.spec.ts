@@ -94,6 +94,30 @@ test("appearance and theme switch with live preview", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Appearance" })).toBeDisabled();
 });
 
+test("an appearance preview survives system appearance changes when the mode is System", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openApp(page);
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.keyboard.press("Meta+Shift+KeyL");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await expect(palette.getByRole("option", { name: "System" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(html).toHaveAttribute("data-theme", "light");
+
+  // In the app, forcing the window's appearance changes prefers-color-scheme too.
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForTimeout(100);
+  await expect(html).toHaveAttribute("data-theme", "light");
+
+  // Esc restores System, which follows the system again.
+  await page.keyboard.press("Escape");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(html).toHaveAttribute("data-theme", "light");
+});
+
 test("focus mode hides the sidebar; Esc leaves it", async ({ page }) => {
   await openApp(page);
   await page.keyboard.press("Meta+Shift+KeyJ");

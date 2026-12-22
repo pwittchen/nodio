@@ -411,7 +411,10 @@ export class App {
   private wireEvents(): void {
     const mq = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
     mq?.addEventListener("change", () => {
-      if (this.config.ui.mode === "system") this.applyTheme();
+      // Forcing the window's appearance fires this too, so follow what is shown (maybe a palette
+      // preview), not the config: re-applying the config would undo the preview.
+      const { name, mode } = this.applied;
+      if (mode === "system") this.applyTheme(name, mode);
     });
     window.addEventListener("resize", () => (this.windowWidth = window.innerWidth));
     window.addEventListener("focus", () => {
@@ -792,8 +795,12 @@ export class App {
     }
   }
 
+  /** The theme / mode last applied: the configured ones, or a palette's live preview. */
+  private applied: { name: string; mode: Mode } = { name: BUILTIN_THEME, mode: "system" };
+
   /** Applies a theme / mode (the configured ones by default) without saving. */
   async applyTheme(name: string = this.config.ui.theme, mode: Mode = this.config.ui.mode): Promise<void> {
+    this.applied = { name, mode };
     let theme = await this.loadTheme(name);
     if (!theme) {
       if (name !== BUILTIN_THEME && name === this.config.ui.theme) this.toast(`Theme "${name}" not found — using nodio`, { kind: "error" });
