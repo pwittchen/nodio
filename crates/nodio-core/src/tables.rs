@@ -760,7 +760,11 @@ pub fn table_action(
             }
         }
         TableAction::Format { column, pattern } => {
-            let header = eval.headers.get(*column)?.clone();
+            // A column without a name is keyed by its letter.
+            let header = match eval.headers.get(*column)?.trim() {
+                "" => column_letter(*column),
+                h => h.to_string(),
+            };
             let mut d = new.directive.clone().unwrap_or(Directive {
                 line: block.start_line,
                 attrs: Vec::new(),
@@ -1290,6 +1294,26 @@ mod tests {
         assert!(parse_directive("<!-- nodio:tables -->").is_none());
         assert!(parse_directive("<!-- other -->").is_none());
         assert_eq!(parse_directive("<!-- nodio:table -->"), Some(vec![]));
+    }
+
+    #[test]
+    fn a_nameless_column_is_formatted_by_its_letter() {
+        let text = "|     |     |\n| --- | --- |\n| 1   | 2   |\n";
+        let action = TableAction::Format {
+            column: 1,
+            pattern: Some("0.00".into()),
+        };
+        let out = apply(
+            text,
+            &table_action(text, 0, &action, &Locale::default()).unwrap(),
+        );
+        assert!(
+            out.starts_with("<!-- nodio:table format=\"B: 0.00\" -->\n"),
+            "{out}"
+        );
+        let sheets = Sheets::analyze(&out, &Locale::default());
+        assert_eq!(sheets.tables[0].rows[0][0].display, "1");
+        assert_eq!(sheets.tables[0].rows[0][1].display, "2.00");
     }
 
     #[test]
