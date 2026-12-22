@@ -822,6 +822,22 @@ fn format_by_column_letter_and_unknown_columns() {
 }
 
 #[test]
+fn absolute_references() {
+    let out = book(vec![src(
+        None,
+        &["A", "B"],
+        &[&["2", "=$A$1+A$1+$A1"], &["3", "=SUM($A$1:A2)"]],
+    )])
+    .evaluate();
+    assert_eq!(out[0].rows[0][1].value, n(6.0));
+    assert_eq!(out[0].rows[1][1].value, n(5.0));
+    assert!(matches!(
+        book(vec![src(None, &["A"], &[&["=1+$"]])]).evaluate()[0].rows[0][0].value,
+        Value::Error(_)
+    ));
+}
+
+#[test]
 fn cell_limits() {
     let rows: Vec<Vec<String>> = (0..10_001).map(|i| vec![i.to_string()]).collect();
     let big = TableSource {

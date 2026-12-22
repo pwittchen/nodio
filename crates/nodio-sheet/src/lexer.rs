@@ -129,6 +129,10 @@ pub(crate) fn lex(src: &[char], known_tables: &[String]) -> Result<Vec<Token>, L
                 i += 1 + len;
                 Tok::At(src[start + 1..i].iter().collect::<String>().to_uppercase())
             }
+        } else if c == '$' && src.get(i + 1).is_some_and(char::is_ascii_alphabetic) {
+            let (tok, next) = lex_word(src, i + 1, known_tables);
+            i = next;
+            tok
         } else if c.is_alphabetic() || c == '_' {
             let (tok, next) = lex_word(src, i, known_tables);
             i = next;
@@ -158,8 +162,14 @@ fn lex_word(src: &[char], i: usize, known_tables: &[String]) -> (Tok, usize) {
             return (Tok::Table(name), i + ext + 1);
         }
     }
-    let len = src[i..].iter().take_while(|&&c| is_ident_char(c)).count();
-    let name: String = src[i..i + len].iter().collect();
+    // `$` marks an absolute reference (`$A$1`, `A$1`): it only matters when formulas are copied.
+    let len = (i..src.len())
+        .take_while(|&k| {
+            is_ident_char(src[k])
+                || (src[k] == '$' && src.get(k + 1).is_some_and(char::is_ascii_digit))
+        })
+        .count();
+    let name: String = src[i..i + len].iter().filter(|c| **c != '$').collect();
     if src.get(i + len) == Some(&'!') {
         return (Tok::Table(name), i + len + 1);
     }
