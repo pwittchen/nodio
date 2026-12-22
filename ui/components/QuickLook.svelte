@@ -59,8 +59,10 @@
         <button class="icon-btn small" aria-label="Close" onclick={close}><Icon name="close" size={12} /></button>
       </div>
     </div>
-    <div class="content nodio-preview markdown-body">
-      {@html html}
+    <!-- Links would replace the app in the web view; there is nothing to follow in a peek. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="content nodio-preview" onclick={(e) => (e.target as Element).closest("a") && e.preventDefault()}>
+      <div class="markdown-body">{@html html}</div>
     </div>
   </div>
 </div>
@@ -88,10 +90,13 @@
   .content {
     flex: 1;
     overflow-y: auto;
-    padding: 20px 28px;
     -webkit-user-select: text;
     user-select: text;
     pointer-events: auto;
+  }
+
+  .content > .markdown-body {
+    padding: 20px 28px;
   }
 
   .content :global(input) {
