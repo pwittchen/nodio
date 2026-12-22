@@ -367,6 +367,10 @@ pub struct WorkspaceState {
     /// Charts shown at the preview's full width (SPEC §8.7): note path → `chartN` (position
     /// among the note's charts).
     pub wide_charts: std::collections::BTreeMap<String, Vec<String>>,
+    /// Column widths of the spreadsheet view (SPEC §8.11): note path → table id (or `tableN`) →
+    /// px per column, 0 = automatic.
+    pub sheet_columns:
+        std::collections::BTreeMap<String, std::collections::BTreeMap<String, Vec<u32>>>,
 }
 
 impl Default for WorkspaceState {
@@ -385,6 +389,7 @@ impl Default for WorkspaceState {
             table_groups: std::collections::BTreeMap::new(),
             wide_tables: std::collections::BTreeMap::new(),
             wide_charts: std::collections::BTreeMap::new(),
+            sheet_columns: std::collections::BTreeMap::new(),
         }
     }
 }

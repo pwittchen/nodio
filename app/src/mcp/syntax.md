@@ -13,6 +13,8 @@ every reported problem before telling the user you are done.
 
 - One `.md` file per note; the first `# Heading` is the title (`create_note` names the file
   after it). Folders are the only structure; `#tag` words in the text are tags.
+- `view: spreadsheet` in a front matter block at the top opens the note as a full-size sheet: only
+  its tables show (several as tabs), no other text. Use it for notes that are just a table.
 - Tasks: `- [ ] open`, `- [x] done` (clickable in nodio).
 - Callouts: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]` on the
   first line of a blockquote.

@@ -45,6 +45,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         true,
         &[
             &item(app, "new_note", "New Note", Some("CmdOrCtrl+N"))?,
+            &item(app, "new_spreadsheet", "New Spreadsheet", None)?,
             &item(app, "new_folder", "New Folder", Some("CmdOrCtrl+Shift+N"))?,
             &item(
                 app,
@@ -148,6 +149,30 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &PredefinedMenuItem::fullscreen(app, None)?,
         ],
     )?;
+    // Calculations on the selected cells of a spreadsheet note (SPEC §8.11).
+    let sheet = Submenu::with_items(
+        app,
+        "Sheet",
+        true,
+        &[
+            &item(app, "sheet_sum", "Sum", None)?,
+            &item(app, "sheet_average", "Average", None)?,
+            &item(app, "sheet_min", "Min", None)?,
+            &item(app, "sheet_max", "Max", None)?,
+            &item(app, "sheet_median", "Median", None)?,
+            &item(app, "sheet_product", "Product", None)?,
+            &item(app, "sheet_count", "Count Numbers", None)?,
+            &item(app, "sheet_counta", "Count Non-Empty", None)?,
+            &sep()?,
+            &item(app, "sheet_share", "Percent of Total", None)?,
+            &item(app, "sheet_running", "Running Total", None)?,
+            &item(app, "sheet_change", "Difference from Previous", None)?,
+            &sep()?,
+            &item(app, "sheet_percent", "Increase / Decrease by %…", None)?,
+            &item(app, "sheet_multiply", "Multiply by…", None)?,
+            &item(app, "sheet_round", "Round to 2 Decimals", None)?,
+        ],
+    )?;
     let go = Submenu::with_items(
         app,
         "Go",
@@ -177,6 +202,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     )?;
     Menu::with_items(
         app,
-        &[&app_menu, &file, &edit, &insert, &view, &go, &window],
+        &[
+            &app_menu, &file, &edit, &insert, &sheet, &view, &go, &window,
+        ],
     )
 }

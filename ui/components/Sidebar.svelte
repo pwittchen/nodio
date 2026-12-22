@@ -375,6 +375,9 @@
     <button class="nav-item" data-testid="sidebar-new-note" onclick={() => app.newNote()}>
       <Icon name="newNote" /><span>New Note</span>
     </button>
+    <button class="nav-item" data-testid="sidebar-new-spreadsheet" onclick={() => app.newSpreadsheet()}>
+      <Icon name="table" /><span>New Spreadsheet</span>
+    </button>
     <button class="nav-item" data-testid="sidebar-new-folder" onclick={() => app.newFolder()}>
       <Icon name="newFolder" /><span>New Folder</span>
     </button>

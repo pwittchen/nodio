@@ -4,7 +4,7 @@
 
 import { Compartment, EditorSelection, EditorState, type Extension, Prec, type StateCommand, type Transaction } from "@codemirror/state";
 import { EditorView, drawSelection, highlightSpecialChars, keymap, lineNumbers } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab, selectAll } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory, redo, selectAll, undo } from "@codemirror/commands";
 import { syntaxHighlighting } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
@@ -12,6 +12,7 @@ import { autocompletion, completionStatus } from "@codemirror/autocomplete";
 import { searchKeymap } from "@codemirror/search";
 
 import type { Patch, TableInfo } from "../api";
+import { isSpreadsheet, keepsSheets } from "../sheet";
 import type { CreateEditor, EditorCommand, EditorConfig, EditorHandle, EditorHost } from "./types";
 import { emojiClose, emojiSource, openEmojiPicker } from "./emoji";
 import { linkSource } from "./links";
@@ -64,11 +65,25 @@ function lookTheme(c: EditorConfig): Extension {
   });
 }
 
+/** Commands that write Markdown a spreadsheet note has no use for (SPEC §8.11). */
+const NOT_IN_SHEETS: ReadonlySet<EditorCommand> = new Set<EditorCommand>([
+  "bold", "italic", "strike", "highlight", "code", "toggle_task", "insert_table", "insert_chart", "insert_image", "insert_emoji",
+]);
+
 interface Kept {
   state: EditorState;
   scrollTop: number;
   large: boolean;
 }
+
+/** Dropped files would be read into the text. */
+const noFileDrops = EditorView.domEventHandlers({
+  drop: (e) => {
+    if (!e.dataTransfer?.files.length) return false;
+    e.preventDefault();
+    return true;
+  },
+});
 
 type VimModule = typeof import("@replit/codemirror-vim");
 
@@ -78,6 +93,9 @@ class NodioEditor implements EditorHandle {
   private readonly kept = new Map<string, Kept>();
   private path: string | null = null;
   private large = false;
+  /** The note is a spreadsheet: its text is edited without the Markdown helpers, and guarded. */
+  private sheet = false;
+  private guardNotified = 0;
 
   private readonly vimC = new Compartment();
   private readonly lookC = new Compartment();
@@ -85,6 +103,7 @@ class NodioEditor implements EditorHandle {
   private readonly wrapC = new Compartment();
   private readonly spellC = new Compartment();
   private readonly smartC = new Compartment();
+  private readonly imagesC = new Compartment();
   private vimModule: VimModule | null = null;
   private vimLoading: Promise<void> | null = null;
 
@@ -118,11 +137,36 @@ class NodioEditor implements EditorHandle {
       vim: c.vim && this.vimModule ? this.vimModule.vim() : [],
       look: lookTheme(c),
       numbers: c.line_numbers ? lineNumbers() : [],
-      wrap: c.line_wrapping ? EditorView.lineWrapping : [],
-      spell: spellCheck(c.spell_check && !large),
-      smart: c.smart_markdown && !large ? smartMarkdown() : [],
+      wrap: c.line_wrapping && !this.sheet ? EditorView.lineWrapping : [],
+      spell: spellCheck(c.spell_check && !large && !this.sheet),
+      smart: this.smart && !large ? smartMarkdown() : [],
+      images: this.sheet ? noFileDrops : imageInput((source) => this.host.importImage(source), (m) => this.host.notify(m)),
     };
   }
+
+  private get smart(): boolean {
+    return this.config.smart_markdown && !this.sheet;
+  }
+
+  /** Follows the note's `view` key; the extensions are swapped once the update is through. */
+  private followView(doc: string) {
+    const sheet = isSpreadsheet(doc);
+    if (sheet === this.sheet) return;
+    this.sheet = sheet;
+    queueMicrotask(() => this.view.dispatch({ effects: this.reconfigureEffects(this.large) }));
+  }
+
+  /** Typing, pasting or deleting in a spreadsheet's text can't take its tables apart. */
+  private readonly guard = EditorState.transactionFilter.of((tr) => {
+    if (!this.sheet || !tr.docChanged) return tr;
+    if (["input.patch", "input.format", "input.reload", "undo", "redo"].some((e) => tr.isUserEvent(e))) return tr;
+    if (keepsSheets(tr.startState.doc.toString(), tr.newDoc.toString())) return tr;
+    if (Date.now() - this.guardNotified > 4000) {
+      this.guardNotified = Date.now();
+      this.host.notify("That would break the sheet — change rows and columns in the grid (⌘E)");
+    }
+    return [];
+  });
 
   private reconfigureEffects(large: boolean) {
     const d = this.dynamic(large);
@@ -133,6 +177,7 @@ class NodioEditor implements EditorHandle {
       this.wrapC.reconfigure(d.wrap),
       this.spellC.reconfigure(d.spell),
       this.smartC.reconfigure(d.smart),
+      this.imagesC.reconfigure(d.images),
     ];
   }
 
@@ -158,7 +203,11 @@ class NodioEditor implements EditorHandle {
         indentWithTab,
       ]),
       EditorView.updateListener.of((u) => {
-        if (u.docChanged) this.host.onChange(u.state.doc.toString());
+        if (u.docChanged) {
+          const doc = u.state.doc.toString();
+          this.followView(doc);
+          this.host.onChange(doc);
+        }
         if (u.docChanged || u.selectionSet) this.cursorMoved(u.state, u.transactions);
       }),
       EditorView.domEventHandlers({
@@ -172,6 +221,7 @@ class NodioEditor implements EditorHandle {
     if (large) return EditorState.create({ doc: text, extensions: common });
     const extensions: Extension[] = [
       ...common,
+      this.guard,
       hangingIndent,
       markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: false, extensions: markSyntax }),
       syntaxHighlighting(nodioHighlight),
@@ -180,10 +230,10 @@ class NodioEditor implements EditorHandle {
       Prec.highest(keymap.of([{ key: "Escape", run: (v) => this.escapeSlash(v) }])),
       autocompletion({
         override: [
-          (ctx) => (this.config.smart_markdown ? slashSource({ apply: (v, id, from, to) => this.applySlash(v, id, from, to) })(ctx) : null),
+          (ctx) => (this.smart ? slashSource({ apply: (v, id, from, to) => this.applySlash(v, id, from, to) })(ctx) : null),
           formulaSource(this.host),
-          emojiSource(() => this.config.smart_markdown),
-          linkSource(this.host, () => this.config.smart_markdown),
+          emojiSource(() => this.smart),
+          linkSource(this.host, () => this.smart),
         ],
         icons: false,
         closeOnBlur: true,
@@ -200,8 +250,8 @@ class NodioEditor implements EditorHandle {
           { key: "Alt-Shift-ArrowRight", run: moveColumnBy(1) },
         ]),
       ),
-      emojiClose(() => this.config.smart_markdown),
-      imageInput((source) => this.host.importImage(source), (m) => this.host.notify(m)),
+      emojiClose(() => this.smart),
+      this.imagesC.of(d.images),
       formulaGhost(this.host),
     ];
     return EditorState.create({ doc: text, extensions });
@@ -366,7 +416,8 @@ class NodioEditor implements EditorHandle {
   private dispatchPatches(patches: Patch[], userEvent = "input.patch") {
     const doc = this.view.state.doc;
     const changes = patches.map((p) => patchToChange(doc, p)).sort((a, b) => a.from - b.from);
-    this.view.dispatch({ changes, userEvent });
+    // Its own step in the undo history, however quickly the next one follows.
+    this.view.dispatch({ changes, userEvent, annotations: isolateHistory.of("full") });
   }
 
   // ───────────────────────────── EditorHandle ─────────────────────────────
@@ -374,6 +425,7 @@ class NodioEditor implements EditorHandle {
   load(path: string, text: string): void {
     if (this.path !== null) this.kept.set(this.path, { state: this.view.state, scrollTop: this.view.scrollDOM.scrollTop, large: this.large });
     this.path = path;
+    this.sheet = isSpreadsheet(text);
     const large = text.length > LARGE_NOTE_CHARS;
     const kept = this.kept.get(path);
     this.tableFrom = null;
@@ -429,6 +481,14 @@ class NodioEditor implements EditorHandle {
     if (patches.length) this.dispatchPatches(patches);
   }
 
+  undo(): void {
+    undo(this.view);
+  }
+
+  redo(): void {
+    redo(this.view);
+  }
+
   replaceAll(text: string): void {
     const change = diffChange(this.view.state.doc.toString(), text);
     if (change) this.view.dispatch({ changes: change, userEvent: "input.reload" });
@@ -467,6 +527,7 @@ class NodioEditor implements EditorHandle {
   }
 
   run(command: EditorCommand): void {
+    if (this.sheet && NOT_IN_SHEETS.has(command)) return;
     const view = this.view;
     const exec = (cmd: StateCommand) => cmd({ state: view.state, dispatch: (tr) => view.dispatch(tr) });
     const inTable = (cmd: StateCommand) => {

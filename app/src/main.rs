@@ -127,6 +127,7 @@ fn main() {
             commands::write_note,
             commands::create_note,
             commands::create_note_titled,
+            commands::create_spreadsheet,
             commands::daily_note,
             commands::create_from_template,
             commands::create_folder,

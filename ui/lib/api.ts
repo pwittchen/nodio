@@ -120,6 +120,8 @@ export interface WorkspaceState {
   wide_tables: Record<string, string[]>;
   /** Charts shown at the preview's full width: note path → `chartN` (position among its charts). */
   wide_charts: Record<string, string[]>;
+  /** Column widths of the spreadsheet view (SPEC §8.11): note path → table id (or tableN) → px, 0 = automatic. */
+  sheet_columns: Record<string, Record<string, number[]>>;
 }
 
 /** `nodio open [note | folder]` from the command line (SPEC §4.7). */
@@ -524,6 +526,8 @@ export const api = {
   writeNote: (path: string, text: string) => invoke<void>("write_note", { path, text }),
   /** Creates Untitled.md (Untitled 2.md …) in dir; returns its path. Content is "# ". */
   createNote: (dir: string) => invoke<string>("create_note", { dir }),
+  /** Creates Spreadsheet.md (Spreadsheet_2.md …) in dir: an empty table with `view: spreadsheet`. */
+  createSpreadsheet: (dir: string) => invoke<string>("create_spreadsheet", { dir }),
   /** Create a note with a given title (quick open "Create note …"). */
   createNoteTitled: (dir: string, title: string) => invoke<string>("create_note_titled", { dir, title }),
   /** Today's daily note, created from the Daily template when missing (SPEC §4.8). */

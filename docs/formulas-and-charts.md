@@ -24,10 +24,11 @@ All examples below can be pasted into a note as they are.
 8. [Sparklines](#sparklines)
 9. [Inline formulas](#inline-formulas)
 10. [Charts](#charts)
-11. [Working with tables in the preview](#working-with-tables-in-the-preview)
-12. [Errors](#errors)
-13. [A complete example](#a-complete-example)
-14. [Tips](#tips)
+11. [Spreadsheet notes](#spreadsheet-notes)
+12. [Working with tables in the preview](#working-with-tables-in-the-preview)
+13. [Errors](#errors)
+14. [A complete example](#a-complete-example)
+15. [Tips](#tips)
 
 ## Computed tables
 
@@ -542,6 +543,23 @@ the problem instead of the chart. The rest of the note still renders.
 
 Hover over a chart for exact values, and use its menu to **Copy as PNG**, **Save as PNG…** or
 **Copy SVG**.
+
+## Spreadsheet notes
+
+A note that is just a table can open as a full-size sheet: use **New Spreadsheet**, or put this at
+the top of the file:
+
+```markdown
+---
+view: spreadsheet
+---
+```
+
+The grid edits the Markdown table below it, with the same formulas and formats as anywhere else.
+Copying or filling a formula moves its references along; `$` keeps one fixed (`$A$1`, `A$1`).
+The `Σ` button (or a right click, or the Sheet menu) calculates on the selected cells: sums and
+averages, percent of total, running totals, changing numbers by a percentage. `⌘E` shows the text;
+edits that would break the table are refused there.
 
 ## Working with tables in the preview
 

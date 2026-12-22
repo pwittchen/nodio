@@ -18,7 +18,7 @@
     checked = request.checkbox?.checked ?? false;
     value = request.input?.value ?? "";
     previousFocus = document.activeElement;
-    sheet?.querySelector<HTMLElement>("button.primary")?.focus();
+    sheet?.querySelector<HTMLElement>(request.input?.line ? "textarea" : "button.primary")?.focus();
     return () => (previousFocus as HTMLElement | null)?.focus?.();
   });
 
@@ -31,8 +31,8 @@
     if (e.key === "Escape") {
       e.preventDefault();
       done(request.buttons.find((b) => b.id === "cancel") ? "cancel" : null);
-    } else if (e.key === "Enter" && e.metaKey && request.input) {
-      // ⌘↩ confirms from the text field (plain ↩ is a new line there).
+    } else if (e.key === "Enter" && request.input && (e.metaKey || (request.input.line && (e.target as Element).matches("textarea")))) {
+      // ⌘↩ confirms from the text field (plain ↩ is a new line there, unless it holds one line).
       e.preventDefault();
       const primary = request.buttons.find((b) => b.primary);
       if (primary) done(primary.id);

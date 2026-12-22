@@ -3,6 +3,7 @@
   import { createEditor } from "../lib/editor/index";
   import { mountPreview } from "../lib/preview";
   import { app } from "../lib/stores.svelte";
+  import Sheet from "./Sheet.svelte";
 
   let editorEl: HTMLElement | undefined = $state();
   let previewEl: HTMLElement | undefined = $state();
@@ -66,11 +67,14 @@
     </div>
   {/if}
   <div class="split" bind:this={splitEl}>
-    <div class="editor-pane" class:full-width={app.config.ui.editor_full_width} style:flex-basis={previewShown && !read && !overlay ? `${split * 100}%` : undefined}>
+    <div class="editor-pane" class:full-width={app.config.ui.editor_full_width || app.isSheetNote} style:flex-basis={previewShown && !read && !overlay ? `${split * 100}%` : undefined}>
       <div class="editor-host" bind:this={editorEl}></div>
     </div>
     {#if previewShown && !read && !overlay}
       <div class="divider" role="separator" aria-orientation="vertical" onpointerdown={startResize}></div>
+    {/if}
+    {#if app.sheetShown}
+      {#key app.openSeq}<Sheet />{/key}
     {/if}
     <div class="preview-pane" class:shown={previewShown} class:full-width={app.config.ui.preview_full_width} data-testid="preview-pane" bind:this={previewEl} style:zoom={app.zoomFactor}></div>
   </div>

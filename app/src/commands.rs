@@ -246,6 +246,14 @@ pub fn create_note(state: State<AppState>, dir: String) -> Res<String> {
 }
 
 #[tauri::command]
+pub fn create_spreadsheet(state: State<AppState>, dir: String) -> Res<String> {
+    let ws = state.ws()?;
+    let p = fs_ops::create_spreadsheet(&ws.root, &dir)?;
+    ws.rescan();
+    Ok(p)
+}
+
+#[tauri::command]
 pub fn create_note_titled(state: State<AppState>, dir: String, title: String) -> Res<String> {
     let ws = state.ws()?;
     let p = fs_ops::create_note_titled(&ws.root, &dir, &title, None)?;

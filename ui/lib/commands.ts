@@ -3,6 +3,7 @@
 
 import type { App } from "./stores.svelte";
 import { matchesShortcut } from "./shortcuts";
+import { CALCULATIONS } from "./sheet";
 
 export interface Command {
   id: string;
@@ -22,6 +23,8 @@ export interface Command {
 
 const note = (c: App) => c.hasNote;
 const textNote = (c: App) => c.hasNote && !c.isConfigNote;
+/** Markdown a spreadsheet has no use for: not offered there (SPEC §8.11). */
+const prose = (c: App) => textNote(c) && !c.isSheetNote;
 const table = (c: App) => c.hasNote && !c.isConfigNote && c.inTable;
 const ws = (c: App) => c.hasWorkspace;
 
@@ -40,11 +43,12 @@ export const commands: Command[] = [
   { id: "toggle_sidebar", title: "Toggle Sidebar", shortcut: "⌘\\", menu: true, when: ws, run: (c) => c.toggleSidebar() },
   { id: "toggle_note_panel", title: "Toggle Note Panel", shortcut: "⌘⌥\\", menu: true, when: textNote, run: (c) => c.toggleNotePanel() },
   { id: "toggle_preview", title: "Toggle Preview", shortcut: "⌘⇧P", menu: true, when: (c) => textNote(c) && c.canTogglePreview, run: (c) => c.togglePreview() },
-  { id: "toggle_line_wrapping", title: "Toggle Line Wrapping", menu: true, when: (c) => textNote(c) && !c.readMode, run: (c) => c.toggleLineWrapping() },
-  { id: "toggle_editor_width", title: "Toggle Editor Full Width", menu: true, when: (c) => textNote(c) && !c.readMode, run: (c) => c.toggleEditorWidth() },
+  { id: "toggle_line_wrapping", title: "Toggle Line Wrapping", menu: true, when: (c) => prose(c) && !c.readMode, run: (c) => c.toggleLineWrapping() },
+  { id: "toggle_editor_width", title: "Toggle Editor Full Width", menu: true, when: (c) => prose(c) && !c.readMode, run: (c) => c.toggleEditorWidth() },
   { id: "toggle_preview_width", title: "Toggle Preview Full Width", menu: true, when: (c) => textNote(c) && c.previewShown, run: (c) => c.togglePreviewWidth() },
   { id: "toggle_home_width", title: "Toggle Home Full Width", when: (c) => c.hasWorkspace && c.onHomeSummary, run: (c) => c.toggleHomeWidth() },
   { id: "read_mode", title: "Toggle Editor (Read Mode)", shortcut: "⌘E", menu: true, when: (c) => textNote(c) && c.canToggleEditor, run: (c) => c.toggleReadMode() },
+  { id: "toggle_spreadsheet", title: "Toggle Spreadsheet View", when: textNote, run: (c) => c.toggleSpreadsheet() },
   { id: "toggle_presentation", title: "Toggle Presentation", menu: true, when: (c) => c.canPresent || c.presenting, run: (c) => c.togglePresentation() },
   { id: "focus_mode", title: "Toggle Focus Mode", shortcut: "⌘⇧J", menu: true, when: ws, run: (c) => c.toggleFocusMode() },
   { id: "focus_sidebar", title: "Focus Sidebar", shortcut: "⌘1", when: ws, run: (c) => c.focusSidebar() },
@@ -55,6 +59,7 @@ export const commands: Command[] = [
 
   // ── notes & folders
   { id: "new_note", title: "New Note", shortcut: "⌘N", menu: true, when: ws, run: (c) => c.newNote() },
+  { id: "new_spreadsheet", title: "New Spreadsheet", menu: true, when: ws, run: (c) => c.newSpreadsheet() },
   { id: "new_folder", title: "New Folder", shortcut: "⌘⇧N", menu: true, when: ws, run: (c) => c.newFolder() },
   { id: "daily_note", title: "Open Today’s Note", shortcut: "⌘⇧T", menu: true, when: ws, run: (c) => c.openDailyNote() },
   { id: "new_from_template", title: "New Note from Template…", menu: true, when: ws, run: (c) => c.togglePalette("templates") },
@@ -87,7 +92,7 @@ export const commands: Command[] = [
 
   // ── images & export
   { id: "clean_up_images", title: "Clean Up Unused Images…", when: ws, run: (c) => c.openImageCleanup() },
-  { id: "download_remote_images", title: "Download Remote Images", when: textNote, run: (c) => c.downloadRemoteImages() },
+  { id: "download_remote_images", title: "Download Remote Images", when: prose, run: (c) => c.downloadRemoteImages() },
   { id: "export", title: "Export…", when: textNote, run: (c) => c.togglePalette("export") },
   { id: "export_html", title: "Export as HTML…", menu: true, when: textNote, run: (c) => c.exportHtml() },
   { id: "export_pdf", title: "Export as PDF…", menu: true, when: textNote, run: (c) => c.exportPdf() },
@@ -96,16 +101,16 @@ export const commands: Command[] = [
   // ── editing (the editor owns these keys)
   { id: "find", title: "Find", shortcut: "⌘F", menu: true, when: note, run: (c) => c.editorCommand("find") },
   { id: "replace", title: "Replace", shortcut: "⌘⌥F", menu: true, when: note, run: (c) => c.editorCommand("replace") },
-  { id: "bold", title: "Bold", shortcut: "⌘B", editorKey: true, when: textNote, run: (c) => c.editorCommand("bold") },
-  { id: "italic", title: "Italic", shortcut: "⌘I", editorKey: true, when: textNote, run: (c) => c.editorCommand("italic") },
-  { id: "strike", title: "Strikethrough", shortcut: "⌘⇧X", editorKey: true, when: textNote, run: (c) => c.editorCommand("strike") },
-  { id: "highlight", title: "Highlight", shortcut: "⌘⇧M", editorKey: true, when: textNote, run: (c) => c.editorCommand("highlight") },
-  { id: "inline_code", title: "Inline Code", shortcut: "⌘⇧C", editorKey: true, when: textNote, run: (c) => c.editorCommand("code") },
-  { id: "toggle_task", title: "Toggle Task Checkbox", shortcut: "⌘L", editorKey: true, when: textNote, run: (c) => c.editorCommand("toggle_task") },
-  { id: "insert_image", title: "Insert Image…", menu: true, when: textNote, run: (c) => c.insertImage() },
-  { id: "insert_table", title: "Insert Table", shortcut: "⌘⌥T", menu: true, when: textNote, run: (c) => c.editorCommand("insert_table") },
-  { id: "insert_chart", title: "Insert Chart", menu: true, when: textNote, run: (c) => c.editorCommand("insert_chart") },
-  { id: "insert_emoji", title: "Insert Emoji…", menu: true, when: textNote, run: (c) => c.editorCommand("insert_emoji") },
+  { id: "bold", title: "Bold", shortcut: "⌘B", editorKey: true, when: prose, run: (c) => c.editorCommand("bold") },
+  { id: "italic", title: "Italic", shortcut: "⌘I", editorKey: true, when: prose, run: (c) => c.editorCommand("italic") },
+  { id: "strike", title: "Strikethrough", shortcut: "⌘⇧X", editorKey: true, when: prose, run: (c) => c.editorCommand("strike") },
+  { id: "highlight", title: "Highlight", shortcut: "⌘⇧M", editorKey: true, when: prose, run: (c) => c.editorCommand("highlight") },
+  { id: "inline_code", title: "Inline Code", shortcut: "⌘⇧C", editorKey: true, when: prose, run: (c) => c.editorCommand("code") },
+  { id: "toggle_task", title: "Toggle Task Checkbox", shortcut: "⌘L", editorKey: true, when: prose, run: (c) => c.editorCommand("toggle_task") },
+  { id: "insert_image", title: "Insert Image…", menu: true, when: prose, run: (c) => c.insertImage() },
+  { id: "insert_table", title: "Insert Table", shortcut: "⌘⌥T", menu: true, when: prose, run: (c) => c.editorCommand("insert_table") },
+  { id: "insert_chart", title: "Insert Chart", menu: true, when: prose, run: (c) => c.editorCommand("insert_chart") },
+  { id: "insert_emoji", title: "Insert Emoji…", menu: true, when: prose, run: (c) => c.editorCommand("insert_emoji") },
 
   // ── tables (cursor in a table)
   { id: "insert_row_above", title: "Insert Row Above", when: table, run: (c) => c.editorCommand("insert_row_above") },
@@ -117,9 +122,14 @@ export const commands: Command[] = [
   { id: "format_table", title: "Format Table", when: table, run: (c) => c.editorCommand("format_table") },
   { id: "sort_table", title: "Sort Table by Column…", when: table, run: (c) => c.togglePalette("sort_column") },
   { id: "toggle_summary_row", title: "Toggle Summary Row", when: table, run: (c) => c.tableActionAtCursor({ kind: "toggle_summary" }) },
-  { id: "insert_table_chart", title: "Insert Chart for Table", when: table, run: (c) => c.tableActionAtCursor({ kind: "insert_chart" }) },
+  { id: "insert_table_chart", title: "Insert Chart for Table", when: (c) => table(c) && !c.isSheetNote, run: (c) => c.tableActionAtCursor({ kind: "insert_chart" }) },
   { id: "copy_table_csv", title: "Copy Table as CSV", when: table, run: (c) => c.copyTableAtCursor("csv") },
   { id: "copy_table_markdown", title: "Copy Table as Markdown", when: table, run: (c) => c.copyTableAtCursor("markdown") },
+
+  // ── calculations on the selected cells of a spreadsheet (the Sheet menu)
+  ...CALCULATIONS.filter((x) => x !== null).map(
+    (x): Command => ({ id: `sheet_${x.id}`, title: `Calculate: ${x.label}`, menu: true, when: (c) => c.sheetShown, run: (c) => c.sheet?.calculate(x.id) }),
+  ),
 ];
 
 const byId = new Map(commands.map((c) => [c.id, c]));
@@ -160,8 +170,10 @@ export function pushRecent(recent: string[], id: string): string[] {
 
 /** Ids the native menu sends (events.menu); each must be a registry id. */
 export const MENU_IDS = [
-  "about", "settings", "check_for_updates", "new_note", "new_folder", "daily_note", "new_from_template", "open_workspace", "quick_open", "close_note", "save",
+  "about", "settings", "check_for_updates", "new_note", "new_spreadsheet", "new_folder", "daily_note", "new_from_template", "open_workspace", "quick_open", "close_note", "save",
   "export_html", "export_pdf", "export_csv", "find", "replace", "toggle_sidebar", "toggle_note_panel", "toggle_preview", "read_mode",
   "focus_mode", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
   "switch_appearance", "insert_image", "insert_table", "insert_chart", "insert_emoji", "back", "forward", "go_to_heading",
+  "sheet_sum", "sheet_average", "sheet_min", "sheet_max", "sheet_median", "sheet_product", "sheet_count", "sheet_counta",
+  "sheet_share", "sheet_running", "sheet_change", "sheet_percent", "sheet_multiply", "sheet_round",
 ] as const;

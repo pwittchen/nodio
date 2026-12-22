@@ -112,7 +112,7 @@ function dataRows(table: Element): HTMLTableRowElement[] {
   );
 }
 
-const CALCS: [CalcFunc, string][] = [
+export const CALCS: [CalcFunc, string][] = [
   ["none", "None"],
   ["sum", "Sum"],
   ["avg", "Average"],
@@ -126,7 +126,7 @@ const CALCS: [CalcFunc, string][] = [
 ];
 
 /** Column formats offered in the menu (SPEC §8.5). Currency uses a `$` prefix pattern. */
-const FORMATS: [string | null, string, string][] = [
+export const FORMATS: [string | null, string, string][] = [
   [null, "Automatic", ""],
   ["0", "Number", "0"],
   ["0.00", "Number", "0.00"],

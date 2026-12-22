@@ -118,6 +118,18 @@ pub fn create_note(root: &Path, dir: &str, content: &str) -> Result<String> {
     Ok(rel(root, &p))
 }
 
+/// What a new spreadsheet starts with (SPEC §8.11): the view in the front matter, an empty table.
+const NEW_SPREADSHEET: &str = "---\nview: spreadsheet\n---\n\n|     |     |     |\n| --- | --- | --- |\n|     |     |     |\n";
+
+/// New `Spreadsheet.md` in `dir`: a note shown as a sheet.
+pub fn create_spreadsheet(root: &Path, dir: &str) -> Result<String> {
+    let d = resolve(root, dir)?;
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    let p = d.join(unique_name_sep(&d, "Spreadsheet", "md", "_"));
+    write_atomic(&p, NEW_SPREADSHEET.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(rel(root, &p))
+}
+
 /// New note named after a title (slug rules), starting with `# title`.
 pub fn create_note_titled(
     root: &Path,
@@ -547,6 +559,21 @@ mod tests {
             std::os::unix::fs::symlink("/etc", d.path().join("link")).unwrap();
             assert!(resolve(d.path(), "link/hosts").is_err());
         }
+    }
+
+    #[test]
+    fn new_spreadsheet_is_an_empty_table() {
+        let d = ws();
+        assert_eq!(
+            create_spreadsheet(d.path(), "work").unwrap(),
+            "work/Spreadsheet.md"
+        );
+        let second = create_spreadsheet(d.path(), "work").unwrap();
+        assert_eq!(second, "work/Spreadsheet_2.md");
+        let text = std::fs::read_to_string(d.path().join(second)).unwrap();
+        let tables = nodio_core::tables::find_tables(&text);
+        assert_eq!(tables.len(), 1);
+        assert_eq!(tables[0].rows, [["", "", ""]]);
     }
 
     #[test]

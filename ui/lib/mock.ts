@@ -475,7 +475,7 @@ export function installMock(): MockBackend {
   };
   let state: WorkspaceState = {
     pinned: [], expanded: [], last_note: null, history: [], library_sort: "modified", library_desc: true,
-    library_folder: null, library_tag: null, recent_commands: [], user_named: [], table_groups: {}, wide_tables: {}, wide_charts: {},
+    library_folder: null, library_tag: null, recent_commands: [], user_named: [], table_groups: {}, wide_tables: {}, wide_charts: {}, sheet_columns: {},
   };
   let workspace: { path: string; name: string } | null = params.has("welcome") ? null : { path: config.workspace.path, name: "nodio" };
   let token = "nodio_mock_token_0123456789";
@@ -804,6 +804,12 @@ export function installMock(): MockBackend {
     create_note: (a) => {
       const path = unique(a.dir, "Untitled");
       put(path, "# ");
+      fsChanged([path], true);
+      return path;
+    },
+    create_spreadsheet: (a) => {
+      const path = unique(a.dir, "Spreadsheet", "_");
+      put(path, "---\nview: spreadsheet\n---\n\n|     |     |     |\n| --- | --- | --- |\n|     |     |     |\n");
       fsChanged([path], true);
       return path;
     },

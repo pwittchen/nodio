@@ -77,6 +77,8 @@ export interface EditorHandle {
   applyPatch(patch: Patch): void;
   /** Apply several patches (bottom-up order, as given) as one transaction. */
   applyPatches(patches: Patch[]): void;
+  undo(): void;
+  redo(): void;
   /** Replace the whole document as one undoable change (Reload from disk). */
   replaceAll(text: string): void;
   focus(): void;

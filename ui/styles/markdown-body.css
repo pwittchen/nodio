@@ -472,7 +472,7 @@
   font-weight: inherit;
 }
 
-.markdown-body .sheet-error {
+:is(.markdown-body, .nodio-sheet) .sheet-error {
   display: inline-block;
   padding: 0 0.4em;
   font: 500 0.85em var(--font-mono, ui-monospace, monospace);
@@ -482,7 +482,7 @@
   cursor: help;
 }
 
-.markdown-body .cell-bar {
+:is(.markdown-body, .nodio-sheet) .cell-bar {
   display: inline-block;
   width: 5em;
   height: 4px;
@@ -493,14 +493,14 @@
   overflow: hidden;
 }
 
-.markdown-body .cell-bar-fill {
+:is(.markdown-body, .nodio-sheet) .cell-bar-fill {
   display: block;
   height: 100%;
   background: var(--accent);
   border-radius: 2px;
 }
 
-.markdown-body .cell-bar-label {
+:is(.markdown-body, .nodio-sheet) .cell-bar-label {
   font-variant-numeric: tabular-nums;
   font-size: 0.9em;
   color: var(--text-muted);
@@ -560,7 +560,7 @@
   box-shadow: inset 0 0 0 1px var(--border);
 }
 
-.markdown-body .nodio-spark {
+:is(.markdown-body, .nodio-sheet) .nodio-spark {
   display: inline-block;
   vertical-align: middle;
   overflow: visible;

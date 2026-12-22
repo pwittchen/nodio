@@ -131,10 +131,12 @@
       </button>
     {/if}
     {#if app.hasNote && !app.isConfigNote}
-      <button class="icon-btn" title="Insert Image…" aria-label="Insert Image" onclick={() => app.insertImage()}>
-        <Icon name="image" />
-      </button>
-      {#if !app.readMode}
+      {#if !app.isSheetNote}
+        <button class="icon-btn" title="Insert Image…" aria-label="Insert Image" onclick={() => app.insertImage()}>
+          <Icon name="image" />
+        </button>
+      {/if}
+      {#if !app.readMode && !app.isSheetNote}
         <button
           class="icon-btn"
           class:on={app.config.editor.line_wrapping}
@@ -154,14 +156,14 @@
         >
           <Icon name={app.config.ui.editor_full_width ? "narrow" : "widen"} />
         </button>
-      {:else if !app.sideBySide}
+      {:else if !app.sideBySide && !app.isSheetNote}
         <!-- One at a time: the preview's width toggle takes the editor's slot, so it never moves. -->
         {@render previewWidth()}
       {/if}
       <button
         class="icon-btn"
         class:on={!app.readMode}
-        title={app.readMode ? "Show Editor (⌘E)" : !app.sideBySide ? "Show Preview (⌘E)" : app.canToggleEditor ? "Hide Editor (⌘E)" : "Show the preview to hide the editor"}
+        title={app.isSheetNote ? (app.readMode ? "Show Markdown (⌘E)" : "Show Spreadsheet (⌘E)") : app.readMode ? "Show Editor (⌘E)" : !app.sideBySide ? "Show Preview (⌘E)" : app.canToggleEditor ? "Hide Editor (⌘E)" : "Show the preview to hide the editor"}
         aria-label="Toggle Editor"
         aria-pressed={!app.readMode}
         disabled={!app.canToggleEditor}
@@ -172,17 +174,31 @@
       {#if app.previewShown && app.sideBySide}
         {@render previewWidth()}
       {/if}
-      <button
-        class="icon-btn"
-        class:on={app.previewShown}
-        title={!app.sideBySide ? (app.previewShown ? "Show Editor (⌘⇧P)" : "Show Preview (⌘⇧P)") : app.canTogglePreview ? "Toggle Preview (⌘⇧P)" : "Show the editor to hide the preview"}
-        aria-label="Toggle Preview"
-        aria-pressed={app.previewShown}
-        disabled={!app.canTogglePreview}
-        onclick={() => app.togglePreview()}
-      >
-        <Icon name={app.previewShown ? "eye" : "eyeOff"} />
-      </button>
+      {#if app.isSheetNote}
+        <!-- In the eye's place: the sheet is what a spreadsheet note shows instead of a preview. -->
+        <button
+          class="icon-btn"
+          class:on={app.sheetShown}
+          title={app.sheetShown ? "Show Markdown (⌘⇧P)" : "Show Spreadsheet (⌘⇧P)"}
+          aria-label="Toggle Spreadsheet"
+          aria-pressed={app.sheetShown}
+          onclick={() => app.togglePreview()}
+        >
+          <Icon name="table" />
+        </button>
+      {:else}
+        <button
+          class="icon-btn"
+          class:on={app.previewShown}
+          title={!app.sideBySide ? (app.previewShown ? "Show Editor (⌘⇧P)" : "Show Preview (⌘⇧P)") : app.canTogglePreview ? "Toggle Preview (⌘⇧P)" : "Show the editor to hide the preview"}
+          aria-label="Toggle Preview"
+          aria-pressed={app.previewShown}
+          disabled={!app.canTogglePreview}
+          onclick={() => app.togglePreview()}
+        >
+          <Icon name={app.previewShown ? "eye" : "eyeOff"} />
+        </button>
+      {/if}
       {#if app.canPresent}
         <button class="icon-btn" title="Present as Slides" aria-label="Present as Slides" data-testid="start-presentation" onclick={() => app.togglePresentation()}>
           <Icon name="present" />

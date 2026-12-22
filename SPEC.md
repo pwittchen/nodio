@@ -126,7 +126,8 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   show as normal text — the text color, no underline or pointer cursor on hover — and clicking
   them does nothing (with editing in the preview on, a click edits the block).
 - Front matter (`---` YAML block at the top) is optional, preserved untouched, hidden from the
-  preview, and only `title` and `tags` are read (tags show in the library and are searchable).
+  preview, and only `title`, `tags` (shown in the library, searchable) and `view` (`view:
+  spreadsheet` shows the note as a sheet, 8.11) are read.
 - **Links between notes** are plain relative Markdown links (`[Budget](../work/Budget.md#q1)`),
   so they work on GitHub and in any editor; nodio adds no link syntax of its own.
   - **Inserting:** typing `[[` in the editor lists the workspace's notes (fuzzy by title, then
@@ -511,6 +512,7 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
   on the tree's empty space clears the selection. A new folder is selected and renamed inline.
 - **Pinned** section (only when something is pinned): pinned notes in the user's order
   (drag to reorder), stored per workspace in `~/.nodio/`.
+- **New Spreadsheet** (8.11) sits below New Note, in the context menu, File menu and palette too.
 - **Notes** section: the folder tree. Its header shows **New Note** and **New Folder** icons
   on hover (same rule as above).
   - Folders first, then notes, alphabetical (case-insensitive, natural number order); folders
@@ -927,6 +929,7 @@ lettered A, B, C… from the left):
 | `B2`                  | Column B, data row 2                                          |
 | `B2:D5`               | A rectangular range                                           |
 | `B` or `B:B`          | Whole column B (see summary rows below)                       |
+| `$B$2`, `$B2`, `B$2`  | The same cell; `$` keeps that part fixed when the formula is copied (8.11) |
 | `[Amount]`            | Whole column by header name (case-insensitive, trimmed)       |
 | `[@Amount]`, `@B`     | The cell of that column in the formula's own row              |
 | `expenses!B2`, `expenses![Amount]`, `table2!B:B` | The same, in another table of the note (by `id` or `tableN`) |
@@ -1163,6 +1166,51 @@ legend: auto         # auto | top | bottom | none
   (e.g. reloaded from disk) are followed, staying on the same slide and step. A link to a note
   ends the presentation and opens it.
 
+### 8.11 Spreadsheet view
+- A note with `view: spreadsheet` in its front matter opens as a **sheet**: its table fills the
+  whole pane as a grid and nothing else of the note shows. It is still an ordinary Markdown table
+  with the formulas, formats, dropdowns and limits of 8.3–8.6; elsewhere it reads as a table.
+- **New Spreadsheet** creates `Spreadsheet.md` (`Spreadsheet_2.md`, …) with that key and an empty
+  table, by the rules of New Note (5.3), and opens it at `A1`. `Toggle Spreadsheet View` (palette)
+  adds the key to the open note or removes it.
+- `⌘E` / `⌘⇧P`, or the pencil and the table icon that takes the eye's place in the title bar (the
+  one that shows is highlighted), swap the sheet and its **text**; never side by side. The text is
+  edited without the Markdown helpers: no images, tables, charts, emoji, formatting, slash menu,
+  note links, spell check or line wrapping (their icons, menu items and commands don't act); find,
+  formula completion and table keys stay. Typing, pasting or deleting that would break the sheet
+  (the `view` key gone, a table no longer one, rows cut off from it) isn't applied and a toast
+  says so; `Toggle Spreadsheet View` lifts that.
+- **Grid:** column letters, then the table's header row (**Name**: what `[Name]` refers to), then
+  data rows numbered as formulas count them. Letters, names and row numbers stay in view. Empty
+  cells go on past the table; typing in one grows it (at most 10,000 cells).
+- **Several tables** show as tabs at the bottom, named by their `id` (or `tableN`).
+- **Formula bar:** the active cell's name and source; with several cells selected also their sum,
+  average and count.
+- **Editing:** typing replaces the cell, `Enter` / `F2` / double click edits it (a dropdown cell
+  offers its options). `Enter` / `Tab` apply and move down / right, `⇧` the other way, `Esc`
+  cancels, `Delete` clears. `Space` toggles a checkbox. In a formula, functions and `[Column]`
+  names complete with `Tab`, and clicking or dragging over cells inserts their reference.
+- **Calculate** (`Σ` in the formula bar, right click, the Sheet menu, palette), on the selection:
+  - Sum (`⌥=`), Average, Min, Max, Median, Product, Count: a formula in the empty cell under each
+    selected column, or right of a selected row; one cell takes the numbers above it, else at its
+    left. Filled cells are never overwritten.
+  - Percent of Total, Running Total, Difference from Previous: a column of formulas at the right
+    (inserted when the next one is taken). A single cell stands for its whole column.
+  - Increase / Decrease by %, Multiply by, Round to 2 Decimals: change the numbers in place;
+    formulas are wrapped, numbers written with a unit are left alone and counted in a toast.
+- **Moving:** arrows, `⌘` + arrows to the edge of the data, `⇧` extends, `⌘A` selects the data.
+- **Copying:** `⌘C` / `⌘X` / `⌘V` exchange tab-separated values with other spreadsheets; copied
+  within nodio, and by `⌘D` or the fill handle, formulas come along with their relative references
+  moved. `$` keeps a reference fixed.
+- **Rows and columns** (right click): insert, delete; columns also sort (rewrites the file),
+  format and get a **Summary Row** calculation, as in 8.6. References within the table follow inserted and deleted rows
+  and columns (`#REF!` when their cell is gone); references from other tables don't. Renaming a
+  column renames it in the table's formulas and directive.
+- **Widths:** drag a column's edge, double click it to fit. Kept in the workspace state
+  (`sheet_columns`, see 12), never in the Markdown.
+- Edits go through the editor buffer: one undo step each (`⌘Z`), saved like typing (4.2); an edit
+  inside the table changes only its rows' lines. `⌘`-click follows a link. No presentation mode.
+
 ## 9. Data & Metadata Policy (summary)
 1. The `.md` files are the single source of truth. Everything nodio shows can be recomputed
    from them alone.
@@ -1298,6 +1346,7 @@ nodio/
 | `open_workspace(path) -> WorkspaceInfo` | Switch workspace, start watcher + index |
 | `list_tree() -> Tree` | Folders and notes with titles |
 | `read_note(path) -> String` / `write_note(path, text)` | Atomic read / write |
+| `create_spreadsheet(dir) -> path` | A note with an empty sheet (8.11) |
 | `create_note(dir) -> path` / `create_folder(dir, name)` | Create |
 | `daily_note(date, time) -> CreatedNote` / `create_from_template(dir, template, date, time)` | Daily notes & templates (4.8) |
 | `rename(path, name)` / `move_entry(path, dest_dir)` | Rename / move (images and links follow) |
@@ -1429,7 +1478,8 @@ check_automatically = true       # look for a new release at launch and once a d
 Per-workspace state — `~/.nodio/workspaces/<hash>.toml`: table groupings of the preview
 (`[table_groups."<note path>"]` with `<table id> = "<column>"`, see 8.6), tables shown at full
 width (`wide_tables."<note path>" = [<table id>, …]`, 8.6) and charts likewise
-(`wide_charts."<note path>" = ["chart0", …]`, 8.7), pinned notes, expanded folders, last
+(`wide_charts."<note path>" = ["chart0", …]`, 8.7), column widths of the spreadsheet view
+(`sheet_columns`, 8.11), pinned notes, expanded folders, last
 open note, note history, library sort / filters, recent palette commands.
 
 ## 13. Keyboard Shortcuts (summary)

@@ -67,6 +67,7 @@ import {
 } from "./util";
 import { buildPalette, type PaletteKind, type PaletteSource } from "./palettes";
 import { columnAlign, setCellText } from "./editor/table";
+import { MAX_CELLS, isSpreadsheet, linePatch, withSpreadsheet, type Calculation } from "./sheet";
 
 /** Pseudo-path of ~/.nodio/config.toml opened in the editor (Settings → Edit as Text File). */
 export const CONFIG_PATH = "::config";
@@ -102,7 +103,7 @@ export interface DialogRequest {
   /** Preformatted text shown below the message (e.g. a commit message). */
   detail?: string;
   /** An editable text field, multi-line with `rows`; its text comes back as `value`. */
-  input?: { value: string; label?: string; rows?: number };
+  input?: { value: string; label?: string; rows?: number; /** One line: focused at once, ↩ confirms. */ line?: boolean };
   resolve(result: DialogResult): void;
 }
 export interface DialogResult {
@@ -193,10 +194,24 @@ export function defaultState(): WorkspaceState {
     table_groups: {},
     wide_tables: {},
     wide_charts: {},
+    sheet_columns: {},
   };
 }
 
 const IS_MAC = typeof navigator === "undefined" || /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/** What the shell asks of the spreadsheet view (components/Sheet.svelte). */
+export interface SheetHandle {
+  focus(): void;
+  /** Writes the cell being edited, if any. */
+  commit(): void;
+  /** Selects the cell row on a source line of the note. */
+  revealLine(line: number): void;
+  /** Runs an editor command on the sheet; false: not one for a sheet. */
+  run(cmd: EditorCommand): boolean;
+  /** Runs a calculation on the selected cells. */
+  calculate(what: Calculation): void;
+}
 
 export class App {
   /** Running inside Tauri (native menu present); false in the browser mock. */
@@ -270,6 +285,15 @@ export class App {
   nav = $state<string[]>([]);
   navIndex = $state(-1);
 
+  /** The open note's text as edited, and the text `rendered` was made from (spreadsheet view). */
+  bufferText = $state.raw("");
+  renderedText = $state.raw("");
+  /** The open note asks for the spreadsheet view (`view: spreadsheet`, SPEC §8.11). */
+  readonly isSheetNote = $derived(isSpreadsheet(this.bufferText));
+  /** Counts opened notes: the spreadsheet view starts afresh with each. */
+  openSeq = $state(0);
+  sheet: SheetHandle | null = null;
+
   editor: EditorHandle | null = null;
   preview: PreviewHandle | null = null;
   private savedText = "";
@@ -318,10 +342,14 @@ export class App {
   }
   /** Editor and preview may show side by side (SPEC §5.4); off: one of the two at a time. */
   get sideBySide(): boolean {
-    return this.config.ui.side_by_side;
+    return this.config.ui.side_by_side && !this.isSheetNote;
+  }
+  /** The open note shows as a spreadsheet; its Markdown is one toggle (⌘E) away (SPEC §8.11). */
+  get sheetShown(): boolean {
+    return this.hasNote && this.readMode && this.isSheetNote;
   }
   get previewShown(): boolean {
-    return !this.isConfigNote && (this.readMode || (this.sideBySide && this.config.ui.preview_visible));
+    return !this.isConfigNote && !this.sheetShown && (this.readMode || (this.sideBySide && this.config.ui.preview_visible));
   }
   get autosave(): boolean {
     return this.config.notes.autosave;
@@ -913,6 +941,10 @@ export class App {
 
   /** Shows a line of the open note in the visible pane(s), without leaving read mode. */
   goToLine(line: number): void {
+    if (this.sheetShown) {
+      this.sheet?.revealLine(line);
+      return;
+    }
     if (this.readMode) {
       this.readLine = line;
       this.preview?.scrollToLine(line);
@@ -955,9 +987,15 @@ export class App {
   toggleReadMode(): void {
     const p = this.currentPath;
     if (!p || this.isConfigNote || !this.canToggleEditor) return;
+    this.sheet?.commit();
     this.readModes = this.readModes.includes(p) ? this.readModes.filter((x) => x !== p) : [...this.readModes, p];
     // One at a time: the shown pane picks up where the hidden one was.
-    const swap = !this.sideBySide;
+    const swap = !this.sideBySide && !this.isSheetNote;
+    if (this.sheetShown) {
+      this.renderNow();
+      tick().then(() => this.sheet?.focus());
+      return;
+    }
     if (this.readMode) {
       const line = this.editorTopLine;
       this.readLine = swap ? Math.floor(line + 0.5) : this.readLine;
@@ -980,7 +1018,7 @@ export class App {
   /** The open note can be shown as slides: presentation mode is on in Settings and the note
    *  is an ordinary one (not config.toml, not a large note rendered as plain text). */
   get canPresent(): boolean {
-    return this.config.ui.presentation && this.hasNote && !this.isConfigNote && !this.rendered?.large;
+    return this.config.ui.presentation && this.hasNote && !this.isSheetNote && !this.isConfigNote && !this.rendered?.large;
   }
 
   /** Starts presenting the open note (as edited, unsaved changes included) or stops. */
@@ -1015,6 +1053,10 @@ export class App {
   }
 
   focusEditor(): void {
+    if (this.sheetShown) {
+      this.sheet?.focus();
+      return;
+    }
     if (this.readMode && this.currentPath) this.readModes = this.readModes.filter((p) => p !== this.currentPath);
     tick().then(() => this.editor?.focus());
   }
@@ -1135,6 +1177,7 @@ export class App {
 
   private onEditorChange(text: string): void {
     if (!this.currentPath) return;
+    this.bufferText = text;
     this.dirty = text !== this.savedText;
     if (!this.isConfigNote) this.scheduleRender();
     this.afterPause();
@@ -1155,9 +1198,10 @@ export class App {
     const seq = ++this.renderSeq;
     const text = this.editor.getText();
     try {
-      const r = await api.renderNote(text, path, this.tableGroups(path));
+      const r = await api.renderNote(text, path, this.isSheetNote ? [] : this.tableGroups(path));
       if (seq !== this.renderSeq || path !== this.currentPath) return;
       this.rendered = r;
+      this.renderedText = text;
       this.showTitle(path, r.title);
       if (r.large && !this.largeWarned.has(path)) {
         this.largeWarned.add(path);
@@ -1257,8 +1301,12 @@ export class App {
     this.readLine = 0;
     this.rendered = null;
     this.view = "note";
-    if (opts.read && !this.readModes.includes(path)) this.readModes = [...this.readModes, path];
+    // A spreadsheet opens as the sheet; the Markdown shows once asked for.
+    const read = opts.read || (isSpreadsheet(text) && !this.loadedPaths.has(path));
+    if (read && !this.readModes.includes(path)) this.readModes = [...this.readModes, path];
+    this.openSeq++;
     this.editor!.load(path, text);
+    this.bufferText = this.editor!.getText();
     this.loadedPaths.add(path);
     this.dirty = this.editor!.getText() !== this.savedText;
     this.preview?.reset();
@@ -1276,6 +1324,10 @@ export class App {
   }
 
   private revealLine(line: number, from?: number, to?: number): void {
+    if (this.sheetShown) {
+      tick().then(() => this.sheet?.revealLine(line));
+      return;
+    }
     if (this.readMode && this.currentPath) this.readModes = this.readModes.filter((p) => p !== this.currentPath);
     tick().then(() => {
       this.editor?.revealLine(line, from, to);
@@ -1311,6 +1363,7 @@ export class App {
   /** Saves / asks before leaving the open note. False when the user cancelled. */
   async leaveCurrent(): Promise<boolean> {
     if (!this.currentPath) return true;
+    this.sheet?.commit();
     this.afterPause.flush();
     if (!this.dirty) return true;
     if (this.autosave && !this.isConfigNote) {
@@ -1365,6 +1418,7 @@ export class App {
   }
 
   async saveNow(): Promise<void> {
+    this.sheet?.commit();
     this.afterPause.cancel();
     await this.save();
     await this.maybeRenameFromTitle();
@@ -1415,6 +1469,7 @@ export class App {
     this.state.table_groups = Object.fromEntries(Object.entries(this.state.table_groups ?? {}).map(([note, g]) => [map(note), g]));
     this.state.wide_tables = Object.fromEntries(Object.entries(this.state.wide_tables ?? {}).map(([note, ids]) => [map(note), ids]));
     this.state.wide_charts = Object.fromEntries(Object.entries(this.state.wide_charts ?? {}).map(([note, keys]) => [map(note), keys]));
+    this.state.sheet_columns = Object.fromEntries(Object.entries(this.state.sheet_columns ?? {}).map(([note, t]) => [map(note), t]));
     if (this.state.last_note) this.state.last_note = map(this.state.last_note);
     if (this.config.home.note && remapPath(this.config.home.note, from, to) !== this.config.home.note) {
       this.config.home.note = map(this.config.home.note);
@@ -1550,6 +1605,62 @@ export class App {
     } catch (e) {
       this.toast(errorMessage(e), { kind: "error" });
     }
+  }
+
+  /** New Spreadsheet (SPEC §8.11): a note shown as an empty sheet, ready to type in. */
+  async newSpreadsheet(dir: string = this.targetFolder()): Promise<void> {
+    if (!this.workspace) return;
+    if (!(await this.leaveCurrent())) return;
+    try {
+      const path = await api.createSpreadsheet(dir);
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      if (dir) this.expand(dir, true);
+      if (await this.openNote(path)) {
+        await tick();
+        this.sheet?.focus();
+      }
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** Turns the open note into a spreadsheet or back: the `view` key of its front matter. */
+  toggleSpreadsheet(): void {
+    const path = this.currentPath;
+    if (!path || this.isConfigNote || !this.editor) return;
+    this.sheet?.commit();
+    const on = !this.isSheetNote;
+    this.readModes = this.readModes.filter((p) => p !== path);
+    this.editSheet((text) => withSpreadsheet(text, on));
+    if (on) this.readModes = [...this.readModes, path];
+    tick().then(() => (on ? this.sheet : this.editor)?.focus());
+  }
+
+  /** An edit of the open note as text → text, applied as one undoable change; null: too big. */
+  editSheet(edit: (text: string) => string | null): boolean {
+    if (!this.editor || !this.currentPath) return false;
+    const text = this.editor.getText();
+    const next = edit(text);
+    if (next === null) {
+      this.toast(`A sheet holds at most ${MAX_CELLS.toLocaleString("en-US")} cells`);
+      return false;
+    }
+    const patch = linePatch(text, next);
+    if (patch) {
+      this.editor.applyPatch(patch);
+      this.scheduleRender.cancel();
+      void this.renderNow();
+    }
+    return true;
+  }
+
+  /** Remembers the column widths of a sheet of the open note; the Markdown never changes. */
+  setSheetColumns(id: string, widths: number[]): void {
+    const path = this.currentPath;
+    if (!path) return;
+    const all = this.state.sheet_columns ?? {};
+    this.state.sheet_columns = { ...all, [path]: { ...(all[path] ?? {}), [id]: widths } };
+    this.stateChanged();
   }
 
   /** Today's daily note (SPEC §4.8): opened, or created from the Daily template first. */
@@ -1944,6 +2055,7 @@ export class App {
 
   editorCommand(cmd: EditorCommand): void {
     if (!this.editor || !this.hasNote) return;
+    if (this.sheetShown && this.sheet?.run(cmd)) return;
     if (this.readMode && this.currentPath) this.readModes = this.readModes.filter((p) => p !== this.currentPath);
     tick().then(() => {
       this.editor?.run(cmd);
@@ -2021,6 +2133,10 @@ export class App {
         await Promise.all([this.refreshTree(), this.refreshNotes()]);
         if (dir) this.expand(dir, true);
         if (created.length === 1) await this.openNote(created[0]);
+        return;
+      }
+      if (this.hasNote && this.isSheetNote && paths.every(isImagePath)) {
+        this.toast("A spreadsheet can't hold images");
         return;
       }
       if (this.hasNote && !this.isConfigNote && el?.closest(".editor-pane") && this.editor && this.currentPath) {
@@ -2511,6 +2627,7 @@ export class App {
     const dir = !node ? "" : node.kind === "folder" ? node.path : folderOf(node.path);
     const items: MenuItem[] = [
       { label: "New Note", run: () => this.newNote(dir) },
+      { label: "New Spreadsheet", run: () => this.newSpreadsheet(dir) },
       { label: "New Folder", run: () => this.newFolder(dir) },
     ];
     // The daily-notes and recordings folders (or the empty space, when that folder is the root).
