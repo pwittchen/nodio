@@ -2,14 +2,14 @@
 //! open, search, library and home widgets. Built by walking the workspace, kept current from
 //! watcher events, persisted to `~/.nodio/cache/<hash>/index.json`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
 use crate::images;
-use crate::links::{self, Backlink};
+use crate::links::{self, Backlink, LinkedNote};
 use crate::notes;
 use crate::tasks::{self, Task};
 
@@ -296,6 +296,31 @@ impl Index {
             .filter(|i| !used.contains(i.as_str()))
             .cloned()
             .collect()
+    }
+
+    /// The existing notes that `text`, the note at `path`, links to, by title (itself left out).
+    pub fn linked_notes(&self, path: &str, text: &str) -> Vec<LinkedNote> {
+        // Compared ignoring case, as `links::same_path`; runs on every render, so lowercased once.
+        let own = path.to_lowercase();
+        let targets: HashSet<String> = links::note_links(path, text)
+            .into_iter()
+            .map(|t| t.to_lowercase())
+            .filter(|t| *t != own)
+            .collect();
+        if targets.is_empty() {
+            return Vec::new();
+        }
+        let mut out: Vec<LinkedNote> = self
+            .notes
+            .values()
+            .filter(|n| targets.contains(&n.path.to_lowercase()))
+            .map(|n| LinkedNote {
+                path: n.path.clone(),
+                title: n.title.clone(),
+            })
+            .collect();
+        out.sort_by_cached_key(|n| (n.title.to_lowercase(), n.path.clone()));
+        out
     }
 
     /// Notes linking to `path` (SPEC §4.2), each with its first linking line, by title.
@@ -592,6 +617,15 @@ mod tests {
             ]
         );
         assert_eq!(idx.backlinks("trips/Self.md"), vec![]);
+        // The other way round: from the text given, existing notes only, without itself.
+        let text =
+            "[w](../welcome.md) [p](Plan.md) [again](Plan.md#x) [me](Self.md) [no](Missing.md)\n";
+        let titles: Vec<String> = idx
+            .linked_notes("trips/Self.md", text)
+            .into_iter()
+            .map(|n| n.path)
+            .collect();
+        assert_eq!(titles, vec!["trips/Plan.md", "Welcome.md"]);
     }
 
     #[test]

@@ -675,6 +675,9 @@ pub async fn render_note(
         let mut r = nodio_core::render(&text, &opts);
         if let Ok(idx) = ws.index.read() {
             r.backlinks = idx.backlinks(&path);
+            if !r.large {
+                r.links = idx.linked_notes(&path, &text);
+            }
         }
         r
     })
@@ -827,6 +830,29 @@ pub async fn git_files(state: State<'_, AppState>) -> Res<Option<crate::git_file
     tauri::async_runtime::spawn_blocking(move || crate::git_files::status(&ws.root))
         .await
         .map_err(|e| e.to_string())
+}
+
+/// The commits that changed a note, newest first (SPEC §5.14).
+#[tauri::command]
+pub async fn note_history(
+    state: State<'_, AppState>,
+    path: String,
+) -> Res<Vec<crate::git_history::NoteCommit>> {
+    let ws = state.ws()?;
+    tauri::async_runtime::spawn_blocking(move || crate::git_history::log(&ws.root, &path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// A note's text as of a commit from `note_history`.
+#[tauri::command]
+pub async fn note_version(state: State<'_, AppState>, path: String, hash: String) -> Res<String> {
+    let ws = state.ws()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::git_history::version(&ws.root, &path, &hash)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// What Git Sync would commit and where it would push (SPEC §4.5).

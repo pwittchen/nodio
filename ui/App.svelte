@@ -12,6 +12,7 @@
   import Toasts from "./components/Toasts.svelte";
   import Menu from "./components/Menu.svelte";
   import Welcome from "./components/Welcome.svelte";
+  import NotePanel from "./components/NotePanel.svelte";
   import QuickLook from "./components/QuickLook.svelte";
   import TaskList from "./components/TaskList.svelte";
   import ImageCleanup from "./components/ImageCleanup.svelte";
@@ -20,13 +21,14 @@
   const sidebarShown = $derived(app.hasWorkspace && app.config.ui.sidebar_visible && !app.focusMode);
   let resizing = $state(false);
 
-  function startResize(e: PointerEvent) {
+  function startResize(e: PointerEvent, key: "sidebar_width" | "note_panel_width") {
     e.preventDefault();
     const startX = e.clientX;
-    const startW = app.config.ui.sidebar_width;
+    const startW = app.config.ui[key];
+    const dir = key === "sidebar_width" ? 1 : -1;
     resizing = true;
     const move = (ev: PointerEvent) => {
-      app.config.ui.sidebar_width = Math.round(Math.max(200, Math.min(420, startW + ev.clientX - startX)));
+      app.config.ui[key] = Math.round(Math.max(200, Math.min(420, startW + dir * (ev.clientX - startX))));
     };
     const up = () => {
       resizing = false;
@@ -46,6 +48,7 @@
     class="shell"
     class:focus-mode={app.focusMode}
     class:with-sidebar={sidebarShown}
+    class:with-panel={app.notePanelShown && !app.notePanelFloats}
     class:resizing
     inert={app.presenting}
     style:--sidebar-width="{sidebarShown ? app.config.ui.sidebar_width : 0}px"
@@ -54,7 +57,7 @@
       <TitleBar sidebarShown={sidebarShown} />
       {#if sidebarShown}
         <Sidebar />
-        <div class="sidebar-edge" role="separator" aria-orientation="vertical" onpointerdown={startResize}>
+        <div class="sidebar-edge" role="separator" aria-orientation="vertical" onpointerdown={(e) => startResize(e, "sidebar_width")}>
           <span class="sidebar-grip"></span>
         </div>
       {/if}
@@ -68,6 +71,14 @@
         {/if}
         <NoteView />
       </main>
+      {#if app.notePanelShown}
+        {#if !app.notePanelFloats}
+          <div class="sidebar-edge panel-edge" role="separator" aria-orientation="vertical" onpointerdown={(e) => startResize(e, "note_panel_width")}>
+            <span class="sidebar-grip"></span>
+          </div>
+        {/if}
+        <NotePanel />
+      {/if}
     {:else}
       <div class="empty-window" data-tauri-drag-region></div>
       <Welcome />
@@ -84,6 +95,7 @@
   {#if app.aboutOpen}<About />{/if}
   {#if app.taskListOpen}<TaskList />{/if}
   {#if app.imageCleanupOpen}<ImageCleanup />{/if}
+  {#if app.noteVersion}<QuickLook path={app.noteVersion.path} version={app.noteVersion} />{/if}
   {#if app.quickLook}<QuickLook path={app.quickLook} />{/if}
   {#if app.menu}
     {#key app.menu}
@@ -170,6 +182,20 @@
   .shell.with-sidebar .main {
     border-left: 1px solid var(--border);
     border-top-left-radius: var(--radius-pane);
+  }
+
+  .shell.with-panel .main {
+    border-right: 1px solid var(--border);
+    border-top-right-radius: var(--radius-pane);
+  }
+
+  /* The note panel's edge mirrors the sidebar's: the grip sits on the panel's side. */
+  .panel-edge .sidebar-grip {
+    transform: translateX(6px);
+  }
+
+  .panel-edge::after {
+    inset: 0 -10px 0 -4px;
   }
 
   /* Focus mode: the note fills the window; the bar appears on hover over it. */

@@ -188,6 +188,16 @@
           <Icon name="present" />
         </button>
       {/if}
+      <button
+        class="icon-btn"
+        class:on={app.notePanelShown}
+        title="Toggle Note Panel (⌘⌥\)"
+        aria-label="Toggle Note Panel"
+        aria-pressed={app.notePanelShown}
+        onclick={() => app.toggleNotePanel()}
+      >
+        <Icon name="notePanel" />
+      </button>
     {/if}
     <button class="icon-btn" title="Settings (⌘,)" aria-label="Settings" onclick={() => app.openSettings()}>
       <Icon name="settings" />

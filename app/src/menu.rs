@@ -120,6 +120,12 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &item(app, "library", "Library", Some("CmdOrCtrl+Shift+Y"))?,
             &sep()?,
             &item(app, "toggle_sidebar", "Sidebar", Some("CmdOrCtrl+\\"))?,
+            &item(
+                app,
+                "toggle_note_panel",
+                "Note Panel",
+                Some("CmdOrCtrl+Alt+\\"),
+            )?,
             &item(app, "toggle_preview", "Preview", Some("CmdOrCtrl+Shift+P"))?,
             &item(app, "read_mode", "Toggle Editor", Some("CmdOrCtrl+E"))?,
             &item(app, "toggle_line_wrapping", "Wrap Lines", None)?,

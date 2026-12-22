@@ -12,7 +12,9 @@
   const visible = $derived(app.view === "note" && app.currentPath !== null);
   const read = $derived(app.readMode);
   const previewShown = $derived(app.previewShown);
-  const overlay = $derived(previewShown && !read && app.windowWidth < 900);
+  // The width left beside a docked note panel counts, not the window's.
+  const room = $derived(app.windowWidth - (app.notePanelShown && !app.notePanelFloats ? app.config.ui.note_panel_width : 0));
+  const overlay = $derived(previewShown && !read && room < 900);
   const split = $derived(Math.max(0.3, Math.min(0.7, app.config.ui.preview_split || 0.5)));
 
   onMount(() => {

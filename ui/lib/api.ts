@@ -30,6 +30,9 @@ export interface Config {
     mode: Mode;
     sidebar_visible: boolean;
     sidebar_width: number;
+    /** The note panel on the right: outline, tasks, links, history, info (SPEC §5.14). */
+    note_panel_visible: boolean;
+    note_panel_width: number;
     preview_visible: boolean;
     /** Editor and preview side by side; off (default): one of the two at a time. */
     side_by_side: boolean;
@@ -214,6 +217,31 @@ export interface Rendered {
   large: boolean;
   /** Notes linking to this one, by title (SPEC §4.2). */
   backlinks: Backlink[];
+  /** Existing notes this one links to, by title. */
+  links: LinkedNote[];
+  /** The note's task list items, in source order (empty for a large note). */
+  tasks: NoteTask[];
+}
+
+export interface LinkedNote {
+  path: string;
+  title: string;
+}
+
+export interface NoteTask {
+  line: number; // 0-based
+  text: string; // without the "- [ ] " marker
+  checked: boolean;
+}
+
+/** A commit that changed a note (note panel, SPEC §5.14). */
+export interface NoteCommit {
+  hash: string;
+  time: number; // unix ms
+  author: string;
+  subject: string;
+  /** Where the note was in that commit. */
+  path: string;
 }
 
 /** A note linking to the open one, with its first linking line (0-based) and that line's text. */
@@ -555,6 +583,10 @@ export const api = {
   gitStatus: () => invoke<GitInfo | null>("git_status"),
   /** Per-file git status for the tree colors (`null`: not in a repository). */
   gitFiles: () => invoke<GitFiles | null>("git_files"),
+  /** The latest commits (at most 50) that changed a note, newest first, followed through renames. */
+  noteHistory: (path: string) => invoke<NoteCommit[]>("note_history", { path }),
+  /** A note's text as of a commit (`path` and `hash` of a NoteCommit). */
+  noteVersion: (path: string, hash: string) => invoke<string>("note_version", { path, hash }),
   /** What Git Sync would commit and push (read-only). */
   gitSyncPlan: () => invoke<GitSyncPlan>("git_sync_plan"),
   /** Commits the workspace's changes with `message` and pushes. */

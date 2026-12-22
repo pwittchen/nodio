@@ -18,7 +18,9 @@ import {
   type McpStatus,
   type McpWrite,
   type Mode,
+  type NoteCommit,
   type NoteMeta,
+  type NoteTask,
   type Notice,
   type Patch,
   type Rendered,
@@ -138,6 +140,8 @@ export function defaultConfig(): Config {
       mode: "system",
       sidebar_visible: true,
       sidebar_width: 248,
+      note_panel_visible: false,
+      note_panel_width: 240,
       preview_visible: true,
       side_by_side: false,
       preview_editing: true,
@@ -249,6 +253,8 @@ export class App {
   toasts = $state<ToastItem[]>([]);
   menu = $state.raw<MenuRequest | null>(null);
   quickLook = $state<string | null>(null);
+  /** The older version of the open note being looked at (note panel, History). */
+  noteVersion = $state.raw<NoteCommit | null>(null);
   taskListOpen = $state(false);
   aboutOpen = $state(false);
   imageCleanupOpen = $state(false);
@@ -881,6 +887,51 @@ export class App {
     this.configChanged();
   }
 
+  /** The note panel shows: turned on, with a note open, outside focus mode (SPEC §5.14). */
+  get notePanelShown(): boolean {
+    return this.config.ui.note_panel_visible && this.hasNote && !this.isConfigNote && !this.focusMode;
+  }
+
+  /** The window is too narrow for the panel beside the note: it lies over the note instead. */
+  get notePanelFloats(): boolean {
+    const { sidebar_visible, sidebar_width, note_panel_width } = this.config.ui;
+    return this.windowWidth - (sidebar_visible ? sidebar_width : 0) - note_panel_width < 480;
+  }
+
+  toggleNotePanel(): void {
+    if (this.focusMode) {
+      this.focusMode = false;
+      this.config.ui.note_panel_visible = true;
+    } else this.config.ui.note_panel_visible = !this.config.ui.note_panel_visible;
+    this.configChanged();
+  }
+
+  /** The line whose section the outline highlights: the cursor's; in read mode, the preview's top. */
+  get sectionLine(): number {
+    return this.readMode ? this.readLine : this.cursor.line;
+  }
+
+  /** Shows a line of the open note in the visible pane(s), without leaving read mode. */
+  goToLine(line: number): void {
+    if (this.readMode) {
+      this.readLine = line;
+      this.preview?.scrollToLine(line);
+      return;
+    }
+    this.editor?.revealLine(line);
+    if (this.previewShown) {
+      this.scrollLock = Date.now() + 120;
+      this.preview?.scrollToLine(line);
+    }
+  }
+
+  /** Toggles a task of the open note listed in the note panel, unless its line changed since. */
+  async toggleNoteTask(task: NoteTask): Promise<void> {
+    const line = this.editor?.getText().split("\n")[task.line];
+    if (line?.trimEnd().endsWith(task.text)) await this.toggleTaskInBuffer(task.line);
+    else this.toast("That task changed — not toggled");
+  }
+
   /** The editor can be hidden only while the preview shows, so one of the two always does
    *  (one at a time: always — hiding one shows the other). */
   get canToggleEditor(): boolean {
@@ -909,6 +960,7 @@ export class App {
     const swap = !this.sideBySide;
     if (this.readMode) {
       const line = this.editorTopLine;
+      this.readLine = swap ? Math.floor(line + 0.5) : this.readLine;
       this.renderNow().then(() => {
         if (swap && p === this.currentPath && this.readMode) this.preview?.scrollToLine(line);
       });
@@ -988,6 +1040,8 @@ export class App {
   /** The first visible source line of each pane, to carry the position over when they swap. */
   private editorTopLine = 0;
   private previewTopLine = 0;
+  /** The preview's first visible line in read mode, whole (the outline follows it). */
+  private readLine = $state(0);
 
   editorHost(): EditorHost {
     return {
@@ -1055,6 +1109,7 @@ export class App {
       },
       onScroll: (topLine) => {
         this.previewTopLine = topLine;
+        this.readLine = Math.floor(topLine + 0.5);
         if (this.readMode || Date.now() < this.scrollLock) return;
         this.scrollLock = Date.now() + 120;
         this.editor?.scrollToLine(topLine);
@@ -1199,6 +1254,7 @@ export class App {
     this.dirty = false;
     this.changedOnDisk = false;
     this.cursor = { line: 0, table: null };
+    this.readLine = 0;
     this.rendered = null;
     this.view = "note";
     if (opts.read && !this.readModes.includes(path)) this.readModes = [...this.readModes, path];

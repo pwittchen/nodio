@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { api } from "../lib/api";
+  import { api, type NoteCommit } from "../lib/api";
   import { app } from "../lib/stores.svelte";
-  import { errorMessage, panelIn } from "../lib/util";
+  import { errorMessage, panelIn, relativeTime } from "../lib/util";
   import Icon from "./Icon.svelte";
 
-  let { path }: { path: string } = $props();
+  /** `version`: the note as of that commit instead of as it is now (note panel, History). */
+  let { path, version }: { path: string; version?: NoteCommit } = $props();
 
   let html = $state("");
   let title = $state("");
@@ -21,7 +22,7 @@
     html = "";
     (async () => {
       try {
-        const r = await api.renderNote(await api.readNote(p), p);
+        const r = await api.renderNote(version ? await api.noteVersion(p, version.hash) : await api.readNote(p), p);
         if (p === path) {
           html = r.html;
           title = r.title || title;
@@ -34,6 +35,7 @@
 
   function close() {
     app.quickLook = null;
+    app.noteVersion = null;
   }
 
   function onKey(e: KeyboardEvent) {
@@ -45,7 +47,7 @@
       e.preventDefault();
       e.stopPropagation();
       close();
-      app.openNote(path);
+      if (!version) app.openNote(path);
     }
   }
 </script>
@@ -53,9 +55,9 @@
 <div class="scrim centered" role="presentation" onmousedown={(e) => e.target === e.currentTarget && close()}>
   <div class="panel quicklook" role="dialog" aria-label="Quick Look: {title}" tabindex="-1" bind:this={panel} onkeydown={onKey} in:panelIn>
     <div class="panel-head">
-      <h2>{title}</h2>
+      <h2>{title}{#if version}<span class="version">{version.subject} · {relativeTime(version.time)}</span>{/if}</h2>
       <div class="actions">
-        <button class="btn small" onclick={() => { close(); app.openNote(path); }}>Open</button>
+        {#if !version}<button class="btn small" onclick={() => { close(); app.openNote(path); }}>Open</button>{/if}
         <button class="icon-btn small" aria-label="Close" onclick={close}><Icon name="close" size={12} /></button>
       </div>
     </div>
@@ -79,6 +81,12 @@
   .panel-head {
     border-bottom: 1px solid var(--border);
     padding-bottom: 12px;
+  }
+
+  .version {
+    margin-left: 8px;
+    font-weight: 400;
+    color: var(--text-muted);
   }
 
   .actions {

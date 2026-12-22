@@ -68,6 +68,9 @@ pub struct UiCfg {
     pub mode: String,
     pub sidebar_visible: bool,
     pub sidebar_width: u32,
+    /// The note panel on the right (SPEC §5.14): outline, tasks, links, history, info.
+    pub note_panel_visible: bool,
+    pub note_panel_width: u32,
     pub preview_visible: bool,
     /// Editor and preview side by side; off: one of the two at a time.
     pub side_by_side: bool,
@@ -102,6 +105,8 @@ impl Default for UiCfg {
             mode: "system".into(),
             sidebar_visible: true,
             sidebar_width: 248,
+            note_panel_visible: false,
+            note_panel_width: 240,
             preview_visible: true,
             side_by_side: false,
             preview_editing: true,

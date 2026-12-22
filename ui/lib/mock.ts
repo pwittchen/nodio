@@ -16,6 +16,7 @@ import type {
   GitSyncResult,
   HomeData,
   McpStatus,
+  NoteCommit,
   NoteMeta,
   Patch,
   Rendered,
@@ -393,6 +394,11 @@ function renderMarkdown(text: string, path: string, groups: [string, string][] =
     words,
     large: false,
     backlinks: [],
+    links: [],
+    tasks: ls.flatMap((l, line) => {
+      const t = TASK_RE.exec(l);
+      return t ? [{ line, text: (t[3] ?? "").trim(), checked: t[2] !== " " }] : [];
+    }),
   };
 }
 
@@ -452,7 +458,7 @@ export function installMock(): MockBackend {
     workspace: { path: "/Users/mock/Documents/nodio", recent: ["/Users/mock/Documents/nodio", "/Users/mock/work-notes"] },
     home: { screen: "summary", note: "", widgets: ["recent", "tasks", "stats", "activity"], beside: [], below: [], temperature_unit: "celsius" },
     ui: {
-      theme: "nodio", mode: "system", sidebar_visible: true, sidebar_width: 248, preview_visible: true, side_by_side: false, preview_editing: true, preview_split: 0.5,
+      theme: "nodio", mode: "system", sidebar_visible: true, sidebar_width: 248, note_panel_visible: false, note_panel_width: 240, preview_visible: true, side_by_side: false, preview_editing: true, preview_split: 0.5,
       library_view: "list", strike_done_tasks: true, clickable_links: true, ui_font_size: 13, editor_full_width: false, preview_full_width: false, home_full_width: false, transparency: false, presentation: true, presentation_steps: true,
     },
     sidebar: { sort: "name", show_other_files: false },
@@ -622,6 +628,24 @@ export function installMock(): MockBackend {
     }
     return out.sort((a, b) => a.title.localeCompare(b.title));
   };
+
+  /** Existing notes `text` (the note at `path`) links to. */
+  const linksOf = (path: string, text: string): Rendered["links"] => {
+    const targets = new Set([...text.matchAll(LINK_RE)].map((m) => resolveLink(path, m[1].replace(/^<|>$/g, ""))));
+    return [...files]
+      .filter(([p]) => p !== path && targets.has(p))
+      .map(([p, t]) => ({ path: p, title: titleOf(p, t) }))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  };
+
+  /** Commits of Welcome.md, the only note with a history here. */
+  const history: NoteCommit[] = Array.from({ length: 10 }, (_, k) => ({
+    hash: String(k).repeat(40),
+    time: now - (k + 1) * DAY,
+    author: "Mock",
+    subject: k === 9 ? "Add Welcome.md" : `Update Welcome.md (${9 - k})`,
+    path: "Welcome.md",
+  }));
 
   /** After `from` became `to`: rewrites links to what moved, and the moved notes' own links. */
   const relink = (from: string, to: string) => {
@@ -907,7 +931,7 @@ export function installMock(): MockBackend {
     },
     download_remote_images: () => null,
     weather: () => ({ city: "Lisbon", temperature: 17.6, high: 19.2, low: 12.4, code: 2, is_day: true }),
-    render_note: (a) => ({ ...renderMarkdown(a.text, a.path, a.groups ?? []), backlinks: backlinksOf(a.path) }),
+    render_note: (a) => ({ ...renderMarkdown(a.text, a.path, a.groups ?? []), backlinks: backlinksOf(a.path), links: linksOf(a.path, a.text) }),
     toggle_task: (a) => {
       const l = lines(a.text)[a.line];
       const t = l !== undefined ? TASK_RE.exec(l) : null;
@@ -1014,6 +1038,8 @@ export function installMock(): MockBackend {
     list_tasks: (a) => tasks().filter((t) => !isTemplate(t.path) && (a.status === "all" || (a.status === "done") === t.checked)),
     git_status: () => git,
     git_files: () => structuredClone(gitFiles),
+    note_history: (a) => history.filter((c) => c.path === a.path),
+    note_version: (a) => `# Welcome to nodio\n\nVersion ${String(a.hash)[0]} of this note.\n`,
     git_sync_plan: (): GitSyncPlan => {
       const changes = Object.entries(gitFiles.paths)
         .filter(([p]) => p.endsWith(".md"))

@@ -20,6 +20,8 @@ import {
   relativeTime,
   remapPath,
   stem,
+  currentHeading,
+  readingMinutes,
 } from "./util";
 
 describe("naturalCompare", () => {
@@ -220,5 +222,17 @@ describe("formatBytes", () => {
     expect(formatBytes(816_730)).toBe("817 KB");
     expect(formatBytes(1_614_794_610)).toBe("1.6 GB");
     expect(formatBytes(25_400_000)).toBe("25 MB");
+  });
+});
+
+describe("note panel", () => {
+  it("finds the heading whose section holds a line", () => {
+    const hs = [{ line: 2 }, { line: 5 }, { line: 9 }];
+    expect([0, 2, 4, 5, 8, 9, 50].map((l) => currentHeading(hs, l))).toEqual([-1, 0, 0, 1, 1, 2, 2]);
+    expect(currentHeading([], 3)).toBe(-1);
+  });
+
+  it("rounds the reading time up, at least a minute", () => {
+    expect([0, 200, 201, 1000].map(readingMinutes)).toEqual([1, 1, 2, 5]);
   });
 });

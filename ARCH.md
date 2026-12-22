@@ -115,6 +115,7 @@ app/src/
 ├── config.rs      ~/.nodio/config.toml, per-workspace state, cache dir (NODIO_HOME overrides)
 ├── git.rs         gix, read-only: repo, branch, remote, ahead/behind, activity
 ├── git_files.rs   sidebar colors via `git status --porcelain`
+├── git_history.rs  commits of one note and its older versions (`git log --follow`)
 ├── themes.rs      bundled (themes/*.toml) + user themes
 ├── export.rs      HTML / PDF / CSV export
 ├── menu.rs        native menu bar (items emit palette command ids)
@@ -408,6 +409,7 @@ formula / chart problems back to the agent.
  │    └── NoteView
  │         ├── editor   ── lib/editor/*   (CodeMirror 6)
  │         └── preview  ── lib/preview.ts (injected HTML + interactions)
+ ├── NotePanel ── outline, tasks, links, history, info of the open note (SPEC §5.14)
  ├── Palette  ── lib/commands.ts registry (also targets of native menu ids)
  ├── Presentation ── lib/presentation.ts (slides divided by ---) + a read-only preview
  ├── Settings, About, Dialog, Toasts, QuickLook, ImageCleanup, TaskList, Welcome

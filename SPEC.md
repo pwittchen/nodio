@@ -242,6 +242,10 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   (never writing the index), after the tree is shown and with every git refresh. Without a
   usable `git` (`/usr/bin/git` is used only when the Command Line Tools are installed, so it
   never asks to install them) the tree has no colors.
+- **History** of the open note, in the note panel (5.14): `git log --follow` (its latest 50
+  commits, renames followed, deletions left out) and `git cat-file` for an older version, with
+  the same `git` as the tree colors. A note renamed since the last commit shows its history
+  again once the rename is committed.
 - Status is refreshed on file changes (debounced 2s), on window focus and after a sync. Apart
   from Git Sync and Discard, which the user confirms, nodio never runs git commands that modify
   anything (or fetch).
@@ -441,6 +445,8 @@ Three regions, left to right:
 2. **Main area** — the home screen (see 7) or the open note's editor.
 3. **Preview** — for the open note, shown by default, hideable (`⌘⇧P`).
 
+The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region at the right edge.
+
 ### 5.1 Look
 - Native Apple feel: system font (SF Pro) for chrome, standard traffic lights with an overlay
   title bar (`titleBarStyle: "Overlay"`, `hiddenTitle: true`), sidebar with vibrancy
@@ -486,9 +492,10 @@ Three regions, left to right:
   | Eye | Show / hide the preview (only with a note open; grayed out in read mode) | `⌘⇧P` |
   | Screen (after the eye) | Present the note as slides (see 8.10); only with a note open and presentation mode on (`[ui] presentation`) | — |
   | Microphone | Start a transcription (only while transcription is on, 4.9); while recording it gives way to the red dot, elapsed time and a stop button | — |
+  | Window with a right column | Show / hide the note panel (see 5.14); only with a note open | `⌘⌥\` |
   | Sliders | Settings (see 5.10), always last — the same icon as kayet's | `⌘,` |
 
-- **Focus mode** (`⌘⇧J`, palette): hides the sidebar and the title bar (title bar reveals on
+- **Focus mode** (`⌘⇧J`, palette): hides the sidebar, the note panel and the title bar (title bar reveals on
   hover of the top 52px, as in kayet); `Esc` or `⌘⇧J` leaves it.
 
 ### 5.3 Sidebar
@@ -673,6 +680,29 @@ Three regions, left to right:
   is saved; with it off, unsaved edits simply stay in the editor.
 - Clicking the Dock icon, choosing a menu command or `nodio open` shows the window again where
   it was. `⌘Q` (`nodio → Quit`) quits.
+
+### 5.14 Note panel
+- A panel at the window's right edge about the open note, hidden by default. Shown / hidden with
+  `⌘⌥\`, the title bar icon, `View → Note Panel` or `Toggle Note Panel` in the palette; state
+  and width persisted (`[ui] note_panel_visible`, `note_panel_width`: default 240px, min 200,
+  max 420, resized by its edge like the sidebar). Only with a note open; never on the home
+  screen, for `config.toml`, in focus mode or while presenting.
+- It shares the sidebar's material. When less than 480px would be left for the note, it lies
+  over the note's right edge instead of squeezing it.
+- Sections, top to bottom; a section with nothing to show is left out:
+  - **Outline** — the headings, indented by level. A click goes to the heading in the visible
+    pane (read mode stays on). The current section is highlighted: the cursor's, in read mode
+    the one at the top of the preview.
+  - **Tasks** — done / all in the header (`3/7`), then the open tasks. The checkbox completes
+    a task (an undoable edit of its line, as in the preview); its text goes to the line.
+  - **Linked from** / **Links to** — the backlinks (4.2) and the existing notes this one links
+    to, by title. A click opens the note.
+  - **History** — in a git repository (4.5): the commits that changed the note, newest first,
+    with their relative time (author and date in the tooltip); 8, then **Show n more**. A click
+    shows the note as of that commit in a read-only Quick Look panel.
+- **Info** stays at the bottom in small muted text: words, reading time (200 words a minute),
+  modified and created (relative; the exact time in the tooltip).
+- Apart from completing tasks the panel only shows: no properties to edit, no settings.
 
 ## 6. Editor
 
@@ -1274,7 +1304,7 @@ nodio/
 | `trash(path, with_images)` | Move to macOS Trash |
 | `import_image(note, bytes \| path) -> rel_path` | Save into `<note dir>/.img/` |
 | `unused_images() -> Vec<Image>` | For Clean Up Unused Images |
-| `render_note(text, path) -> Rendered` | HTML + table / chart / task maps, backlinks |
+| `render_note(text, path) -> Rendered` | HTML + headings, tables, tasks, links, backlinks |
 | `toggle_task(text, line) -> Patch` | Checkbox toggle patch for the buffer |
 | `toggle_task_on_disk(path, line, expected)` | Home Tasks widget (file not open) |
 | `table_action(text, table, action) -> Patch` | Σ row, calculate, format, insert chart, sort, format table |
@@ -1283,6 +1313,7 @@ nodio/
 | `home_data(widgets) -> HomeData` | Summary widgets data |
 | `library(query, sort) -> Vec<NoteCard>` | Library listing |
 | `git_status() -> Option<GitInfo>` | Repo, branch, remote kind, dirty count, ahead / behind, last commit |
+| `note_history(path) -> Vec<NoteCommit>` / `note_version(path, hash) -> String` | Note panel: the commits that changed a note; its text as of one (4.5, 5.14) |
 | `git_sync_plan() -> SyncPlan` / `git_sync(message) -> SyncResult` | Git Sync: changes + proposed message; commit + pull + push (4.5) |
 | `git_discard()` | Discard: `git reset --hard`, after the user confirms (4.5) |
 | `export_html / export_pdf / export_csv` | Exports |
@@ -1336,6 +1367,8 @@ theme = "nodio"
 mode = "system"                  # "system" | "light" | "dark"
 sidebar_visible = true
 sidebar_width = 248
+note_panel_visible = false       # the panel right of the note (5.14)
+note_panel_width = 240
 preview_visible = true
 side_by_side = false             # editor and preview side by side; false: one at a time
 preview_editing = true           # click anything in the preview to edit its Markdown (8.9)
@@ -1413,6 +1446,7 @@ open note, note history, library sort / filters, recent palette commands.
 | Home                           | `⌘⇧H`           |
 | Library                        | `⌘⇧Y`           |
 | Toggle sidebar                 | `⌘\`            |
+| Toggle note panel              | `⌘⌥\`           |
 | Toggle preview                 | `⌘⇧P`           |
 | Read mode                      | `⌘E`            |
 | Focus mode                     | `⌘⇧J`           |

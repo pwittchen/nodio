@@ -46,7 +46,7 @@ const tables: TableInfo[] = [
   { index: 0, id: "table1", start_line: 4, end_line: 9, directive_line: null, headers: ["Item", "Amount", "Paid"], kinds: ["text", "number", "text"], has_summary: true, options: [null, null, null] },
 ];
 
-const rendered = (html = HTML, t = tables): Rendered => ({ html, title: "Title", headings: [], tables: t, words: 3, large: false, backlinks: [] });
+const rendered = (html = HTML, t = tables): Rendered => ({ html, title: "Title", headings: [], tables: t, words: 3, large: false, backlinks: [], links: [], tasks: [] });
 
 function setup() {
   const container = document.createElement("div");

@@ -25,6 +25,7 @@ export const icons = {
   // Settings: two sliders, the same icon as kayet's settings button.
   settings: `<path d="M1.75 4.5h7M12.5 4.5h1.75M1.75 11.5h1.75M7 11.5h7.25"/><circle cx="10.75" cy="4.5" r="1.75"/><circle cx="5.25" cy="11.5" r="1.75"/>`,
   sidebar: `<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M6.25 2.75v10.5"/>`,
+  notePanel: `<rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M9.75 2.75v10.5"/>`,
   arrowLeft: `<path d="M13 8H3.25M7.25 4 3.25 8l4 4"/>`,
   arrowRight: `<path d="M3 8h9.75M8.75 4l4 4-4 4"/>`,
   sync: `<path d="M13 6.5A5.25 5.25 0 0 0 3.4 5M3 9.5A5.25 5.25 0 0 0 12.6 11"/><path d="M3.25 2.5V5.25H6M12.75 13.5V10.75H10"/>`,

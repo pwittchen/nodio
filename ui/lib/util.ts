@@ -94,6 +94,18 @@ export function plural(n: number, one: string, many = one + "s"): string {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** Minutes it takes to read `words` words (200 a minute, as the home stats), at least one. */
+export function readingMinutes(words: number): number {
+  return Math.max(1, Math.ceil(words / 200));
+}
+
+/** Index of the heading whose section holds `line` (-1: before the first heading). */
+export function currentHeading(headings: { line: number }[], line: number): number {
+  let i = -1;
+  while (i + 1 < headings.length && headings[i + 1].line <= line) i++;
+  return i;
+}
+
 /** "just now", "5m ago", "3h ago", "yesterday", "4d ago", "Mar 4", "Mar 4, 2025". */
 export function relativeTime(ms: number, now: number = Date.now()): string {
   const diff = Math.max(0, now - ms);

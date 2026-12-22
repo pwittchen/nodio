@@ -38,6 +38,7 @@ export const commands: Command[] = [
   { id: "back", title: "Go Back", shortcut: "⌘[", menu: true, when: (c) => c.canGoBack, run: (c) => c.goBack() },
   { id: "forward", title: "Go Forward", shortcut: "⌘]", menu: true, when: (c) => c.canGoForward, run: (c) => c.goForward() },
   { id: "toggle_sidebar", title: "Toggle Sidebar", shortcut: "⌘\\", menu: true, when: ws, run: (c) => c.toggleSidebar() },
+  { id: "toggle_note_panel", title: "Toggle Note Panel", shortcut: "⌘⌥\\", menu: true, when: textNote, run: (c) => c.toggleNotePanel() },
   { id: "toggle_preview", title: "Toggle Preview", shortcut: "⌘⇧P", menu: true, when: (c) => textNote(c) && c.canTogglePreview, run: (c) => c.togglePreview() },
   { id: "toggle_line_wrapping", title: "Toggle Line Wrapping", menu: true, when: (c) => textNote(c) && !c.readMode, run: (c) => c.toggleLineWrapping() },
   { id: "toggle_editor_width", title: "Toggle Editor Full Width", menu: true, when: (c) => textNote(c) && !c.readMode, run: (c) => c.toggleEditorWidth() },
@@ -160,7 +161,7 @@ export function pushRecent(recent: string[], id: string): string[] {
 /** Ids the native menu sends (events.menu); each must be a registry id. */
 export const MENU_IDS = [
   "about", "settings", "check_for_updates", "new_note", "new_folder", "daily_note", "new_from_template", "open_workspace", "quick_open", "close_note", "save",
-  "export_html", "export_pdf", "export_csv", "find", "replace", "toggle_sidebar", "toggle_preview", "read_mode",
+  "export_html", "export_pdf", "export_csv", "find", "replace", "toggle_sidebar", "toggle_note_panel", "toggle_preview", "read_mode",
   "focus_mode", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
   "switch_appearance", "insert_image", "insert_table", "insert_chart", "insert_emoji", "back", "forward", "go_to_heading",
 ] as const;

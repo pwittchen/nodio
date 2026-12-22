@@ -10,6 +10,7 @@ mod export;
 mod fs_ops;
 mod git;
 mod git_files;
+mod git_history;
 mod git_sync;
 mod mcp;
 mod menu;
@@ -156,6 +157,8 @@ fn main() {
             commands::list_tasks,
             commands::git_status,
             commands::git_files,
+            commands::note_history,
+            commands::note_version,
             commands::git_sync_plan,
             commands::git_sync,
             commands::git_discard,

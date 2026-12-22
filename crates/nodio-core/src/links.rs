@@ -193,6 +193,13 @@ pub struct Backlink {
     pub context: String,
 }
 
+/// A note that another one links to.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct LinkedNote {
+    pub path: String,
+    pub title: String,
+}
+
 /// The first line of `text` (a note at `from`) that links to `target`, with its 0-based number.
 pub fn first_link_line(text: &str, from: &str, target: &str) -> Option<(usize, String)> {
     let r = link_refs(text)
