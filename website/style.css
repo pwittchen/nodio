@@ -324,7 +324,10 @@ button.install-cmd code {
   font: 13px/1.4 var(--font-ui);
   letter-spacing: 0;
   text-align: left;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--t-fg) 12%, transparent);
+  /* A soft shadow lifts the window off the light page; none in dark. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--t-fg) 12%, transparent),
+    0 1px 3px light-dark(rgb(0 0 0 / 5%), transparent),
+    0 16px 48px light-dark(rgb(0 0 0 / 12%), transparent);
   transition: background-color 0.4s var(--ease), color 0.4s var(--ease);
 }
 .nw * { transition: background-color 0.4s var(--ease), border-color 0.4s var(--ease), color 0.4s var(--ease); }
