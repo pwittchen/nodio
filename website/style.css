@@ -381,6 +381,7 @@ button.install-cmd code {
 .nw-main {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -423,8 +424,8 @@ button.install-cmd code {
 .nw-ed .flash { animation: flash 0.9s var(--ease); }
 @keyframes flash { from { background: color-mix(in srgb, var(--t-accent) 35%, transparent); } }
 
-/* preview */
-.nw-pv { overflow: auto; padding: 22px 28px 40px; scrollbar-width: none; font-size: 12.5px; line-height: 1.55; }
+/* preview: it doesn't scroll, so its content has to fit the window (hence the chart's max width) */
+.nw-pv { overflow: clip; padding: 22px 28px 40px; font-size: 12.5px; line-height: 1.55; }
 .nw-pv h1 { margin: 0 0 8px; font-size: 21px; letter-spacing: -0.02em; }
 .nw-pv h2 { margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--t-border); font-size: 15px; letter-spacing: -0.01em; }
 .nw-pv p { margin: 0 0 12px; }
@@ -438,7 +439,7 @@ button.install-cmd code {
 .nw-pv .bar i { display: block; height: 100%; border-radius: 2px; background: var(--t-accent); transition: width 0.4s var(--ease); }
 .nw-pv .bar.over i { background: var(--negative, #f87171); }
 .nw-pv .err { padding: 0 5px; border-radius: 4px; background: color-mix(in srgb, #ef4444 16%, transparent); color: #ef4444; font: 600 10.5px var(--font-mono); }
-.nw-pv .chart { margin: 4px 0 6px; }
+.nw-pv .chart { max-width: 380px; margin: 4px 0 6px; }
 .nw-pv .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .nw-pv .chart text { font: 9.5px var(--font-ui); fill: var(--t-muted); }
 .nw-pv .chart .ttl { font-size: 11px; font-weight: 600; fill: var(--t-fg); }
@@ -635,7 +636,6 @@ kbd {
   .hero-lead { font-size: 18px; }
   .showcase, .features, .agents, .download, .contact-section { padding-bottom: 88px; }
   .cli-code { font-size: 11px; }
-  .nw { height: 600px; }
   .contact-section .lead br { display: none; }
   .contact { flex-direction: column; text-align: center; }
 }

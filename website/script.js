@@ -195,7 +195,6 @@ function renderPreview() {
     return `<tr><td>${esc(r[0])}</td><td class="r">${showNum(plan)}</td><td class="r">${showNum(spent)}</td><td>${showBar(ratio(spent, plan))}</td></tr>`;
   }).join("");
   const pv = $("pv");
-  const scroll = pv.scrollTop;
   pv.innerHTML =
     `<h1>Q4 Budget</h1>` +
     `<p>Plain Markdown, computed like a spreadsheet. We've spent <span class="iv">${money(totSpent)}</span> of <span class="iv">${money(totPlan)}</span> so far.</p>` +
@@ -206,7 +205,6 @@ function renderPreview() {
     `<h2>Next steps</h2>` +
     `<ul class="tasks">${tasks.map(([t, d], i) =>
       `<li class="${d ? "done" : ""}"><input type="checkbox" data-i="${i}"${d ? " checked" : ""} aria-label="${esc(t)}"><span>${esc(t)}</span></li>`).join("")}</ul>`;
-  pv.scrollTop = scroll;
 }
 
 buildEditor();
