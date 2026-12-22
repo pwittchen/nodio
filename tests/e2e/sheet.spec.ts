@@ -240,3 +240,124 @@ test("the text of a spreadsheet has no Markdown tools and can't be broken", asyn
   await page.keyboard.press("Backspace");
   await expect(editor).toHaveText("");
 });
+
+const STOCK = `---
+view: spreadsheet
+---
+
+# Stock
+
+| Item | Kind  | Price |
+| ---- | ----- | ----- |
+| Tea  | drink | 3     |
+| Cake | food  | 5     |
+| Milk | drink | 1     |
+| Sum  |       | =SUM(C) |
+`;
+
+/** The cells of column A as shown, top to bottom. */
+const names = (page: Page) => page.locator('.row [data-cell$=",0"]').evaluateAll((all) => all.map((x) => x.textContent).filter(Boolean));
+
+async function columnItem(page: Page, col: number, name: string | RegExp): Promise<void> {
+  await page.locator(`[data-head="col"][data-at="${col}"]`).click({ button: "right" });
+  await page.getByRole("menuitem", { name }).click();
+}
+
+test("filter and view sort only change what shows; edits reach the right rows", async ({ page }) => {
+  await openSheet(page, STOCK);
+  await columnItem(page, 2, "Sort View Ascending");
+  expect(await names(page)).toEqual(["Milk", "Tea", "Cake", "Sum"]);
+  await columnItem(page, 1, "Filter…");
+  await page.keyboard.type("drink");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("sheet-chips")).toContainText("Kind: drink");
+  expect(await names(page)).toEqual(["Milk", "Tea", "Sum"]);
+  // Down goes to the next row shown, which keeps its own number.
+  await cell(page, "2,0").click();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByTestId("sheet-cell")).toHaveText("A1");
+  // A row edited out of the filter stays until it is left.
+  await cell(page, "0,1").click();
+  await page.keyboard.type("food");
+  await page.keyboard.press("Tab");
+  await expect.poll(() => mockFile(page, "Costs.md"), { timeout: 5000 }).toContain("| Tea  | food  | 3     |");
+  expect(await names(page)).toEqual(["Milk", "Tea", "Sum"]);
+  await page.keyboard.press("ArrowUp");
+  expect(await names(page)).toEqual(["Milk", "Sum"]);
+  // They outlive ⌘E.
+  await page.keyboard.press("Meta+KeyE");
+  await page.keyboard.press("Meta+KeyE");
+  expect(await names(page)).toEqual(["Milk", "Sum"]);
+  await page.getByRole("button", { name: "Clear Filter" }).click();
+  await page.getByRole("button", { name: "Clear Sort" }).click();
+  expect(await names(page)).toEqual(["Tea", "Cake", "Milk", "Sum"]);
+});
+
+test("deleting filtered rows leaves the hidden ones", async ({ page }) => {
+  await openSheet(page, STOCK);
+  await columnItem(page, 1, "Filter…");
+  await page.keyboard.type("drink");
+  await page.keyboard.press("Enter");
+  await page.locator('[data-head="row"][data-at="0"]').click();
+  await page.locator('[data-head="row"][data-at="2"]').click({ modifiers: ["Shift"] });
+  await page.locator('[data-head="row"][data-at="2"]').click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete 2 Rows" }).click();
+  await expect.poll(() => mockFile(page, "Costs.md"), { timeout: 5000 }).not.toContain("Milk");
+  expect(await mockFile(page, "Costs.md")).toContain("Cake");
+  expect(await mockFile(page, "Costs.md")).not.toContain("Tea");
+});
+
+test("rows group by a column without changing the note", async ({ page }) => {
+  await openSheet(page, STOCK);
+  await columnItem(page, 1, "Group by Kind");
+  await expect(page.getByTestId("sheet-group")).toHaveText(["drink2", "food1"]);
+  await expect(page.getByTestId("sheet-subtotal")).toHaveCount(2);
+  expect(await names(page)).toEqual(["Tea", "Milk", "Cake", "Sum"]);
+  // Arrows step over headings and group totals.
+  await cell(page, "2,0").click();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByTestId("sheet-cell")).toHaveText("A2");
+  // The grouping follows the column's new name.
+  await cell(page, "-1,1").click();
+  await page.keyboard.type("Type");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("sheet-chips")).toContainText("Grouped by Type");
+  await expect(page.getByTestId("sheet-group")).toHaveCount(2);
+  await page.getByRole("button", { name: "Ungroup" }).click();
+  await expect(page.getByTestId("sheet-group")).toHaveCount(0);
+  expect(await mockFile(page, "Costs.md")).toContain("| Tea  | drink | 3     |");
+});
+
+test("a column becomes a dropdown with colored options", async ({ page }) => {
+  await openSheet(page, STOCK);
+  await columnItem(page, 1, "Turn into Dropdown");
+  await expect.poll(() => mockFile(page, "Costs.md"), { timeout: 5000 }).toContain('options="Kind: drink, food"');
+  await columnItem(page, 1, "Dropdown…");
+  await page.getByRole("menuitem", { name: "food" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Green" }).click();
+  await expect.poll(() => mockFile(page, "Costs.md"), { timeout: 5000 }).toContain("food=green");
+  await cell(page, "0,1").dblclick();
+  await page.getByRole("menuitem", { name: "New Option…" }).click();
+  await page.keyboard.type("leaf");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => mockFile(page, "Costs.md"), { timeout: 5000 }).toMatch(/options="Kind: drink, food=green, leaf"[^]*\| Tea \| leaf/);
+});
+
+test("charts and text show beside the sheet", async ({ page }) => {
+  await openSheet(page, STOCK);
+  const beside = page.getByTestId("sheet-notes");
+  await expect(beside).toHaveCount(0); // a title alone
+  await columnItem(page, 2, "Insert Chart");
+  await expect(beside.locator("svg.nodio-chart")).toBeVisible();
+  await expect(beside.locator("table")).toHaveCount(0);
+  await page.getByRole("button", { name: "Charts and Text" }).click();
+  await expect(beside).toHaveCount(0);
+  await page.getByRole("button", { name: "Charts and Text" }).click();
+  // Text is edited there like in a preview.
+  await beside.getByRole("heading", { name: "Stock" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" 2026");
+  await page.keyboard.press("Meta+Enter");
+  await expect.poll(() => mockFile(page, "Costs.md"), { timeout: 5000 }).toContain("# Stock 2026");
+  await expect(page.getByTestId("sheet")).toBeVisible();
+});

@@ -1168,7 +1168,7 @@ legend: auto         # auto | top | bottom | none
 
 ### 8.11 Spreadsheet view
 - A note with `view: spreadsheet` in its front matter opens as a **sheet**: its table fills the
-  whole pane as a grid and nothing else of the note shows. It is still an ordinary Markdown table
+  pane as a grid, with the note's charts and text beside it when it has any. It is still an ordinary Markdown table
   with the formulas, formats, dropdowns and limits of 8.3–8.6; elsewhere it reads as a table.
 - **New Sheet** creates `Spreadsheet.md` (`Spreadsheet_2.md`, …) with that key and an empty
   table, by the rules of New Note (5.3), and opens it at `A1`. `Toggle Spreadsheet View` (palette)
@@ -1183,11 +1183,14 @@ legend: auto         # auto | top | bottom | none
 - **Grid:** column letters, then the table's header row (**Name**: what `[Name]` refers to), then
   data rows numbered as formulas count them. Letters, names and row numbers stay in view. Empty
   cells go on past the table; typing in one grows it (at most 10,000 cells).
+- **Charts and text:** everything in the note but its tables shows in a pane at the right, as in
+  the preview (8.1, 8.7, 8.9: chart tooltips and export, tasks, editing in place, backlinks). It
+  is open when there is more than headings; the list icon in the formula bar shows and hides it.
 - **Several tables** show as tabs at the bottom, named by their `id` (or `tableN`).
 - **Formula bar:** the active cell's name and source; with several cells selected also their sum,
   average and count.
 - **Editing:** typing replaces the cell, `Enter` / `F2` / double click edits it (a dropdown cell
-  offers its options). `Enter` / `Tab` apply and move down / right, `⇧` the other way, `Esc`
+  offers its options and **New Option…**). `Enter` / `Tab` apply and move down / right, `⇧` the other way, `Esc`
   cancels, `Delete` clears. `Space` toggles a checkbox. In a formula, functions and `[Column]`
   names complete with `Tab`, and clicking or dragging over cells inserts their reference.
 - **Calculate** (`Σ` in the formula bar, right click, the Sheet menu, palette), on the selection:
@@ -1203,9 +1206,18 @@ legend: auto         # auto | top | bottom | none
   within nodio, and by `⌘D` or the fill handle, formulas come along with their relative references
   moved. `$` keeps a reference fixed.
 - **Rows and columns** (right click): insert, delete; columns also sort (rewrites the file),
-  format and get a **Summary Row** calculation, as in 8.6. References within the table follow inserted and deleted rows
+  format, get a **Summary Row** calculation, become a **dropdown** (options and their colors
+  included) and **Insert Chart**, as in 8.6. References within the table follow inserted and deleted rows
   and columns (`#REF!` when their cell is gone); references from other tables don't. Renaming a
   column renames it in the table's formulas and directive.
+- **Sort View, Filter…, Group by** (right click a column) only change what shows, as in 8.6;
+  chips under the formula bar name them and clear them. Rows keep their numbers, which formulas
+  refer to. Groups show under a heading with their own summary rows (computed, not editable), the
+  whole table's stay last. Moving, copying, pasting, filling, clearing and deleting act on the
+  rows shown; a calculation that needs a range is refused when its rows aren't next to each other
+  in the table. A row edited out of the filter stays until the selection leaves it. Grouping is
+  remembered with the preview's (`table_groups`) and follows a renamed column; sort and filter
+  last until the note is closed. Grouping and dropdowns need a named column.
 - **Widths:** drag a column's edge, double click it to fit. Kept in the workspace state
   (`sheet_columns`, see 12), never in the Markdown.
 - Edits go through the editor buffer: one undo step each (`⌘Z`), saved like typing (4.2); an edit

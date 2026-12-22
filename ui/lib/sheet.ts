@@ -5,6 +5,7 @@
 
 import { type ParsedTable, escapeCell, formatTable, isDelimiterRow, isTableRow, parseTable, setCellText, splitCells } from "./editor/table";
 import type { Patch } from "./api";
+import { compareCells, matchesFilter } from "./preview";
 
 /** The formula engine's limit per table (crates/nodio-sheet). */
 export const MAX_CELLS = 10_000;
@@ -257,6 +258,81 @@ function moved(i: number, at: number, delta: number): number | null {
   if (i < at) return i;
   if (delta < 0 && i < at - delta) return null;
   return i + delta;
+}
+
+/** The note without the given rows of sheet `index`, wherever they are. */
+export function deleteRows(text: string, index: number, rows: number[]): string {
+  return [...new Set(rows)].sort((a, b) => b - a).reduce((t, row) => deleteLines(t, index, "row", row, 1), text);
+}
+
+// ───────────────────────────── what the grid shows ─────────────────────────────
+
+/** A column a view refers to; its name finds it again when columns were moved around. */
+export interface ColumnRef {
+  col: number;
+  name: string;
+}
+
+/** View-only sort and filter of a sheet; the Markdown never changes. */
+export interface SheetView {
+  sort: (ColumnRef & { desc: boolean }) | null;
+  filter: (ColumnRef & { expr: string }) | null;
+}
+
+/** Data rows sharing a value of the column the sheet is grouped by. */
+export interface RowGroup {
+  /** `""`: the rows without a value. */
+  label: string;
+  rows: number[];
+}
+
+/** A line of the grid: a row of the table, a group's heading, or a group's own summary row. */
+export type GridLine = { kind: "row"; row: number } | { kind: "group"; group: number; count: number } | { kind: "sub"; group: number; row: number };
+
+/**
+ * The lines of a sorted, filtered or grouped sheet, top to bottom. Sort and filter apply inside
+ * every group, a group left empty is hidden, summary rows stay last. Rows in `kept` show whatever
+ * the filter says (a row being edited doesn't vanish under the cursor).
+ */
+export function arrange(count: number, summary: Set<number>, view: SheetView, groups: RowGroup[] | null, value: (row: number, col: number) => string, kept: number[] = []): GridLine[] {
+  const { sort, filter } = view;
+  const pick = (rows: number[]): GridLine[] => {
+    const out = filter ? rows.filter((r) => kept.includes(r) || matchesFilter(value(r, filter.col), filter.expr)) : [...rows];
+    if (sort) {
+      const keys = new Map(out.map((r) => [r, value(r, sort.col)]));
+      out.sort((a, b) => {
+        const [x, y] = [keys.get(a)!, keys.get(b)!];
+        const c = compareCells(x, y);
+        // Empty values stay last in both directions.
+        return (sort.desc && x !== "" && y !== "" ? -c : c) || a - b;
+      });
+    }
+    return out.map((row) => ({ kind: "row", row }));
+  };
+  const all = Array.from({ length: count }, (_, r) => r);
+  const totals = all.filter((r) => summary.has(r));
+  const lines = groups
+    ? groups.flatMap((g, group): GridLine[] => {
+        const rows = pick(g.rows.filter((r) => r < count));
+        if (!rows.length) return [];
+        return [{ kind: "group", group, count: rows.length }, ...rows, ...totals.map((row): GridLine => ({ kind: "sub", group, row }))];
+      })
+    : pick(all.filter((r) => !summary.has(r)));
+  return [...lines, ...totals.map((row): GridLine => ({ kind: "row", row }))];
+}
+
+/** Where a view's column is now: at its place, else wherever its name went; null: gone. */
+export function findColumn(ref: ColumnRef, header: string[]): number | null {
+  if (header[ref.col] === ref.name) return ref.col;
+  const at = ref.name ? header.indexOf(ref.name) : -1;
+  if (at >= 0) return at;
+  return ref.col < header.length ? ref.col : null; // renamed
+}
+
+/** A view's column after `delta` columns were inserted (> 0) or deleted (< 0) at `at`. */
+export function moveColumn<T extends ColumnRef>(ref: T | null, at: number, delta: number): T | null {
+  const col = ref && moved(ref.col, at, delta);
+  return ref && col !== null ? { ...ref, col } : null;
 }
 
 // ───────────────────────────── references ─────────────────────────────

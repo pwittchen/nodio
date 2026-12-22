@@ -121,6 +121,10 @@ export interface MenuItem {
   disabled?: boolean;
   checked?: boolean;
   muted?: boolean;
+  /** Shows the label as a dropdown tag of this tone (`tag-…`). */
+  tag?: string;
+  /** A color swatch of this tone before the label. */
+  swatch?: string;
 }
 export interface MenuRequest {
   x: number;
@@ -288,6 +292,8 @@ export class App {
   /** The open note's text as edited, and the text `rendered` was made from (spreadsheet view). */
   bufferText = $state.raw("");
   renderedText = $state.raw("");
+  /** The same text with its tables grouped, for the spreadsheet view; "" when none is. */
+  renderedGroups = $state.raw("");
   /** The open note asks for the spreadsheet view (`view: spreadsheet`, SPEC §8.11). */
   readonly isSheetNote = $derived(isSpreadsheet(this.bufferText));
   /** Counts opened notes: the spreadsheet view starts afresh with each. */
@@ -1198,10 +1204,17 @@ export class App {
     const seq = ++this.renderSeq;
     const text = this.editor.getText();
     try {
-      const r = await api.renderNote(text, path, this.isSheetNote ? [] : this.tableGroups(path));
+      // The sheet needs both: the whole table's totals and those of its groups.
+      const groups = this.tableGroups(path);
+      const sheet = this.isSheetNote;
+      const [r, grouped] = await Promise.all([
+        api.renderNote(text, path, sheet ? [] : groups),
+        sheet && groups.length ? api.renderNote(text, path, groups) : null,
+      ]);
       if (seq !== this.renderSeq || path !== this.currentPath) return;
       this.rendered = r;
       this.renderedText = text;
+      this.renderedGroups = grouped?.html ?? "";
       this.showTitle(path, r.title);
       if (r.large && !this.largeWarned.has(path)) {
         this.largeWarned.add(path);

@@ -89,7 +89,7 @@ interface TableView {
 }
 
 /** The value of a cell for sorting / filtering: checkbox → "true"/"false", bars → their value. */
-function cellValue(td: Element | null): string {
+export function cellValue(td: Element | null): string {
   if (!td) return "";
   const box = td.querySelector<HTMLInputElement>("input.cell-box");
   if (box) return box.checked ? "true" : "false";
@@ -142,7 +142,7 @@ export function optionTone(options: ColumnOption[], i: number): string {
   return color ? `tag-${color}` : `tag-${(i % 8) + 1}`;
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 interface MenuItem {
   label: string;

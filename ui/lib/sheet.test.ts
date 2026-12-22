@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   adjust, aggregate, derive, keepsSheets, type CellKind,
-  cellName, columnName, deleteLines, findSheets, insertLines, isSpreadsheet, linePatch, moveRefs, parseTsv, setCells, shiftRefs, toTsv, withSpreadsheet,
+  arrange, cellName, columnName, deleteLines, deleteRows, findColumn, findSheets, insertLines, isSpreadsheet, linePatch, moveColumn, moveRefs, parseTsv, setCells, shiftRefs, toTsv, withSpreadsheet,
 } from "./sheet";
 
 const NOTE = `---
@@ -178,5 +178,41 @@ describe("the sheet's text", () => {
     expect(keepsSheets(NOTE, NOTE.replace("view", "vew"))).toBe(false);
     expect(keepsSheets(NOTE, NOTE.replace("| ---- |", "| x |"))).toBe(false);
     expect(keepsSheets(NOTE, NOTE.replace("| Tea", "\n| Tea"))).toBe(false);
+  });
+});
+
+describe("sorted, filtered and grouped lines", () => {
+  const data = [["b", "2"], ["a", "10"], ["b", ""], ["a", "1"], ["Total", "13"]];
+  const value = (r: number, c: number) => data[r][c];
+  const lines = (view: Partial<Parameters<typeof arrange>[2]>, groups: Parameters<typeof arrange>[3] = null, kept: number[] = []) =>
+    arrange(5, new Set([4]), { sort: null, filter: null, ...view }, groups, value, kept).map((l) => (l.kind === "row" ? l.row : l.kind === "group" ? `#${l.group}:${l.count}` : `+${l.group}:${l.row}`));
+  const byName = [{ label: "a", rows: [1, 3] }, { label: "b", rows: [0, 2] }];
+
+  it("sorts by value, empty cells and summary rows last", () => {
+    expect(lines({ sort: { col: 1, name: "", desc: false } })).toEqual([3, 0, 1, 2, 4]);
+    expect(lines({ sort: { col: 1, name: "", desc: true } })).toEqual([1, 0, 3, 2, 4]);
+  });
+
+  it("filters, but keeps the rows being edited", () => {
+    const filter = { col: 1, name: "", expr: ">1" };
+    expect(lines({ filter })).toEqual([0, 1, 4]);
+    expect(lines({ filter }, null, [3])).toEqual([0, 1, 3, 4]);
+  });
+
+  it("gives every group its heading and summary; empty groups are hidden", () => {
+    expect(lines({}, byName)).toEqual(["#0:2", 1, 3, "+0:4", "#1:2", 0, 2, "+1:4", 4]);
+    expect(lines({ filter: { col: 1, name: "", expr: "=2" } }, byName)).toEqual(["#1:1", 0, "+1:4", 4]);
+  });
+
+  it("finds a view's column after columns moved", () => {
+    expect(findColumn({ col: 1, name: "B" }, ["A", "X", "B"])).toBe(2);
+    expect(findColumn({ col: 1, name: "B" }, ["A", "Renamed"])).toBe(1);
+    expect(findColumn({ col: 1, name: "B" }, ["A"])).toBeNull();
+    expect(moveColumn({ col: 1, name: "B" }, 0, 2)?.col).toBe(3);
+    expect(moveColumn({ col: 1, name: "B" }, 1, -1)).toBeNull();
+  });
+
+  it("deletes rows that aren't next to each other", () => {
+    expect(findSheets(deleteRows("| A |\n| - |\n| 1 |\n| 2 |\n| 3 |\n", 0, [0, 2]))[0].rows).toEqual([["2"]]);
   });
 });

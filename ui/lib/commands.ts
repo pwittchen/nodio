@@ -122,7 +122,7 @@ export const commands: Command[] = [
   { id: "format_table", title: "Format Table", when: table, run: (c) => c.editorCommand("format_table") },
   { id: "sort_table", title: "Sort Table by Column…", when: table, run: (c) => c.togglePalette("sort_column") },
   { id: "toggle_summary_row", title: "Toggle Summary Row", when: table, run: (c) => c.tableActionAtCursor({ kind: "toggle_summary" }) },
-  { id: "insert_table_chart", title: "Insert Chart for Table", when: (c) => table(c) && !c.isSheetNote, run: (c) => c.tableActionAtCursor({ kind: "insert_chart" }) },
+  { id: "insert_table_chart", title: "Insert Chart for Table", when: (c) => table(c) && (!c.isSheetNote || c.sheetShown), run: (c) => (c.sheetShown ? c.editorCommand("insert_chart") : c.tableActionAtCursor({ kind: "insert_chart" })) },
   { id: "copy_table_csv", title: "Copy Table as CSV", when: table, run: (c) => c.copyTableAtCursor("csv") },
   { id: "copy_table_markdown", title: "Copy Table as Markdown", when: table, run: (c) => c.copyTableAtCursor("markdown") },
 

@@ -561,6 +561,11 @@ The `Σ` button (or a right click, or the Sheet menu) calculates on the selected
 averages, percent of total, running totals, changing numbers by a percentage. `⌘E` shows the text;
 edits that would break the table are refused there.
 
+Right click a column letter to sort, filter or group what the grid shows (**Sort View**,
+**Filter…**, **Group by**) without changing the file, to turn the column into a dropdown and color
+its options, or to insert a chart. **Sort Ascending / Descending** reorder the rows in the file.
+Charts and any other text of the note show in a pane beside the grid.
+
 ## Working with tables in the preview
 
 Most of the above can be done with clicks instead of typing. Hover over a table to see its

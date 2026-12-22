@@ -84,7 +84,8 @@
         {#if request.items.some((x) => x.checked !== undefined)}
           <span class="check">{#if item.checked}<Icon name="check" size={13} />{/if}</span>
         {/if}
-        <span class="label">{item.label}</span>
+        {#if item.swatch}<span class="nodio-swatch {item.swatch}"></span>{/if}
+        <span class="label">{#if item.tag}<span class="nodio-tag {item.tag}">{item.label}</span>{:else}{item.label}{/if}</span>
         {#if item.shortcut}<span class="hint">{item.shortcut}</span>{/if}
       </button>
     {/if}
