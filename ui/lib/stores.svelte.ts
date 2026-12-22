@@ -1607,7 +1607,7 @@ export class App {
     }
   }
 
-  /** New Spreadsheet (SPEC §8.11): a note shown as an empty sheet, ready to type in. */
+  /** New Sheet (SPEC §8.11): a note shown as an empty sheet, ready to type in. */
   async newSpreadsheet(dir: string = this.targetFolder()): Promise<void> {
     if (!this.workspace) return;
     if (!(await this.leaveCurrent())) return;
@@ -2627,7 +2627,7 @@ export class App {
     const dir = !node ? "" : node.kind === "folder" ? node.path : folderOf(node.path);
     const items: MenuItem[] = [
       { label: "New Note", run: () => this.newNote(dir) },
-      { label: "New Spreadsheet", run: () => this.newSpreadsheet(dir) },
+      { label: "New Sheet", run: () => this.newSpreadsheet(dir) },
       { label: "New Folder", run: () => this.newFolder(dir) },
     ];
     // The daily-notes and recordings folders (or the empty space, when that folder is the root).

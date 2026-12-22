@@ -512,7 +512,7 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
   on the tree's empty space clears the selection. A new folder is selected and renamed inline.
 - **Pinned** section (only when something is pinned): pinned notes in the user's order
   (drag to reorder), stored per workspace in `~/.nodio/`.
-- **New Spreadsheet** (8.11) sits below New Note, in the context menu, File menu and palette too.
+- **New Sheet** (8.11) sits below New Note, in the context menu, File menu and palette too.
 - **Notes** section: the folder tree. Its header shows **New Note** and **New Folder** icons
   on hover (same rule as above).
   - Folders first, then notes, alphabetical (case-insensitive, natural number order); folders
@@ -1170,7 +1170,7 @@ legend: auto         # auto | top | bottom | none
 - A note with `view: spreadsheet` in its front matter opens as a **sheet**: its table fills the
   whole pane as a grid and nothing else of the note shows. It is still an ordinary Markdown table
   with the formulas, formats, dropdowns and limits of 8.3–8.6; elsewhere it reads as a table.
-- **New Spreadsheet** creates `Spreadsheet.md` (`Spreadsheet_2.md`, …) with that key and an empty
+- **New Sheet** creates `Spreadsheet.md` (`Spreadsheet_2.md`, …) with that key and an empty
   table, by the rules of New Note (5.3), and opens it at `A1`. `Toggle Spreadsheet View` (palette)
   adds the key to the open note or removes it.
 - `⌘E` / `⌘⇧P`, or the pencil and the table icon that takes the eye's place in the title bar (the

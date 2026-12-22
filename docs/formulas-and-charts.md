@@ -546,7 +546,7 @@ Hover over a chart for exact values, and use its menu to **Copy as PNG**, **Save
 
 ## Spreadsheet notes
 
-A note that is just a table can open as a full-size sheet: use **New Spreadsheet**, or put this at
+A note that is just a table can open as a full-size sheet: use **New Sheet**, or put this at
 the top of the file:
 
 ```markdown

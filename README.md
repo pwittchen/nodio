@@ -48,7 +48,7 @@ y: Amount
 - Clickable checkboxes in the preview that update the file.
 - Computed tables: formulas (`=SUM([Amount])`, `=[@Price]*[@Qty]`, `COUNTIF`, `PROGRESS`, …),
   summary rows, column formats, sparklines — and charts (bar, line, area, pie, donut, scatter).
-- Spreadsheet notes: **New Spreadsheet** (or `view: spreadsheet` in the front matter) shows a note's
+- Spreadsheet notes: **New Sheet** (or `view: spreadsheet` in the front matter) shows a note's
   table as a full-size grid to type and calculate in — still a plain Markdown table in the file.
 - Command palette (`⌘K`), quick open (`⌘P`), full-text search (`⌘⇧F`).
 - Links between notes as plain relative Markdown links: `[[` to insert one, backlinks under the

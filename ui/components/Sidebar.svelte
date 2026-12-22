@@ -376,7 +376,7 @@
       <Icon name="newNote" /><span>New Note</span>
     </button>
     <button class="nav-item" data-testid="sidebar-new-spreadsheet" onclick={() => app.newSpreadsheet()}>
-      <Icon name="table" /><span>New Spreadsheet</span>
+      <Icon name="table" /><span>New Sheet</span>
     </button>
     <button class="nav-item" data-testid="sidebar-new-folder" onclick={() => app.newFolder()}>
       <Icon name="newFolder" /><span>New Folder</span>

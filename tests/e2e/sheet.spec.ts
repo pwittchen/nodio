@@ -23,7 +23,7 @@ async function openSheet(page: Page, text = SHEET): Promise<void> {
   await expect(page.getByTestId("sheet")).toBeVisible();
 }
 
-test("New Spreadsheet opens an empty sheet ready to type in", async ({ page }) => {
+test("New Sheet opens an empty sheet ready to type in", async ({ page }) => {
   await openApp(page);
   await page.getByTestId("sidebar-new-spreadsheet").click();
   await expect(page.getByTestId("sheet")).toBeVisible();

@@ -59,7 +59,7 @@ export const commands: Command[] = [
 
   // ── notes & folders
   { id: "new_note", title: "New Note", shortcut: "⌘N", menu: true, when: ws, run: (c) => c.newNote() },
-  { id: "new_spreadsheet", title: "New Spreadsheet", menu: true, when: ws, run: (c) => c.newSpreadsheet() },
+  { id: "new_spreadsheet", title: "New Sheet", menu: true, when: ws, run: (c) => c.newSpreadsheet() },
   { id: "new_folder", title: "New Folder", shortcut: "⌘⇧N", menu: true, when: ws, run: (c) => c.newFolder() },
   { id: "daily_note", title: "Open Today’s Note", shortcut: "⌘⇧T", menu: true, when: ws, run: (c) => c.openDailyNote() },
   { id: "new_from_template", title: "New Note from Template…", menu: true, when: ws, run: (c) => c.togglePalette("templates") },
