@@ -11,11 +11,9 @@ bun run preview   # build, then serve dist/ (PORT env var, default 3000)
 
 - `index.html`, `style.css`, `script.js`: the landing page. Colors are the app's built-in `nodio`
   palette (SPEC.md §10); `theme.js` is the page's System / Light / Dark toggle.
-- Look: Linear/shadcn style on top of those colors: hairline borders (`--line`), a light top edge
-  on cards and buttons (`--highlight`), 10px buttons and 14px cards, solid text (no gradient text),
-  a light beam and a faint 64px grid (with the notebook's margin line) behind the hero, a
-  "See what's new" pill to the GitHub releases above the title, and cards lit under the cursor
-  (`script.js`).
+- Look: minimal, on top of those colors, like the nox site: plain type, hairline borders (`--line`),
+  one filled button, no feature cards, glows or scroll effects. The page stays short; formulas,
+  charts, commands, shortcuts and settings belong in the docs.
 - The window preview is a mock of the app drawn in HTML: the title bar, the sidebar and a note
   with its Markdown source and live preview. `script.js` evaluates the table, the inline
   formulas and the chart from the editable Plan / Spent cells, toggles tasks from the preview
@@ -27,7 +25,7 @@ bun run preview   # build, then serve dist/ (PORT env var, default 3000)
   filterable contents sidebar with a scroll spy, and code blocks colored by `data-lang`
   (`md` with formulas and chart blocks, `sh`, `toml`, `json`) with copy buttons. Keep it in step
   with SPEC.md and `docs/formulas-and-charts.md`, `docs/cli.md`.
-- The version pill in the download section is plain HTML, set by `scripts/set-version.sh`
+- The version link in the download section is plain HTML, set by `scripts/set-version.sh`
   (run by `scripts/release.sh` and the release workflow, which then deploys the website).
 - `llms.txt` (an [llmstxt.org](https://llmstxt.org) index) and `llms-full.txt` (features,
   formulas, charts, MCP, CLI, shortcuts and config in plain text), `robots.txt` and `og.png`

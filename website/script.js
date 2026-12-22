@@ -1,14 +1,12 @@
 import { onThemeChange, pageIsDark } from "./theme.js";
 
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // ---------------------------------------------------------------------------------------------
 // Theme palettes of the window preview: the built-in `nodio` palette (SPEC.md §10,
-// ui/lib/theme.ts) and a few of the bundled themes (themes/*.toml); the caption says there are
-// more. Each entry:
+// ui/lib/theme.ts) and a few of the bundled themes (themes/*.toml).
+// Each entry:
 // [bg, bg-sidebar, text, text-muted, border, accent, hl-title, hl-string, hl-number, hl-keyword].
 // Nord is dark only.
 const DARK = {
@@ -278,80 +276,6 @@ narrow.addEventListener("change", () => {
 syncToggles();
 
 // ---------------------------------------------------------------------------------------------
-// Chart gallery: one small chart per type, drawn like nodio-chart draws them (hairline grid, no
-// gradients), in this page's chart colors.
-const C = (i) => `var(--ch-${i})`;
-const grid = (ys) => ys.map((y) => `<line class="grid-l" x1="4" x2="196" y1="${y}" y2="${y}"/>`).join("");
-function arcs(values, inner) {
-  const total = values.reduce((a, b) => a + b, 0);
-  let a = -Math.PI / 2;
-  const [cx, cy, r] = [100, 60, 50];
-  return values.map((v, i) => {
-    const b = a + (v / total) * Math.PI * 2;
-    const p = (ang, rad) => `${cx + rad * Math.cos(ang)} ${cy + rad * Math.sin(ang)}`;
-    const large = b - a > Math.PI ? 1 : 0;
-    const d = inner
-      ? `M${p(a, r)}A${r} ${r} 0 ${large} 1 ${p(b, r)}L${p(b, inner)}A${inner} ${inner} 0 ${large} 0 ${p(a, inner)}Z`
-      : `M${cx} ${cy}L${p(a, r)}A${r} ${r} 0 ${large} 1 ${p(b, r)}Z`;
-    a = b;
-    return `<path d="${d}" fill="${C(i + 1)}" stroke="var(--card)" stroke-width="1.5"/>`;
-  }).join("");
-}
-const pts = (vals, x0, dx, base, k) => vals.map((v, i) => `${x0 + i * dx},${base - v * k}`);
-
-const CHARTS = [
-  ["bar", () => {
-    const a = [5, 7, 4, 8, 6];
-    const b = [4, 5, 5, 6, 7];
-    return grid([20, 60, 100]) + a.map((v, i) =>
-      `<rect x="${14 + i * 38}" y="${100 - v * 10}" width="12" height="${v * 10}" rx="1.5" fill="${C(1)}"/>` +
-      `<rect x="${28 + i * 38}" y="${100 - b[i] * 10}" width="12" height="${b[i] * 10}" rx="1.5" fill="${C(2)}"/>`).join("");
-  }],
-  ["hbar", () => [9, 7, 5.5, 3.5, 2].map((v, i) =>
-    `<rect x="8" y="${10 + i * 20}" width="${v * 20}" height="12" rx="1.5" fill="${C(1)}" opacity="${1 - i * 0.12}"/>`).join("")],
-  ["line", () => {
-    const a = pts([3, 5, 4, 7, 6, 8, 9], 10, 30, 100, 9);
-    const b = pts([2, 3, 5, 4, 5, 4, 6], 10, 30, 100, 9);
-    return grid([20, 60, 100]) +
-      `<polyline points="${a.join(" ")}" fill="none" stroke="${C(1)}" stroke-width="2" stroke-linejoin="round"/>` +
-      `<polyline points="${b.join(" ")}" fill="none" stroke="${C(2)}" stroke-width="2" stroke-linejoin="round"/>` +
-      a.map((p) => `<circle cx="${p.split(",")[0]}" cy="${p.split(",")[1]}" r="2.5" fill="${C(1)}"/>`).join("");
-  }],
-  ["area", () => {
-    const lo = [2, 3, 3, 4, 3, 5, 4];
-    const hi = [4, 6, 5, 7, 8, 8, 9];
-    const l = pts(lo, 10, 30, 100, 9);
-    const h = pts(hi, 10, 30, 100, 9);
-    return grid([20, 60, 100]) +
-      `<polygon points="10,100 ${h.join(" ")} 190,100" fill="${C(2)}" opacity="0.55"/>` +
-      `<polygon points="10,100 ${l.join(" ")} 190,100" fill="${C(1)}" opacity="0.8"/>`;
-  }],
-  ["pie", () => arcs([40, 25, 20, 15], 0)],
-  ["donut", () => arcs([45, 30, 15, 10], 30)],
-  ["scatter", () => grid([20, 60, 100]) + [[14, 88], [24, 80], [32, 84], [44, 70], [52, 74], [62, 62], [70, 66], [80, 54], [90, 58], [100, 46], [112, 50], [120, 40], [132, 42], [142, 30], [152, 36], [164, 24], [176, 28], [186, 16]]
-    .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${C(i % 3 ? 1 : 2)}" opacity="0.85"/>`).join("")],
-];
-
-// A table with a sparkline in each row's last cell.
-function sparkTable() {
-  const series = [["Revenue", [3, 4, 3, 5, 6, 5, 7, 8], 1], ["Costs", [5, 5, 6, 5, 4, 5, 4, 3], 4], ["Users", [1, 2, 2, 3, 5, 6, 6, 8], 5]];
-  let s = `<line class="grid-l" x1="4" x2="196" y1="30" y2="30"/>`;
-  s += `<text x="8" y="22" font-size="10" font-weight="600" fill="var(--text)">Metric</text><text x="96" y="22" font-size="10" font-weight="600" fill="var(--text)">Trend</text>`;
-  series.forEach(([name, vals, c], i) => {
-    const y = 56 + i * 28;
-    s += `<text x="8" y="${y}" font-size="10" fill="var(--text-muted)">${name}</text>`;
-    s += `<polyline points="${vals.map((v, k) => `${96 + k * 13},${y + 2 - v * 2}`).join(" ")}" fill="none" stroke="${C(c)}" stroke-width="1.6" stroke-linejoin="round"/>`;
-    if (i < 2) s += `<line class="grid-l" x1="4" x2="196" y1="${y + 10}" y2="${y + 10}"/>`;
-  });
-  return s;
-}
-
-const gallery = $("chart-grid");
-gallery.innerHTML = CHARTS.map(([type, draw]) =>
-  `<div class="chart-card reveal"><svg viewBox="0 0 200 120" role="img" aria-label="${type} chart">${draw()}</svg><code>type: <b>${type}</b></code></div>`).join("") +
-  `<div class="chart-card reveal"><svg viewBox="0 0 200 120" role="img" aria-label="Sparklines in a table">${sparkTable()}</svg><code><b>=SPARK</b>(B2:B13)</code></div>`;
-
-// ---------------------------------------------------------------------------------------------
 // Install command: a click copies it.
 document.querySelectorAll(".install-cmd").forEach((button) => {
   const label = button.ariaLabel;
@@ -371,58 +295,6 @@ document.querySelectorAll(".install-cmd").forEach((button) => {
     }, 1500);
   });
 });
-
-// ---------------------------------------------------------------------------------------------
-// Scroll reveal, staggered within each section.
-document.querySelectorAll("section").forEach((section) => {
-  section.querySelectorAll(".reveal").forEach((el, i) => {
-    el.style.setProperty("--delay", `${Math.min(i, 6) * 70}ms`);
-  });
-});
-
-const observer = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("in");
-        entry.target.addEventListener("transitionend", () => entry.target.classList.add("done"), { once: true });
-        observer.unobserve(entry.target);
-      }
-    }
-  },
-  { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
-);
-document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
-observer.observe(document.querySelector(".showcase"));
-
-// Cards light up under the cursor (style.css, .card::before): one listener for the whole page.
-document.addEventListener("pointermove", (e) => {
-  const card = e.target instanceof Element && e.target.closest(".card");
-  if (!card) return;
-  const r = card.getBoundingClientRect();
-  card.style.setProperty("--mx", `${e.clientX - r.left}px`);
-  card.style.setProperty("--my", `${e.clientY - r.top}px`);
-});
-
-// ---------------------------------------------------------------------------------------------
-// Hero tagline types itself out.
-const typed = document.querySelector(".typed");
-const caret = document.querySelector(".caret-line");
-if (typed && !reducedMotion) {
-  const text = typed.dataset.type;
-  typed.textContent = "";
-  (async () => {
-    await sleep(700);
-    for (const ch of text) {
-      typed.textContent += ch;
-      await sleep(ch === " " && /[.]$/.test(typed.textContent.trim()) ? 260 : 45 + Math.random() * 60);
-    }
-    await sleep(1600);
-    caret.style.visibility = "hidden";
-  })();
-} else {
-  caret.style.visibility = "hidden";
-}
 
 // ---------------------------------------------------------------------------------------------
 // Promo video: plays in a modal. The YouTube embed (privacy-enhanced mode) is created on open
