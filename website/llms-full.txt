@@ -48,6 +48,8 @@
 
 - Editor or preview, one at a time (⌘E / ⌘⇧P swap them), or side by side (`[ui] side_by_side`).
 - Read mode (⌘E), focus mode (⌘⇧J), full-width editor or preview.
+- Presentations: a note with `view: slides` in its front matter (New Slides creates one)
+  can be shown as full-window slides divided by `---` lines; other notes can't.
 - Preview: CommonMark + GFM tables, task lists, strikethrough, `==highlight==`, footnotes, autolinks, callouts
   (`> [!NOTE]`), images; HTML sanitized, no scripts from notes.
 - Clickable checkboxes in the preview update the file (one undoable edit, saved immediately).

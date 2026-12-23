@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { revealSteps, slideHtml, splitSlides } from "./presentation";
+import { isPresentation, revealSteps, slideHtml, splitSlides } from "./presentation";
+
+describe("isPresentation", () => {
+  it("reads view: slides from the front matter only", () => {
+    expect(isPresentation("---\nview: slides\n---\n\n# A\n")).toBe(true);
+    expect(isPresentation('---\r\ntitle: x\r\nview: "Slides" # talk\r\n---\r\n')).toBe(true);
+    expect(isPresentation("# A\n\n---\n\nview: slides\n")).toBe(false);
+    expect(isPresentation("---\nview: slides\n")).toBe(false);
+    expect(isPresentation("---\nview: spreadsheet\n---\n")).toBe(false);
+    expect(isPresentation("---\ntitle: x\n---\nview: slides\n")).toBe(false);
+  });
+});
 
 describe("splitSlides", () => {
   it("splits at --- lines, replacing them with a comment that keeps the line count", () => {

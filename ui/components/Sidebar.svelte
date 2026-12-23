@@ -378,6 +378,11 @@
     <button class="nav-item" data-testid="sidebar-new-spreadsheet" onclick={() => app.newSpreadsheet()}>
       <Icon name="table" /><span>New Sheet</span>
     </button>
+    {#if app.canCreatePresentation}
+      <button class="nav-item" data-testid="sidebar-new-presentation" onclick={() => app.newPresentation()}>
+        <Icon name="present" /><span>New Slides</span>
+      </button>
+    {/if}
     <button class="nav-item" data-testid="sidebar-new-folder" onclick={() => app.newFolder()}>
       <Icon name="newFolder" /><span>New Folder</span>
     </button>

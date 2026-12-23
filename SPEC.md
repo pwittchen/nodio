@@ -127,7 +127,8 @@ One signed and notarized `.dmg` (`nodio-macos-aarch64.dmg`), plus a Homebrew cas
   them does nothing (with editing in the preview on, a click edits the block).
 - Front matter (`---` YAML block at the top) is optional, preserved untouched, hidden from the
   preview, and only `title`, `tags` (shown in the library, searchable) and `view` (`view:
-  spreadsheet` shows the note as a sheet, 8.11) are read.
+  spreadsheet` shows the note as a sheet, 8.11; `view: slides` makes it a presentation,
+  8.10) are read.
 - **Links between notes** are plain relative Markdown links (`[Budget](../work/Budget.md#q1)`),
   so they work on GitHub and in any editor; nodio adds no link syntax of its own.
   - **Inserting:** typing `[[` in the editor lists the workspace's notes (fuzzy by title, then
@@ -491,7 +492,7 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
   | Pencil | Show / hide the editor (only with a note open; grayed out while the preview is hidden) | `⌘E` |
   | Arrows (before the eye) | Expand the preview to the full width / narrow it back to the readable column (only while the preview shows; `[ui] preview_full_width`); on the home summary the same icon widens / narrows the summary (`[ui] home_full_width`) | — |
   | Eye | Show / hide the preview (only with a note open; grayed out in read mode) | `⌘⇧P` |
-  | Screen (after the eye) | Present the note as slides (see 8.10); only with a note open and presentation mode on (`[ui] presentation`) | — |
+  | Screen (after the eye) | Present the note as slides (see 8.10); only while the open note is a presentation (`view: slides`) and presentation mode is on (`[ui] presentation`) | — |
   | Microphone | Start a transcription (only while transcription is on, 4.9); while recording it gives way to the red dot, elapsed time and a stop button | — |
   | Window with a right column | Show / hide the note panel (see 5.14); only with a note open | `⌘⌥\` |
   | Sliders | Settings (see 5.10), always last — the same icon as kayet's | `⌘,` |
@@ -512,7 +513,8 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
   on the tree's empty space clears the selection. A new folder is selected and renamed inline.
 - **Pinned** section (only when something is pinned): pinned notes in the user's order
   (drag to reorder), stored per workspace in `~/.nodio/`.
-- **New Sheet** (8.11) sits below New Note, in the context menu, File menu and palette too.
+- **New Sheet** (8.11) and **New Slides** (8.10, while presentation mode is on) sit below
+  New Note, in the context menu, File menu and palette too.
 - **Notes** section: the folder tree. Its header shows **New Note** and **New Folder** icons
   on hover (same rule as above).
   - Folders first, then notes, alphabetical (case-insensitive, natural number order); folders
@@ -1130,9 +1132,17 @@ legend: auto         # auto | top | bottom | none
 
 ### 8.10 Presentation mode
 - On by default; Settings → Appearance "Presentation mode" (`[ui] presentation`) turns it off,
-  and the title bar icon, the palette command and the menu item then do nothing / don't show.
+  and the title bar icon, New Slides, the palette commands and the menu items then do
+  nothing / don't show.
   Works like kayet's presentation mode.
-- Any note (not `config.toml`, not a large note shown as plain text) can be presented. Slides
+- Only a **presentation** can be presented: a note with `view: slides` in its front matter
+  (not a large one shown as plain text). It is otherwise an ordinary Markdown note, edited and
+  previewed like any other. Other notes have no title bar icon, palette command or working menu
+  item for it.
+- **New Slides** creates `Slides.md` (`Slides_2.md`, …) with that key, an empty
+  title heading and a first `---`, by the rules of New Note (5.3), and opens it in the editor with
+  the cursor in the title; the file is then named after the title (4.2).
+- An existing note becomes a presentation by adding the key, and stops being one without it. Slides
   are the parts of the note between lines of `---` (three or more dashes, up to three spaces of
   indent, nothing else on the line); such lines inside fenced code blocks and a YAML front
   matter block at the very start don't count (the front matter is never a slide). Slides with
@@ -1162,7 +1172,7 @@ legend: auto         # auto | top | bottom | none
   the last slide, revealed in full.
 - A hover-revealed strip at the top (it drags the window, like the title bar) holds an exit
   button; it, `Esc` or `Toggle Presentation` return to the note. Opening another note, going
-  home or turning presentation mode off ends the presentation too. Changes to the note meanwhile
+  home, removing the `view` key or turning presentation mode off ends the presentation too. Changes to the note meanwhile
   (e.g. reloaded from disk) are followed, staying on the same slide and step. A link to a note
   ends the presentation and opens it.
 
@@ -1359,6 +1369,7 @@ nodio/
 | `list_tree() -> Tree` | Folders and notes with titles |
 | `read_note(path) -> String` / `write_note(path, text)` | Atomic read / write |
 | `create_spreadsheet(dir) -> path` | A note with an empty sheet (8.11) |
+| `create_presentation(dir) -> path` | A note with `view: slides` and an empty title slide (8.10) |
 | `create_note(dir) -> path` / `create_folder(dir, name)` | Create |
 | `daily_note(date, time) -> CreatedNote` / `create_from_template(dir, template, date, time)` | Daily notes & templates (4.8) |
 | `rename(path, name)` / `move_entry(path, dest_dir)` | Rename / move (images and links follow) |
@@ -1438,7 +1449,7 @@ library_view = "list"            # "list" | "grid"
 strike_done_tasks = true
 clickable_links = true           # clicking a link in the preview opens it (4.2)
 transparency = false             # translucent sidebar + title bar; the note pane stays opaque (5.1)
-presentation = true              # present a note as slides divided by --- (8.10)
+presentation = true              # present notes with `view: slides` as slides divided by --- (8.10)
 presentation_steps = true        # reveal presentation slides step by step instead of whole (8.10)
 
 [sidebar]

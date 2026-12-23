@@ -16,6 +16,8 @@ every reported problem before telling the user you are done.
 - `view: spreadsheet` in a front matter block at the top opens the note as a full-size sheet: its
   tables fill the window (several as tabs), charts and other text show in a narrow pane beside
   them. Use it for notes that are mainly a table.
+- `view: slides` in the front matter makes the note a presentation the user can show as
+  slides, divided by `---` lines (blank line before and after). Only such notes can be presented.
 - Tasks: `- [ ] open`, `- [x] done` (clickable in nodio).
 - Callouts: `> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]` on the
   first line of a blockquote.

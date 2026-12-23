@@ -92,7 +92,7 @@ pub struct UiCfg {
     /// The sidebar and the title bar let the desktop show through the window material; the
     /// note pane stays opaque. Off by default.
     pub transparency: bool,
-    /// Presentation mode: a note shown slide by slide, slides divided by `---` (SPEC §8.10).
+    /// Presentation mode: a note with `view: slides` shown slide by slide, slides divided by `---` (SPEC §8.10).
     pub presentation: bool,
     /// Reveal presentation slides step by step instead of showing each one whole.
     pub presentation_steps: bool,

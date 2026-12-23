@@ -50,7 +50,7 @@ export interface Config {
     home_full_width: boolean;
     /** The sidebar and the title bar are translucent; the note pane stays opaque. */
     transparency: boolean;
-    /** Presentation mode: the open note shown slide by slide, slides divided by `---` (SPEC §8.10). */
+    /** Presentation mode: notes with `view: slides` shown slide by slide, slides divided by `---` (SPEC §8.10). */
     presentation: boolean;
     /** Slides are revealed step by step (block by block, list item by list item). */
     presentation_steps: boolean;
@@ -528,6 +528,8 @@ export const api = {
   createNote: (dir: string) => invoke<string>("create_note", { dir }),
   /** Creates Spreadsheet.md (Spreadsheet_2.md …) in dir: an empty table with `view: spreadsheet`. */
   createSpreadsheet: (dir: string) => invoke<string>("create_spreadsheet", { dir }),
+  /** Creates Slides.md (Slides_2.md …) in dir: an empty title slide with `view: slides`. */
+  createPresentation: (dir: string) => invoke<string>("create_presentation", { dir }),
   /** Create a note with a given title (quick open "Create note …"). */
   createNoteTitled: (dir: string, title: string) => invoke<string>("create_note_titled", { dir, title }),
   /** Today's daily note, created from the Daily template when missing (SPEC §4.8). */

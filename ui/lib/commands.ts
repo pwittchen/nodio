@@ -60,6 +60,7 @@ export const commands: Command[] = [
   // ── notes & folders
   { id: "new_note", title: "New Note", shortcut: "⌘N", menu: true, when: ws, run: (c) => c.newNote() },
   { id: "new_spreadsheet", title: "New Sheet", menu: true, when: ws, run: (c) => c.newSpreadsheet() },
+  { id: "new_presentation", title: "New Slides", menu: true, when: (c) => c.canCreatePresentation, run: (c) => c.newPresentation() },
   { id: "new_folder", title: "New Folder", shortcut: "⌘⇧N", menu: true, when: ws, run: (c) => c.newFolder() },
   { id: "daily_note", title: "Open Today’s Note", shortcut: "⌘⇧T", menu: true, when: ws, run: (c) => c.openDailyNote() },
   { id: "new_from_template", title: "New Note from Template…", menu: true, when: ws, run: (c) => c.togglePalette("templates") },
@@ -170,9 +171,9 @@ export function pushRecent(recent: string[], id: string): string[] {
 
 /** Ids the native menu sends (events.menu); each must be a registry id. */
 export const MENU_IDS = [
-  "about", "settings", "check_for_updates", "new_note", "new_spreadsheet", "new_folder", "daily_note", "new_from_template", "open_workspace", "quick_open", "close_note", "save",
+  "about", "settings", "check_for_updates", "new_note", "new_spreadsheet", "new_presentation", "new_folder", "daily_note", "new_from_template", "open_workspace", "quick_open", "close_note", "save",
   "export_html", "export_pdf", "export_csv", "find", "replace", "toggle_sidebar", "toggle_note_panel", "toggle_preview", "read_mode",
-  "focus_mode", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
+  "focus_mode", "toggle_presentation", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
   "switch_appearance", "insert_image", "insert_table", "insert_chart", "insert_emoji", "back", "forward", "go_to_heading",
   "sheet_sum", "sheet_average", "sheet_min", "sheet_max", "sheet_median", "sheet_product", "sheet_count", "sheet_counta",
   "sheet_share", "sheet_running", "sheet_change", "sheet_percent", "sheet_multiply", "sheet_round",

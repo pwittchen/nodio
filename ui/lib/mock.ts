@@ -138,7 +138,7 @@ const TASK_RE = /^(\s*(?:[-*+]|\d+\.)\s+)\[( |x|X)\](\s+.*)?$/;
 function titleOf(path: string, text: string): string {
   const fm = /^---\n[\s\S]*?^title:\s*(.+)$[\s\S]*?^---$/m.exec(text);
   if (fm && text.startsWith("---")) return fm[1].trim();
-  const h = /^#\s+(.+)$/m.exec(text);
+  const h = /^#[ \t]+(.+)$/m.exec(text);
   if (h && h[1].trim()) return h[1].trim();
   const base = path.split("/").pop()!;
   return base.replace(/\.(md|markdown)$/, "").replace(/_/g, " ");
@@ -813,6 +813,12 @@ export function installMock(): MockBackend {
       fsChanged([path], true);
       return path;
     },
+    create_presentation: (a) => {
+      const path = unique(a.dir, "Slides", "_");
+      put(path, "---\nview: slides\n---\n\n# \n\n---\n\n");
+      fsChanged([path], true);
+      return path;
+    },
     create_note_titled: (a) => {
       const s = slug(a.title);
       const path = s ? unique(a.dir, s, "_") : unique(a.dir, "Untitled");
@@ -864,7 +870,7 @@ export function installMock(): MockBackend {
       const follows =
         /^Untitled( \d+)?$/.test(stem) || (a.previous != null && slug(titleOf(a.path, a.previous)) === stem.replace(/ /g, "_"));
       if (!follows) return null;
-      const h = /^#\s+(.+)$/m.exec(a.text);
+      const h = /^#[ \t]+(.+)$/m.exec(a.text);
       if (!h) return null;
       const s = slug(h[1]);
       if (!s || s === stem) return null;

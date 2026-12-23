@@ -1100,7 +1100,8 @@ title: Budget split
       <!-- ============================================================ presentations -->
       <section class="doc" id="presentation">
         <h2><a class="anchor" href="#presentation">Presenting a note</a></h2>
-        <p>Any note can be shown as slides, full window, without leaving nodio. Start with the screen icon in the title bar (next to the eye), <strong>View → Presentation</strong> or <strong>Toggle Presentation</strong> in the palette. It opens on the first slide and shows the note as you are editing it, unsaved changes included.</p>
+        <p>A presentation is an ordinary Markdown note with <code>view: slides</code> in its front matter. Create one with <strong>New Slides</strong> (sidebar, a folder's context menu, <strong>File</strong> menu or palette), or add that line to a note you already have. It is then shown as slides, full window, without leaving nodio; other notes don't have that option.</p>
+        <p>Start with the screen icon in the title bar (next to the eye), <strong>View → Presentation</strong> or <strong>Toggle Presentation</strong> in the palette. It opens on the first slide and shows the note as you are editing it, unsaved changes included.</p>
         <ul class="docs-list">
           <li>One slide fills the window, over the sidebar, editor and preview. It is rendered like the preview, in larger type that scales with the window, centered when it fits and scrollable when it doesn't.</li>
           <li>Slides are read-only: no editing, no table and chart toolbars, checkboxes don't toggle. Tables, formulas and charts work as in the preview, even when they refer to each other across slides.</li>
@@ -1108,14 +1109,14 @@ title: Budget split
           <li>To leave, press <kbd>Esc</kbd>, run <strong>Toggle Presentation</strong> again, or use the exit button in the strip that appears when you hover over the top edge. Opening another note or a link to one ends the presentation too.</li>
           <li>Edits made to the note meanwhile, by another app or a <code>git pull</code>, show up right away, on the same slide.</li>
         </ul>
-        <p class="docs-note">Presentation mode is on by default. Turn it off in Settings → Appearance (<code>[ui] presentation = false</code>): the icon, the menu item and the palette command then go away.</p>
+        <p class="docs-note">Presentation mode is on by default. Turn it off in Settings → Appearance (<code>[ui] presentation = false</code>): the title bar icon and <strong>New Slides</strong> then go away.</p>
       </section>
 
       <section class="doc" id="presentation-slides">
         <h2><a class="anchor" href="#presentation-slides">Slides &amp; steps</a></h2>
         <p>Slides are the parts of the note between lines of <code>---</code>, the same dividers you would write anyway, so the note stays an ordinary note. A note without them is a single slide.</p>
         <pre class="code" data-lang="md"><code>---
-title: Q4 review
+view: slides
 ---
 
 # Q4 review
@@ -1469,7 +1470,7 @@ preview_editing = true           # click anything in the preview to edit it
 strike_done_tasks = true
 clickable_links = true
 transparency = false             # translucent sidebar and title bar
-presentation = true              # present a note as slides divided by ---
+presentation = true              # present notes with view: slides as slides
 presentation_steps = true        # reveal slides step by step
 
 [sidebar]

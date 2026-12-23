@@ -615,8 +615,9 @@ class NodioEditor implements EditorHandle {
     this.ensureVim();
   }
 
-  cursorToEndOfFirstLine(): void {
-    const end = this.view.state.doc.line(1).to;
+  cursorToEndOfLine(line: number): void {
+    const { doc } = this.view.state;
+    const end = doc.line(Math.max(1, Math.min(doc.lines, line + 1))).to;
     this.view.dispatch({ selection: { anchor: end }, scrollIntoView: true });
     this.view.focus();
   }

@@ -147,10 +147,10 @@
   }
 
   // Follows the note: a new render of it (it changed) shows again; another note, the home
-  // screen or a large note ends the presentation.
+  // screen, a large note or one no longer marked as a presentation ends the presentation.
   $effect(() => {
-    const rendered = app.rendered;
-    if (app.view !== "note" || app.currentPath !== path || rendered?.large) {
+    void app.rendered;
+    if (!app.canPresent || app.currentPath !== path) {
       untrack(() => app.stopPresentation());
       return;
     }

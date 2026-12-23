@@ -46,6 +46,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         &[
             &item(app, "new_note", "New Note", Some("CmdOrCtrl+N"))?,
             &item(app, "new_spreadsheet", "New Sheet", None)?,
+            &item(app, "new_presentation", "New Slides", None)?,
             &item(app, "new_folder", "New Folder", Some("CmdOrCtrl+Shift+N"))?,
             &item(
                 app,

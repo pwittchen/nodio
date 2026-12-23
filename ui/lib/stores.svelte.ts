@@ -67,6 +67,7 @@ import {
 } from "./util";
 import { buildPalette, type PaletteKind, type PaletteSource } from "./palettes";
 import { columnAlign, setCellText } from "./editor/table";
+import { isPresentation } from "./presentation";
 import { MAX_CELLS, isSpreadsheet, linePatch, withSpreadsheet, type Calculation } from "./sheet";
 
 /** Pseudo-path of ~/.nodio/config.toml opened in the editor (Settings → Edit as Text File). */
@@ -296,6 +297,8 @@ export class App {
   renderedGroups = $state.raw("");
   /** The open note asks for the spreadsheet view (`view: spreadsheet`, SPEC §8.11). */
   readonly isSheetNote = $derived(isSpreadsheet(this.bufferText));
+  /** The open note is a presentation (`view: slides`, SPEC §8.10). */
+  readonly isPresentationNote = $derived(isPresentation(this.bufferText));
   /** Counts opened notes: the spreadsheet view starts afresh with each. */
   openSeq = $state(0);
   sheet: SheetHandle | null = null;
@@ -1028,10 +1031,15 @@ export class App {
     this.focusMode = !this.focusMode;
   }
 
+  /** Presentations can be created: a workspace is open and presentation mode is on in Settings. */
+  get canCreatePresentation(): boolean {
+    return this.hasWorkspace && this.config.ui.presentation;
+  }
+
   /** The open note can be shown as slides: presentation mode is on in Settings and the note
-   *  is an ordinary one (not config.toml, not a large note rendered as plain text). */
+   *  is marked as a presentation (and isn't a large note rendered as plain text). */
   get canPresent(): boolean {
-    return this.config.ui.presentation && this.hasNote && !this.isSheetNote && !this.isConfigNote && !this.rendered?.large;
+    return this.config.ui.presentation && this.hasNote && this.isPresentationNote && !this.isConfigNote && !this.rendered?.large;
   }
 
   /** Starts presenting the open note (as edited, unsaved changes included) or stops. */
@@ -1619,7 +1627,7 @@ export class App {
       if (dir) this.expand(dir, true);
       if (await this.openNote(path)) {
         await tick();
-        this.editor?.cursorToEndOfFirstLine();
+        this.editor?.cursorToEndOfLine(0);
         this.editor?.focus();
       }
     } catch (e) {
@@ -1638,6 +1646,25 @@ export class App {
       if (await this.openNote(path)) {
         await tick();
         this.sheet?.focus();
+      }
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
+  /** New Slides (SPEC §8.10): a note marked as a presentation, the cursor in its title. */
+  async newPresentation(dir: string = this.targetFolder()): Promise<void> {
+    if (!this.canCreatePresentation) return;
+    if (!(await this.leaveCurrent())) return;
+    try {
+      const path = await api.createPresentation(dir);
+      await Promise.all([this.refreshTree(), this.refreshNotes()]);
+      if (dir) this.expand(dir, true);
+      if (await this.openNote(path)) {
+        await tick();
+        const title = this.editor?.getText().split("\n").findIndex((l) => /^#\s*$/.test(l)) ?? -1;
+        this.editor?.cursorToEndOfLine(Math.max(0, title));
+        this.editor?.focus();
       }
     } catch (e) {
       this.toast(errorMessage(e), { kind: "error" });
@@ -1731,7 +1758,7 @@ export class App {
       if (await this.openNote(path)) {
         await tick();
         // An empty title (`# {{title}}`): type it, as in a new note.
-        if (/^#\s*$/.test(this.editor?.getText().split("\n")[0] ?? "")) this.editor?.cursorToEndOfFirstLine();
+        if (/^#\s*$/.test(this.editor?.getText().split("\n")[0] ?? "")) this.editor?.cursorToEndOfLine(0);
         this.editor?.focus();
       }
     } catch (e) {
@@ -2648,6 +2675,7 @@ export class App {
     const items: MenuItem[] = [
       { label: "New Note", run: () => this.newNote(dir) },
       { label: "New Sheet", run: () => this.newSpreadsheet(dir) },
+      ...(this.canCreatePresentation ? [{ label: "New Slides", run: () => this.newPresentation(dir) }] : []),
       { label: "New Folder", run: () => this.newFolder(dir) },
     ];
     // The daily-notes and recordings folders (or the empty space, when that folder is the root).

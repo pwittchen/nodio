@@ -93,7 +93,8 @@ export interface EditorHandle {
   insertAtCursor(text: string): void;
   setConfig(config: EditorConfig): void;
   /** Placeholder cursor after "# " in a new note: put the cursor at the end of line 0. */
-  cursorToEndOfFirstLine(): void;
+  /** 0-based line. */
+  cursorToEndOfLine(line: number): void;
   destroy(): void;
 }
 

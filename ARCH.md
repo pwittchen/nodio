@@ -422,7 +422,7 @@ formula / chart problems back to the agent.
 | `lib/stores.svelte.ts` | The `App` object: config, open notes, tabs, home/library data, save logic, event handling |
 | `lib/editor/` | CodeMirror setup: smart Markdown, table editing and auto-format, slash menu, formula completion / ghost values, find, spellcheck. Contract with the shell in `lib/editor/types.ts` (`EditorHost`, `EditorCommand`) |
 | `lib/preview.ts` | Preview interactions: checkboxes, table sort / filter / group / Σ, chart tooltips, block editing, scroll sync |
-| `lib/presentation.ts` | Presentation mode (SPEC §8.10): splits a note into slides at `---` lines, cuts the whole-note render into them by `data-line`, reveal steps |
+| `lib/presentation.ts` | Presentation mode (SPEC §8.10) of notes with `view: slides`: splits a note into slides at `---` lines, cuts the whole-note render into them by `data-line`, reveal steps |
 | `lib/commands.ts` | Command palette registry; native menu items emit these ids |
 | `lib/theme.ts`, `lib/palettes.ts` | Theme → CSS variables (the only source of colors) |
 | `lib/mock.ts` | In-memory backend mirroring the command set |

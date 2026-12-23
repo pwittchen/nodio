@@ -5,6 +5,7 @@
 
 import { type ParsedTable, escapeCell, formatTable, isDelimiterRow, isTableRow, parseTable, setCellText, splitCells } from "./editor/table";
 import type { Patch } from "./api";
+import { frontMatterLines, noteView } from "./frontmatter";
 import { compareCells, matchesFilter } from "./preview";
 
 /** The formula engine's limit per table (crates/nodio-sheet). */
@@ -12,20 +13,11 @@ export const MAX_CELLS = 10_000;
 
 // ───────────────────────────── front matter ─────────────────────────────
 
-/** Lines of the front matter block at the very start, fences included; 0 without one. */
-function frontMatterLines(lines: string[]): number {
-  if (lines[0]?.trimEnd() !== "---") return 0;
-  for (let i = 1; i < lines.length; i++) if (/^(?:---|\.\.\.)\s*$/.test(lines[i])) return i + 1;
-  return 0;
-}
-
 const VIEW_KEY = /^view\s*:/;
 
 /** Whether the note asks for the spreadsheet view: `view: spreadsheet` in its front matter. */
 export function isSpreadsheet(text: string): boolean {
-  if (!text.startsWith("---")) return false;
-  const lines = text.split("\n");
-  return lines.slice(1, Math.max(1, frontMatterLines(lines) - 1)).some((l) => /^view\s*:\s*(["']?)spreadsheet\1\s*(?:#.*)?$/i.test(l));
+  return noteView(text) === "spreadsheet";
 }
 
 /** The note with the spreadsheet view turned on or off; the rest of the front matter stays. */

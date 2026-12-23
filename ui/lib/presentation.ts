@@ -1,8 +1,11 @@
-// Presentation mode (SPEC §8.10): a note shown slide by slide, slides divided by `---` lines.
+// Presentation mode (SPEC §8.10): a note with `view: slides` in its front matter shown
+// slide by slide, slides divided by `---` lines.
 //
 // The note is rendered once, whole, so tables, charts and formulas that refer to each other
 // across slides keep working; its top-level blocks are then grouped into slides by their
 // source line (`data-line`).
+
+import { noteView } from "./frontmatter";
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const SEPARATOR = /^ {0,3}-{3,}[ \t]*\r?$/;
@@ -11,6 +14,11 @@ const FRONT_MATTER_CLOSE = /^(?:---|\.\.\.)[ \t]*\r?$/;
 /** What a separator line is rendered as: an HTML comment ends the block above it (no setext
  *  heading, no list running on into the next slide) and renders as nothing. */
 const BREAK = "<!---->";
+
+/** Whether the note is a presentation: `view: slides` in its front matter. */
+export function isPresentation(text: string): boolean {
+  return noteView(text) === "slides";
+}
 
 /** Source lines [from, to) of a slide (0-based, separator lines excluded). */
 export interface SlideRange {

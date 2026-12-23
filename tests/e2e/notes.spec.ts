@@ -461,12 +461,36 @@ test("the title bar wraps and unwraps the editor's lines", async ({ page }) => {
   await expect(wrap).toBeHidden();
 });
 
-test("a note is presented as slides divided by ---, step by step", async ({ page }) => {
+test("New Slides creates a note that can be presented; ordinary notes can't", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  const start = page.getByTestId("start-presentation");
+  await expect(page.getByRole("button", { name: "Toggle Preview" })).toBeVisible();
+  await expect(start).toBeHidden();
+  await page.getByTestId("sidebar-new-presentation").click();
+  await expect(page.getByTestId("breadcrumb-title")).toHaveText("Slides");
+  await expect(start).toBeVisible();
+  // The cursor waits in the title.
+  await page.keyboard.type("Kickoff");
+  const text = () => page.evaluate(() => [...window.__nodioMock!.files.values()].find((t) => t.includes("Kickoff")));
+  await expect.poll(text, { timeout: 5000 }).toBe("---\nview: slides\n---\n\n# Kickoff\n\n---\n\n");
+  await start.click();
+  await expect(page.getByTestId("presentation").getByRole("heading", { name: "Kickoff" })).toBeVisible();
+  // No longer marked as a presentation: it ends, and the icon goes away.
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.editor!.replaceAll("# Kickoff\n");
+  });
+  await expect(page.getByTestId("presentation")).toBeHidden();
+  await expect(start).toBeHidden();
+});
+
+test("a presentation is shown as slides divided by ---, step by step", async ({ page }) => {
   await openApp(page);
   await openNote(page, "Welcome to nodio");
   await page.evaluate(async () => {
     const { app } = await import("/lib/stores.svelte.ts");
-    app.editor!.replaceAll("# Deck\n\nIntro\n\n---\n\n- one\n- two\n\n---\n\nThe end");
+    app.editor!.replaceAll("---\nview: slides\n---\n\n# Deck\n\nIntro\n\n---\n\n- one\n- two\n\n---\n\nThe end");
   });
   await page.getByTestId("start-presentation").click();
   const deck = page.getByTestId("presentation");
@@ -501,4 +525,5 @@ test("a note is presented as slides divided by ---, step by step", async ({ page
     app.configChanged();
   });
   await expect(page.getByTestId("start-presentation")).toBeHidden();
+  await expect(page.getByTestId("sidebar-new-presentation")).toBeHidden();
 });

@@ -50,6 +50,8 @@ y: Amount
   summary rows, column formats, sparklines — and charts (bar, line, area, pie, donut, scatter).
 - Spreadsheet notes: **New Sheet** (or `view: spreadsheet` in the front matter) shows a note's
   table as a full-size grid to type and calculate in — still a plain Markdown table in the file.
+- Presentations: **New Slides** (or `view: slides` in the front matter) makes a note
+  that can be shown as full-window slides, divided by `---` lines.
 - Command palette (`⌘K`), quick open (`⌘P`), full-text search (`⌘⇧F`).
 - Links between notes as plain relative Markdown links: `[[` to insert one, backlinks under the
   preview, and links that follow notes when they are renamed or moved.

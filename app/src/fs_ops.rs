@@ -130,6 +130,19 @@ pub fn create_spreadsheet(root: &Path, dir: &str) -> Result<String> {
     Ok(rel(root, &p))
 }
 
+/// What a new presentation starts with (SPEC §8.10): the view in the front matter, an empty title
+/// slide and the divider before the next one.
+const NEW_PRESENTATION: &str = "---\nview: slides\n---\n\n# \n\n---\n\n";
+
+/// New `Slides.md` in `dir`: a note that can be shown as slides.
+pub fn create_presentation(root: &Path, dir: &str) -> Result<String> {
+    let d = resolve(root, dir)?;
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    let p = d.join(unique_name_sep(&d, "Slides", "md", "_"));
+    write_atomic(&p, NEW_PRESENTATION.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(rel(root, &p))
+}
+
 /// New note named after a title (slug rules), starting with `# title`.
 pub fn create_note_titled(
     root: &Path,
@@ -574,6 +587,24 @@ mod tests {
         let tables = nodio_core::tables::find_tables(&text);
         assert_eq!(tables.len(), 1);
         assert_eq!(tables[0].rows, [["", "", ""]]);
+    }
+
+    #[test]
+    fn new_presentation_is_named_after_its_title_once_it_has_one() {
+        let d = ws();
+        assert_eq!(
+            create_presentation(d.path(), "work").unwrap(),
+            "work/Slides.md"
+        );
+        let second = create_presentation(d.path(), "work").unwrap();
+        assert_eq!(second, "work/Slides_2.md");
+        let text = std::fs::read_to_string(d.path().join(&second)).unwrap();
+        assert!(text.starts_with("---\nview: slides\n---\n"));
+        let titled = text.replace("# \n", "# Q4 review\n");
+        assert_eq!(
+            rename_from_title(d.path(), &second, &titled, Some(&text)).unwrap(),
+            Some("work/Q4_review.md".into())
+        );
     }
 
     #[test]
