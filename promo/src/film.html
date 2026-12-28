@@ -143,7 +143,7 @@ const T = {
   themes: [36.0, 40.4],  // theme roulette
   black: 40.4,           // cut to black
   tag: [40.9, 43.6],     // "your knowledge, your rules."
-  url: [43.8, 47.5],     // getnodio.app
+  url: [43.8, 47.5],     // wittchen.io/p/nodio
   end: 47.5,
 };
 const CUES = []; // sound cues for the soundtrack: { t, kind }
@@ -337,7 +337,7 @@ camScene({
 const tag = document.createElement("div"); tag.className = "card";
 tag.innerHTML = `<span>your knowledge, your <em>rules.</em></span>`; film.append(tag);
 const url = document.createElement("div"); url.className = "card"; film.append(url);
-const URL_TEXT = "getnodio.app", URL0 = 0.55, URLDT = 0.06;
+const URL_TEXT = "wittchen.io/p/nodio", URL0 = 0.55, URLDT = 0.06;
 for (let i = 0; i < URL_TEXT.length; i++) CUES.push({ t: T.url[0] + URL0 + i * URLDT + hash(i, 5) * 0.025, kind: "key" });
 CUES.push({ t: T.black, kind: "cut" });
 

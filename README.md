@@ -8,7 +8,7 @@ the minimalistic note taking app for macOS
 
 Your knowledge. Your files. Your rules.
 
-[**getnodio.app**](https://getnodio.app)
+[**wittchen.io/p/nodio**](https://wittchen.io/p/nodio/)
 
 [![CI](https://github.com/pwittchen/nodio/actions/workflows/ci.yml/badge.svg)](https://github.com/pwittchen/nodio/actions/workflows/ci.yml)
 
@@ -22,7 +22,7 @@ stays the source of truth and renders fine on GitHub. See [SPEC.md](SPEC.md) for
 
 nodio is meant for working with Markdown notes and building simple knowledge databases, with
 optional spreadsheet-like features and charts when you need them. If you're looking for just a
-simple text editor, have a look at [kayet](https://getkayet.app).
+simple text editor, have a look at [kayet](https://wittchen.io/p/kayet/).
 
 ````markdown
 <!-- nodio:table id=budget format="Amount: 0.00 €" -->

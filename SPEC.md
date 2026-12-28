@@ -648,7 +648,7 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
   dimmed window, like kayet's (not the native About box): a title bar ("About", centred, close
   button × on the right), the app icon, name, version, a **Check for Updates…** action, the description
   "The minimalistic note taking app for macOS", a link to the project website
-  ([getnodio.app](https://getnodio.app)), a link to the source code on GitHub
+  ([wittchen.io/p/nodio](https://wittchen.io/p/nodio/)), a link to the source code on GitHub
   (`pwittchen/nodio`) and the author, Piotr Wittchen
   ([wittchen.io](https://wittchen.io)).
 - It closes with `Esc`, its close button or a click outside and never touches the open note;
