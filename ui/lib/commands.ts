@@ -72,6 +72,7 @@ export const commands: Command[] = [
   { id: "duplicate_note", title: "Duplicate Note", when: textNote, run: (c) => c.duplicateEntry(c.currentPath!) },
   { id: "trash_note", title: "Move Note to Trash", when: textNote, run: (c) => c.trashEntry(c.currentPath!) },
   { id: "reveal_in_finder", title: "Reveal in Finder", when: textNote, run: (c) => c.revealInFinder(c.currentPath!) },
+  { id: "open_in_kayet", title: "Open in kayet", when: (c) => textNote(c) && c.kayetInstalled, run: (c) => c.openInKayet(c.currentPath!) },
   { id: "copy_path", title: "Copy Path", when: textNote, run: (c) => c.copyPath(c.currentPath!) },
   { id: "undo_trash", title: "Undo Move to Trash", hidden: true, run: (c) => c.undoTrash() },
 

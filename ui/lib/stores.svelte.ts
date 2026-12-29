@@ -269,6 +269,8 @@ export class App {
   settingsTab = $state<SettingsTab>("general");
   /** /usr/local/bin/nodio links to this app: Uninstall is offered instead of Install. */
   cliInstalled = $state(false);
+  /** The kayet text editor is installed: notes offer Open in kayet. */
+  kayetInstalled = $state(false);
   dialog = $state.raw<DialogRequest | null>(null);
   toasts = $state<ToastItem[]>([]);
   menu = $state.raw<MenuRequest | null>(null);
@@ -421,6 +423,8 @@ export class App {
     });
     window.addEventListener("resize", () => (this.windowWidth = window.innerWidth));
     window.addEventListener("focus", () => {
+      // kayet may have been installed or removed meanwhile.
+      void this.detectKayet();
       if (this.workspace) this.refreshGit();
     });
     window.addEventListener("blur", () => {
@@ -466,6 +470,7 @@ export class App {
     events.cliOpen(() => this.handleCliOpen());
     events.cliChanged((on) => (this.cliInstalled = on));
     void this.loadCliStatus();
+    void this.detectKayet();
     events.updateAvailable((u) => {
       if (u.kind === "available") void this.offerUpdate(u, false);
     });
@@ -1962,6 +1967,28 @@ export class App {
     }
   }
 
+  private async detectKayet(): Promise<void> {
+    try {
+      this.kayetInstalled = await api.kayetInstalled();
+    } catch {
+      // Open in kayet stays as it was.
+    }
+  }
+
+  /** Opens a note in the kayet text editor, saved first so kayet shows what nodio does. */
+  async openInKayet(path: string): Promise<void> {
+    try {
+      if (path === this.currentPath) {
+        this.sheet?.commit();
+        // An unanswered “Changed on disk” keeps the file as it is: saving would pick a side.
+        if (this.dirty && !this.changedOnDisk && !(await this.save())) return;
+      }
+      await api.openInKayet(path);
+    } catch (e) {
+      this.toast(errorMessage(e), { kind: "error" });
+    }
+  }
+
   async copyPath(path: string): Promise<void> {
     try {
       const abs = await api.absolutePath(path);
@@ -2698,6 +2725,7 @@ export class App {
       }
       items.push({ separator: true });
       items.push({ label: "Reveal in Finder", run: () => this.revealInFinder(node.path) });
+      if (node.kind === "note" && this.kayetInstalled) items.push({ label: "Open in kayet", run: () => this.openInKayet(node.path) });
       items.push({ label: "Copy Path", run: () => this.copyPath(node.path) });
       items.push({ separator: true });
       items.push({ label: "Move to Trash", destructive: true, run: () => this.trashEntry(node.path) });

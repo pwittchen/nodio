@@ -614,6 +614,9 @@ export const api = {
   revealInFinder: (path: string) => invoke<void>("reveal_in_finder", { path }),
   /** Open a relative path (e.g. a non-note file) in its default macOS app. */
   openWithDefaultApp: (path: string) => invoke<void>("open_with_default_app", { path }),
+  /** Whether the kayet text editor is installed on this Mac. */
+  kayetInstalled: () => invoke<boolean>("kayet_installed"),
+  openInKayet: (path: string) => invoke<void>("open_in_kayet", { path }),
   openUrl: (url: string) => invoke<void>("open_url", { url }),
   absolutePath: (path: string) => invoke<string>("absolute_path", { path }),
   /** Read / write ~/.nodio/config.toml as text (Settings → Edit as Text File). */

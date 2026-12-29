@@ -1097,6 +1097,8 @@ export function installMock(): MockBackend {
     export_csv: () => undefined,
     reveal_in_finder: () => undefined,
     open_with_default_app: () => undefined,
+    kayet_installed: () => new URLSearchParams(location.search).has("kayet"),
+    open_in_kayet: () => undefined,
     open_url: () => undefined,
     absolute_path: (a) => `${workspace?.path ?? ""}/${a.path}`,
     read_config_text: () => `[ui]\ntheme = "${config.ui.theme}"\nmode = "${config.ui.mode}"\n`,

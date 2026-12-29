@@ -1307,6 +1307,50 @@ pub fn open_with_default_app(state: State<AppState>, path: String) -> Res<()> {
     Ok(())
 }
 
+/// The sibling text editor, found by its bundle id wherever it is installed.
+const KAYET_BUNDLE_ID: &str = "com.github.pwittchen.kayet";
+
+#[tauri::command]
+pub fn kayet_installed() -> bool {
+    app_installed(KAYET_BUNDLE_ID)
+}
+
+/// Whether macOS (Launch Services) knows an app with this bundle id.
+#[cfg(target_os = "macos")]
+fn app_installed(bundle_id: &str) -> bool {
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::NSString;
+    NSWorkspace::sharedWorkspace()
+        .URLForApplicationWithBundleIdentifier(&NSString::from_str(bundle_id))
+        .is_some()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn app_installed(_bundle_id: &str) -> bool {
+    false
+}
+
+#[tauri::command]
+pub async fn open_in_kayet(state: State<'_, AppState>, path: String) -> Res<()> {
+    let ws = state.ws()?;
+    let p = fs_ops::resolve(&ws.root, &path)?;
+    // Waits for `open`, which fails when the app or the note is gone.
+    let status = tauri::async_runtime::spawn_blocking(move || {
+        std::process::Command::new("/usr/bin/open")
+            .args(["-b", KAYET_BUNDLE_ID])
+            .arg(p)
+            .status()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("Couldn't open the note in kayet".into())
+    }
+}
+
 #[tauri::command]
 pub fn open_url(url: String) -> Res<()> {
     if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {

@@ -66,6 +66,13 @@ describe("when filtering", () => {
     expect(finishing).not.toContain("stop_transcription");
   });
 
+  it("offers Open in kayet only for a note, with kayet installed", () => {
+    const ids = (over: Record<string, unknown>) => paletteCommands(ctx(over)).map((c) => c.id);
+    expect(ids({ hasNote: true })).not.toContain("open_in_kayet");
+    expect(ids({ kayetInstalled: true })).not.toContain("open_in_kayet");
+    expect(ids({ hasNote: true, kayetInstalled: true })).toContain("open_in_kayet");
+  });
+
   it("shows table commands only in a table", () => {
     const note = paletteCommands(ctx({ hasNote: true })).map((c) => c.id);
     expect(note).toContain("toggle_preview");

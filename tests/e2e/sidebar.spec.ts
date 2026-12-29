@@ -385,3 +385,26 @@ test("daily-notes and recordings folders offer New Daily Note and Start Transcri
   await menu.getByRole("menuitem", { name: "New Daily Note" }).click();
   expect(await mockCalls(page, "daily_note")).toHaveLength(1);
 });
+
+test("a note opens in kayet when it is installed", async ({ page }) => {
+  await openApp(page, "?kayet");
+  const sidebar = page.locator(".sidebar");
+  await sidebar.getByRole("treeitem", { name: "trips" }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Reveal in Finder" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Open in kayet" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await sidebar.getByRole("treeitem", { name: "trips" }).click();
+  await sidebar.getByRole("treeitem", { name: "Lisbon" }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Open in kayet" }).click();
+  await expect.poll(() => mockCalls(page, "open_in_kayet")).toEqual([{ path: "trips/Lisbon.md" }]);
+});
+
+test("Open in kayet is not offered without kayet", async ({ page }) => {
+  await openApp(page);
+  const sidebar = page.locator(".sidebar");
+  await sidebar.getByRole("treeitem", { name: "trips" }).click();
+  await sidebar.getByRole("treeitem", { name: "Lisbon" }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Reveal in Finder" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Open in kayet" })).toHaveCount(0);
+});

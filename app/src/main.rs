@@ -172,6 +172,8 @@ fn main() {
             commands::export_csv,
             commands::reveal_in_finder,
             commands::open_with_default_app,
+            commands::kayet_installed,
+            commands::open_in_kayet,
             commands::open_url,
             commands::absolute_path,
             commands::read_config_text,

@@ -528,7 +528,9 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
     shows **Pin / Unpin** and **Move to Trash** icons at the row's right end (trash asks first
     and can be undone, like the context menu's).
   - Context menu (native): New Note, New Folder, Rename, Duplicate, Pin / Unpin, Reveal in
-    Finder, Copy Path, Move to Trash. On the daily notes folder (4.8) it also offers **New Daily
+    Finder, Open in kayet (notes only, also in the palette; shown while the kayet text editor is
+    installed — found by its bundle id, checked at startup and when the window gets focus; unsaved
+    changes are saved first), Copy Path, Move to Trash. On the daily notes folder (4.8) it also offers **New Daily
     Note** (Open Today's Note), on the transcripts folder (4.9) **Start Transcription** (while
     transcription is on and nothing is recording); when that folder is the root, the menu of the
     tree's empty space does.
