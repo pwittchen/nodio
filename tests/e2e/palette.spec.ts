@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openApp } from "./helpers";
+import { mockCalls, openApp, openNote, sideBySide } from "./helpers";
 
 test("command palette filters and runs a command", async ({ page }) => {
   await openApp(page);
@@ -118,10 +118,99 @@ test("an appearance preview survives system appearance changes when the mode is 
   await expect(html).toHaveAttribute("data-theme", "light");
 });
 
+test("zen mode leaves only the edited paragraph; the title bar comes back on hover", async ({ page }) => {
+  await openApp(page);
+  // Not on the home screen.
+  const zen = page.getByTestId("toggle-zen");
+  await expect(zen).toHaveCount(0);
+  await openNote(page, "Welcome to nodio");
+
+  const bar = page.locator(".titlebar");
+  await zen.click();
+  await expect(page.locator(".sidebar")).toBeHidden();
+  await expect(page.locator(".cm-content")).toBeFocused();
+  // It stays while the pointer is on it, then goes with the traffic lights.
+  await expect(bar).toHaveCSS("opacity", "1");
+  expect(await mockCalls(page, "set_traffic_lights")).toEqual([]);
+  await page.mouse.move(500, 400);
+  await expect(bar).toHaveCSS("opacity", "0");
+  expect(await mockCalls(page, "set_traffic_lights")).toEqual([{ visible: false }]);
+
+  await page.locator(".cm-line").first().click();
+  await expect(page.locator(".cm-line.cm-zen-active").first()).toHaveCSS("opacity", "1");
+  await expect(page.locator(".cm-line:not(.cm-zen-active)").first()).toHaveCSS("opacity", "0.3");
+
+  await page.mouse.move(500, 10);
+  await expect(bar).toHaveCSS("opacity", "1");
+  expect(await mockCalls(page, "set_traffic_lights")).toEqual([{ visible: false }, { visible: true }]);
+  await zen.click();
+  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".cm-zen")).toHaveCount(0);
+});
+
+test("zen mode turns on from the palette and ends on the home screen", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  await page.keyboard.press("Meta+KeyK");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox").fill("zen mode");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cm-zen")).toHaveCount(1);
+  await expect(page.locator(".sidebar")).toBeHidden();
+  await page.keyboard.press("Meta+Shift+KeyH");
+  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect.poll(() => mockCalls(page, "set_traffic_lights")).toEqual([{ visible: false }, { visible: true }]);
+  // Back in the note it is off.
+  await openNote(page, "Welcome to nodio");
+  await expect(page.locator(".cm-zen")).toHaveCount(0);
+});
+
 test("focus mode hides the sidebar; Esc leaves it", async ({ page }) => {
   await openApp(page);
   await page.keyboard.press("Meta+Shift+KeyJ");
   await expect(page.locator(".sidebar")).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(page.locator(".sidebar")).toBeVisible();
+});
+
+test("zen mode hides the preview beside the editor, which catches up after it", async ({ page }) => {
+  await openApp(page);
+  await sideBySide(page);
+  await openNote(page, "Welcome to nodio");
+  const preview = page.getByTestId("preview-pane");
+  await expect(preview).toBeVisible();
+  await page.getByTestId("toggle-zen").click();
+  await expect(preview).toBeHidden();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("\n\nwritten in zen");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText("written in zen");
+});
+
+test("zen mode centers the text, also with the full-width editor and line numbers", async ({ page }) => {
+  await openApp(page);
+  await openNote(page, "Welcome to nodio");
+  await page.evaluate(async () => {
+    const { app } = await import("/lib/stores.svelte.ts");
+    app.config.ui.editor_full_width = true;
+    app.config.editor.line_numbers = true;
+    app.configChanged();
+  });
+  const margins = () =>
+    page.locator(".cm-line").first().evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [Math.round(r.left), Math.round(window.innerWidth - r.right)];
+    });
+  await expect(page.locator(".cm-lineNumbers")).toHaveCount(1);
+  await page.getByTestId("toggle-zen").click();
+  await expect(page.locator(".cm-lineNumbers")).toHaveCount(0);
+  await expect.poll(async () => (await margins())[0]).toBeGreaterThan(200);
+  const [left, right] = await margins();
+  expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+  // The settings come back with the rest.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cm-lineNumbers")).toHaveCount(1);
+  await expect(page.locator(".editor-pane")).toHaveClass(/full-width/);
 });

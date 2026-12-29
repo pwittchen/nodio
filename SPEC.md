@@ -461,7 +461,7 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
 - Regions separated by whitespace and 1px hairlines (`border`), not boxes or shadows. Like
   zora, the sidebar and the title bar share one material and the main area is a pane set into
   the window below the title bar: hairline top and left edges, a 12px top-left corner (square
-  when the sidebar is hidden; edge to edge in focus mode).
+  when the sidebar is hidden; edge to edge in focus and zen mode).
 - Icons: 1.5px-stroke monochrome line icons, 16px, `text-muted`, `text` on hover with a subtle
   neutral fill. The accent color only marks small signals: focus ring, selection, links,
   checked boxes, the active sidebar item's text.
@@ -487,6 +487,7 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
   | Pin | Pin / unpin the open note (only with a note open) | `⌘⇧D` |
   | Theme | Appearance: System / Light / Dark list | `⌘⇧L` |
   | Image | Insert an image at the cursor (native file picker; see 7) | — |
+  | Open circle with a dot | Zen mode (see below), highlighted while it is on; only while a note's editor shows | — |
   | Wrapped line (before the arrows) | Wrap / unwrap the editor's long lines (soft wrap ↔ sideways scrolling; `[editor] line_wrapping`, also Settings → Editor, the View menu and `Toggle Line Wrapping` in the palette); highlighted while lines wrap; only while the editor shows | — |
   | Arrows (before the pencil) | Expand the editor to the full width / narrow it back to the readable column — the same editor, nothing else changes (only while the editor shows; `[ui] editor_full_width`) | — |
   | Pencil | Show / hide the editor (only with a note open; grayed out while the preview is hidden) | `⌘E` |
@@ -499,6 +500,14 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
 
 - **Focus mode** (`⌘⇧J`, palette): hides the sidebar, the note panel and the title bar (title bar reveals on
   hover of the top 52px, as in kayet); `Esc` or `⌘⇧J` leaves it.
+- **Zen mode** (title bar icon, `View → Zen Mode`, palette): for writing. Only while a note's editor
+  shows — not on the home screen, in read mode, in the spreadsheet view or for `config.toml`;
+  going there ends it. Hides the sidebar, the note panel, the preview, the title bar and the
+  traffic lights, centers the text in the readable column with equal margins (whatever the editor
+  width setting; the Markdown of a spreadsheet stays wide), hides line numbers, and dims everything but the paragraph being edited (a run of non-blank lines;
+  every paragraph a selection touches). The pointer in the top 52px brings the title bar and the
+  traffic lights back, until it has been away for 800ms or typing goes on (as in kayet). The icon
+  again, the palette or `Esc` (not with vim mode on) leaves it. Not remembered between launches.
 
 ### 5.3 Sidebar
 - Default width 248px, resizable by dragging its edge (min 200, max 420), persisted. The edge
@@ -692,7 +701,7 @@ The **note panel** (5.14), hidden by default (`⌘⌥\`), adds a fourth region a
   `⌘⌥\`, the title bar icon, `View → Note Panel` or `Toggle Note Panel` in the palette; state
   and width persisted (`[ui] note_panel_visible`, `note_panel_width`: default 240px, min 200,
   max 420, resized by its edge like the sidebar). Only with a note open; never on the home
-  screen, for `config.toml`, in focus mode or while presenting.
+  screen, for `config.toml`, in focus or zen mode or while presenting.
 - It shares the sidebar's material. When less than 480px would be left for the note, it lies
   over the note's right edge instead of squeezing it.
 - Sections, top to bottom; a section with nothing to show is left out:

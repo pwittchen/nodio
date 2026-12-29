@@ -67,7 +67,7 @@
     </div>
   {/if}
   <div class="split" bind:this={splitEl}>
-    <div class="editor-pane" class:full-width={app.config.ui.editor_full_width || app.isSheetNote} style:flex-basis={previewShown && !read && !overlay ? `${split * 100}%` : undefined}>
+    <div class="editor-pane" class:full-width={(app.config.ui.editor_full_width && !app.zen) || app.isSheetNote} style:flex-basis={previewShown && !read && !overlay ? `${split * 100}%` : undefined}>
       <div class="editor-host" bind:this={editorEl}></div>
     </div>
     {#if previewShown && !read && !overlay}

@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod chrome;
 mod cli;
 mod commands;
 mod config;
@@ -170,6 +171,7 @@ fn main() {
             commands::export_html_string,
             commands::print_html,
             commands::export_csv,
+            commands::set_traffic_lights,
             commands::reveal_in_finder,
             commands::open_with_default_app,
             commands::kayet_installed,

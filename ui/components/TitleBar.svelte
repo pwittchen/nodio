@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, CONFIG_PATH } from "../lib/stores.svelte";
-  import type { Mode } from "../lib/api";
+  import { onMount, untrack } from "svelte";
+  import { api, type Mode } from "../lib/api";
   import Icon from "./Icon.svelte";
   import RecordingIndicator from "./RecordingIndicator.svelte";
 
@@ -19,6 +20,66 @@
   );
   const pinned = $derived(!!app.currentPath && app.state.pinned.includes(app.currentPath));
   const modeIcon = $derived(app.config.ui.mode === "light" ? "sun" : app.config.ui.mode === "dark" ? "moon" : "contrast");
+
+  // Zen mode hides the bar and the traffic lights; the pointer at the top of the window brings
+  // both back until it has been away for a moment, or typing goes on (as in kayet).
+  const HIDE_DELAY_MS = 800;
+  let bar: HTMLElement | undefined = $state();
+  let atTop = $state(false);
+  let revealed = $state(false);
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function reveal() {
+    clearTimeout(hideTimer);
+    hideTimer = undefined;
+    revealed = true;
+  }
+
+  function hideSoon() {
+    if (!revealed || hideTimer !== undefined) return;
+    hideTimer = setTimeout(() => {
+      hideTimer = undefined;
+      // A menu opened from the bar or a focused control keeps it.
+      if (app.menu || bar?.contains(document.activeElement)) hideSoon();
+      else revealed = false;
+    }, HIDE_DELAY_MS);
+  }
+
+  function pointerAt(top: boolean) {
+    atTop = top;
+    if (!app.zen) return;
+    if (top) reveal();
+    else hideSoon();
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (!app.zen || e.metaKey || e.ctrlKey || bar?.contains(e.target as Node)) return;
+    clearTimeout(hideTimer);
+    hideTimer = undefined;
+    revealed = false;
+  }
+
+  $effect(() => {
+    // Turned on with the bar's icon, it stays until the pointer leaves it.
+    if (app.zen) revealed = untrack(() => atTop);
+  });
+
+  const barShown = $derived(!app.zen || revealed);
+  let lightsShown = true;
+  $effect(() => {
+    if (barShown === lightsShown) return;
+    lightsShown = barShown;
+    api.setTrafficLights(barShown).catch(() => {});
+  });
+
+  onMount(() => {
+    const leave = () => pointerAt(false);
+    document.documentElement.addEventListener("mouseleave", leave);
+    return () => {
+      document.documentElement.removeEventListener("mouseleave", leave);
+      clearTimeout(hideTimer);
+    };
+  });
 
   function revealFolder(path: string) {
     app.expandTo(path + "/x");
@@ -63,8 +124,20 @@
   </button>
 {/snippet}
 
+<svelte:window onmousemove={(e) => pointerAt(e.clientY <= (bar?.offsetHeight ?? 0))} onkeydown={onKey} />
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<header class="titlebar" class:hide={app.focusMode} data-tauri-drag-region ondblclick={onDouble}>
+<header
+  class="titlebar"
+  class:hide={app.focusMode}
+  class:zen={app.zen}
+  class:revealed
+  bind:this={bar}
+  data-tauri-drag-region
+  ondblclick={onDouble}
+  onfocusin={() => app.zen && reveal()}
+  onfocusout={() => app.zen && !atTop && hideSoon()}
+>
   <div class="left" class:aligned={sidebarShown} data-tauri-drag-region>
     <button class="icon-btn" title="Toggle Sidebar (⌘\)" aria-label="Toggle Sidebar" aria-pressed={sidebarShown} onclick={() => app.toggleSidebar()}>
       <Icon name="sidebar" />
@@ -136,6 +209,19 @@
           <Icon name="image" />
         </button>
       {/if}
+      {#if app.canZen}
+        <button
+          class="icon-btn"
+          class:on={app.zen}
+          title={app.zen ? "Leave Zen Mode" : "Zen Mode"}
+          aria-label="Zen Mode"
+          aria-pressed={app.zen}
+          data-testid="toggle-zen"
+          onclick={() => app.toggleZen()}
+        >
+          <Icon name="zen" />
+        </button>
+      {/if}
       {#if !app.readMode && !app.isSheetNote}
         <button
           class="icon-btn"
@@ -148,14 +234,17 @@
         >
           <Icon name={app.config.editor.line_wrapping ? "wrap" : "noWrap"} />
         </button>
-        <button
-          class="icon-btn"
-          title={app.config.ui.editor_full_width ? "Narrow Editor" : "Expand Editor to Full Width"}
-          aria-label={app.config.ui.editor_full_width ? "Narrow Editor" : "Expand Editor"}
-          onclick={() => app.toggleEditorWidth()}
-        >
-          <Icon name={app.config.ui.editor_full_width ? "narrow" : "widen"} />
-        </button>
+        <!-- Zen mode always has the centered column. -->
+        {#if !app.zen}
+          <button
+            class="icon-btn"
+            title={app.config.ui.editor_full_width ? "Narrow Editor" : "Expand Editor to Full Width"}
+            aria-label={app.config.ui.editor_full_width ? "Narrow Editor" : "Expand Editor"}
+            onclick={() => app.toggleEditorWidth()}
+          >
+            <Icon name={app.config.ui.editor_full_width ? "narrow" : "widen"} />
+          </button>
+        {/if}
       {:else if !app.sideBySide && !app.isSheetNote}
         <!-- One at a time: the preview's width toggle takes the editor's slot, so it never moves. -->
         {@render previewWidth()}
@@ -235,13 +324,15 @@
     padding: 1px 12px 0 var(--traffic-lights);
   }
 
-  .titlebar.hide {
+  .titlebar.hide,
+  .titlebar.zen {
     opacity: 0;
     transition: opacity var(--fade);
   }
 
   .titlebar.hide:hover,
-  .titlebar.hide:focus-within {
+  .titlebar.hide:focus-within,
+  .titlebar.zen.revealed {
     opacity: 1;
     background: var(--bar-bg);
     -webkit-backdrop-filter: saturate(180%) blur(20px);

@@ -1095,6 +1095,7 @@ export function installMock(): MockBackend {
     export_html_string: (a) => `<!doctype html><html><body>${renderMarkdown(a.text, a.path).html}</body></html>`,
     print_html: () => undefined,
     export_csv: () => undefined,
+    set_traffic_lights: () => undefined,
     reveal_in_finder: () => undefined,
     open_with_default_app: () => undefined,
     kayet_installed: () => new URLSearchParams(location.search).has("kayet"),

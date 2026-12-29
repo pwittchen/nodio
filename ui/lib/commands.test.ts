@@ -73,6 +73,11 @@ describe("when filtering", () => {
     expect(ids({ hasNote: true, kayetInstalled: true })).toContain("open_in_kayet");
   });
 
+  it("offers zen mode only while a note is edited", () => {
+    expect(paletteCommands(ctx({ canZen: true })).map((c) => c.id)).toContain("zen_mode");
+    expect(paletteCommands(ctx({ canZen: false })).map((c) => c.id)).not.toContain("zen_mode");
+  });
+
   it("shows table commands only in a table", () => {
     const note = paletteCommands(ctx({ hasNote: true })).map((c) => c.id);
     expect(note).toContain("toggle_preview");

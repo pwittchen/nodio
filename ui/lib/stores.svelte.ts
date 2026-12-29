@@ -259,6 +259,9 @@ export class App {
   cursor = $state<{ line: number; table: number | null }>({ line: 0, table: null });
   readModes = $state<string[]>([]);
   focusMode = $state(false);
+  /** Zen mode was turned on; `zen` says whether it applies. */
+  private zenOn = $state(false);
+  private zenApplied = false;
   /** The open note is shown as slides over the whole window (SPEC §8.10). */
   presenting = $state(false);
   zoomLevel = $state(0);
@@ -360,7 +363,7 @@ export class App {
     return this.hasNote && this.readMode && this.isSheetNote;
   }
   get previewShown(): boolean {
-    return !this.isConfigNote && !this.sheetShown && (this.readMode || (this.sideBySide && this.config.ui.preview_visible));
+    return !this.isConfigNote && !this.sheetShown && (this.readMode || (this.sideBySide && this.config.ui.preview_visible && !this.zen));
   }
   get autosave(): boolean {
     return this.config.notes.autosave;
@@ -929,16 +932,16 @@ export class App {
   }
 
   toggleSidebar(): void {
-    if (this.focusMode) {
-      this.focusMode = false;
+    if (this.bare) {
+      this.leaveBare();
       this.config.ui.sidebar_visible = true;
     } else this.config.ui.sidebar_visible = !this.config.ui.sidebar_visible;
     this.configChanged();
   }
 
-  /** The note panel shows: turned on, with a note open, outside focus mode (SPEC §5.14). */
+  /** The note panel shows: turned on, with a note open, outside focus and zen mode (SPEC §5.14). */
   get notePanelShown(): boolean {
-    return this.config.ui.note_panel_visible && this.hasNote && !this.isConfigNote && !this.focusMode;
+    return this.config.ui.note_panel_visible && this.hasNote && !this.isConfigNote && !this.bare;
   }
 
   /** The window is too narrow for the panel beside the note: it lies over the note instead. */
@@ -948,8 +951,8 @@ export class App {
   }
 
   toggleNotePanel(): void {
-    if (this.focusMode) {
-      this.focusMode = false;
+    if (this.bare) {
+      this.leaveBare();
       this.config.ui.note_panel_visible = true;
     } else this.config.ui.note_panel_visible = !this.config.ui.note_panel_visible;
     this.configChanged();
@@ -999,7 +1002,10 @@ export class App {
   togglePreview(): void {
     if (!this.canTogglePreview) return;
     if (!this.sideBySide) return this.toggleReadMode();
-    this.config.ui.preview_visible = !this.config.ui.preview_visible;
+    // Zen mode hid the preview: asking for it leaves the mode.
+    const show = this.zen || !this.config.ui.preview_visible;
+    this.zenOn = false;
+    this.config.ui.preview_visible = show;
     this.configChanged();
     if (this.previewShown) this.renderNow();
   }
@@ -1033,7 +1039,45 @@ export class App {
   }
 
   toggleFocusMode(): void {
+    this.zenOn = false;
     this.focusMode = !this.focusMode;
+  }
+
+  /** Zen mode is for writing: only while a note's editor shows (not home, read mode or a sheet). */
+  get canZen(): boolean {
+    return this.hasNote && !this.isConfigNote && !this.readMode;
+  }
+
+  /** Zen mode (SPEC §5.2): the editor alone, all but the paragraph being edited dimmed. */
+  get zen(): boolean {
+    return this.zenOn && this.canZen;
+  }
+
+  /** The window shows the note alone: focus mode or zen mode. */
+  get bare(): boolean {
+    return this.focusMode || this.zen;
+  }
+
+  toggleZen(): void {
+    if (!this.canZen) return;
+    this.zenOn = !this.zenOn;
+    this.focusMode = false;
+    tick().then(() => this.editor?.focus());
+  }
+
+  leaveBare(): void {
+    this.focusMode = false;
+    this.zenOn = false;
+  }
+
+  /** Zen mode ends for good once the editor is gone (home, read mode), whatever hid it. */
+  syncZen(): void {
+    if (!this.canZen) this.zenOn = false;
+    const zen = this.zen;
+    this.editor?.setZen(zen);
+    // The preview beside the editor was hidden and missed the edits.
+    if (this.zenApplied && !zen) void tick().then(() => (this.previewShown ? this.renderNow() : undefined));
+    this.zenApplied = zen;
   }
 
   /** Presentations can be created: a workspace is open and presentation mode is on in Settings. */
@@ -1069,7 +1113,7 @@ export class App {
   }
 
   async focusSidebar(): Promise<void> {
-    if (this.focusMode) this.focusMode = false;
+    this.leaveBare();
     if (!this.config.ui.sidebar_visible) {
       this.config.ui.sidebar_visible = true;
       this.configChanged();
@@ -1791,8 +1835,8 @@ export class App {
       const path = await api.createFolder(dir, name);
       if (dir) this.expand(dir, true);
       await this.refreshTree();
-      if (!this.config.ui.sidebar_visible || this.focusMode) {
-        this.focusMode = false;
+      if (!this.config.ui.sidebar_visible || this.bare) {
+        this.leaveBare();
         this.config.ui.sidebar_visible = true;
         this.configChanged();
       }
@@ -1804,8 +1848,8 @@ export class App {
   }
 
   startRename(path: string): void {
-    if (!this.config.ui.sidebar_visible || this.focusMode) {
-      this.focusMode = false;
+    if (!this.config.ui.sidebar_visible || this.bare) {
+      this.leaveBare();
       this.config.ui.sidebar_visible = true;
       this.configChanged();
     }
@@ -2599,7 +2643,12 @@ export class App {
     }
   }
 
-  /** Window keydown: shortcuts of the registry, focus-mode Esc. */
+  /** Esc leaves focus mode, and zen mode unless vim is on: there Esc is part of the typing. */
+  private get escapes(): boolean {
+    return this.focusMode || (this.zen && !this.config.editor.vim);
+  }
+
+  /** Window keydown: shortcuts of the registry, Esc of focus and zen mode. */
   handleKey(e: KeyboardEvent): void {
     if (e.defaultPrevented || e.isComposing) return;
     if (this.dialog) return;
@@ -2608,8 +2657,8 @@ export class App {
       e.preventDefault();
       return;
     }
-    if (e.key === "Escape" && !this.palette && !this.settingsOpen && !this.aboutOpen && !this.menu && this.focusMode) {
-      this.focusMode = false;
+    if (e.key === "Escape" && !this.palette && !this.settingsOpen && !this.aboutOpen && !this.menu && !this.presenting && this.escapes) {
+      this.leaveBare();
       e.preventDefault();
       return;
     }

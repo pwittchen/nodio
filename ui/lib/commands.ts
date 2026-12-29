@@ -51,6 +51,7 @@ export const commands: Command[] = [
   { id: "toggle_spreadsheet", title: "Toggle Spreadsheet View", when: textNote, run: (c) => c.toggleSpreadsheet() },
   { id: "toggle_presentation", title: "Toggle Presentation", menu: true, when: (c) => c.canPresent || c.presenting, run: (c) => c.togglePresentation() },
   { id: "focus_mode", title: "Toggle Focus Mode", shortcut: "⌘⇧J", menu: true, when: ws, run: (c) => c.toggleFocusMode() },
+  { id: "zen_mode", title: "Toggle Zen Mode", menu: true, when: (c) => c.canZen, run: (c) => c.toggleZen() },
   { id: "focus_sidebar", title: "Focus Sidebar", shortcut: "⌘1", when: ws, run: (c) => c.focusSidebar() },
   { id: "focus_editor", title: "Focus Editor", shortcut: "⌘2", when: note, run: (c) => c.focusEditor() },
   { id: "zoom_in", title: "Zoom In", shortcut: "⌘+", menu: true, run: (c) => c.zoom(1) },
@@ -174,7 +175,7 @@ export function pushRecent(recent: string[], id: string): string[] {
 export const MENU_IDS = [
   "about", "settings", "check_for_updates", "new_note", "new_spreadsheet", "new_presentation", "new_folder", "daily_note", "new_from_template", "open_workspace", "quick_open", "close_note", "save",
   "export_html", "export_pdf", "export_csv", "find", "replace", "toggle_sidebar", "toggle_note_panel", "toggle_preview", "read_mode",
-  "focus_mode", "toggle_presentation", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
+  "focus_mode", "zen_mode", "toggle_presentation", "home", "library", "command_palette", "search", "zoom_in", "zoom_out", "zoom_reset",
   "switch_appearance", "insert_image", "insert_table", "insert_chart", "insert_emoji", "back", "forward", "go_to_heading",
   "sheet_sum", "sheet_average", "sheet_min", "sheet_max", "sheet_median", "sheet_product", "sheet_count", "sheet_counta",
   "sheet_share", "sheet_running", "sheet_change", "sheet_percent", "sheet_multiply", "sheet_round",

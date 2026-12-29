@@ -43,7 +43,8 @@ y: Amount
 ## Features
 
 - Notes are plain Markdown files in a working directory; images live next to them in `.img/`.
-- Editor / live preview split (`⌘⇧P`), read mode (`⌘E`), focus mode (`⌘⇧J`).
+- Editor / live preview split (`⌘⇧P`), read mode (`⌘E`), focus mode (`⌘⇧J`),
+  zen mode (only the edited paragraph stands out).
 - Note panel (`⌘⌥\`, hidden by default): outline, open tasks, links, git history and stats of the note.
 - Clickable checkboxes in the preview that update the file.
 - Computed tables: formulas (`=SUM([Amount])`, `=[@Price]*[@Qty]`, `COUNTIF`, `PROGRESS`, …),

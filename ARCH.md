@@ -118,6 +118,7 @@ app/src/
 ├── git_history.rs  commits of one note and its older versions (`git log --follow`)
 ├── themes.rs      bundled (themes/*.toml) + user themes
 ├── export.rs      HTML / PDF / CSV export
+├── chrome.rs      showing / hiding the traffic lights (zen mode)
 ├── menu.rs        native menu bar (items emit palette command ids)
 ├── control.rs     ~/.nodio/app.sock for `nodio open`; Install Command Line Tool
 ├── update.rs      GitHub Releases check, in-place .dmg install with signature check

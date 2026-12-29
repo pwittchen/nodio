@@ -51,6 +51,8 @@ export const icons = {
   narrow: `<path d="M1.75 8h4.5M14.25 8h-4.5M4.25 6l2 2-2 2M11.75 6l-2 2 2 2"/><path d="M8 3.5v9" opacity=".5"/>`,
   // Line wrapping on (a line wraps back under itself) / off (lines run past the edge).
   wrap: `<path d="M2.25 3.75h11.5M2.25 8h9.25a2.25 2.25 0 0 1 0 4.5H8.5"/><path d="M10 11 8.5 12.5 10 14M2.25 12.25h3.5"/>`,
+  // An open circle around a dot: zen mode (kayet's icon).
+  zen: `<path d="M12.9 5.2A5.75 5.75 0 1 0 13.75 8.3"/><circle cx="8" cy="8" r=".9" fill="currentColor" stroke="none"/>`,
   noWrap: `<path d="M2.25 4.25h11.5M2.25 8h11.5M2.25 11.75h6.5"/><path d="M11 2.25v11.5" opacity=".5"/>`,
   // A screen on a stand with a play mark: present the note as slides (SPEC §8.10).
   present: `<rect x="1.75" y="2.25" width="12.5" height="8.5" rx="1.5"/><path d="M8 10.75v3M5.5 13.75h5M6.75 4.75v3.5l3-1.75z"/>`,

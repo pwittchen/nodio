@@ -1284,6 +1284,12 @@ pub fn export_csv(state: State<AppState>, text: String, table: usize, dest: Stri
 
 // ───────────────────────────── system ─────────────────────────────
 
+/// Shows or hides the traffic lights, along with the title bar in zen mode.
+#[tauri::command]
+pub fn set_traffic_lights(window: tauri::WebviewWindow, visible: bool) {
+    crate::chrome::set_traffic_lights_visible(&window, visible);
+}
+
 #[tauri::command]
 pub fn reveal_in_finder(state: State<AppState>, path: String) -> Res<()> {
     let ws = state.ws()?;

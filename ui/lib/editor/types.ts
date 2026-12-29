@@ -92,6 +92,8 @@ export interface EditorHandle {
   /** Insert text at the cursor (e.g. image Markdown after a drop on the window). */
   insertAtCursor(text: string): void;
   setConfig(config: EditorConfig): void;
+  /** Zen mode: dims every paragraph but the one with the cursor. */
+  setZen(on: boolean): void;
   /** Placeholder cursor after "# " in a new note: put the cursor at the end of line 0. */
   /** 0-based line. */
   cursorToEndOfLine(line: number): void;

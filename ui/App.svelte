@@ -18,8 +18,10 @@
   import ImageCleanup from "./components/ImageCleanup.svelte";
   import Presentation from "./components/Presentation.svelte";
 
-  const sidebarShown = $derived(app.hasWorkspace && app.config.ui.sidebar_visible && !app.focusMode);
+  const sidebarShown = $derived(app.hasWorkspace && app.config.ui.sidebar_visible && !app.bare);
   let resizing = $state(false);
+
+  $effect(() => app.syncZen());
 
   function startResize(e: PointerEvent, key: "sidebar_width" | "note_panel_width") {
     e.preventDefault();
@@ -46,7 +48,7 @@
 {#if app.ready}
   <div
     class="shell"
-    class:focus-mode={app.focusMode}
+    class:focus-mode={app.bare}
     class:with-sidebar={sidebarShown}
     class:with-panel={app.notePanelShown && !app.notePanelFloats}
     class:resizing
@@ -198,7 +200,7 @@
     inset: 0 -10px 0 -4px;
   }
 
-  /* Focus mode: the note fills the window; the bar appears on hover over it. */
+  /* Focus and zen mode: the note fills the window; the bar appears on hover over it. */
   .shell.focus-mode .main {
     margin-top: 0;
     padding-top: var(--titlebar-height);

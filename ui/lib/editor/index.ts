@@ -36,6 +36,7 @@ import { type SlashId, TABLE_TEMPLATE, chartTemplate, dismissSlash, dismissedSla
 import { spellCheck } from "./spellcheck";
 import { enterRow, moveColumnBy, moveRowBy, nextCell, prevCell, tableOp, tableRangeAt } from "./tableedit";
 import { hangingIndent } from "./wrapindent";
+import { zenParagraph } from "./zen";
 
 /** Notes over this size open as a plain editor (SPEC §6). */
 export const LARGE_NOTE_CHARS = 5 * 1024 * 1024;
@@ -104,6 +105,8 @@ class NodioEditor implements EditorHandle {
   private readonly spellC = new Compartment();
   private readonly smartC = new Compartment();
   private readonly imagesC = new Compartment();
+  private readonly zenC = new Compartment();
+  private zen = false;
   private vimModule: VimModule | null = null;
   private vimLoading: Promise<void> | null = null;
 
@@ -136,10 +139,12 @@ class NodioEditor implements EditorHandle {
     return {
       vim: c.vim && this.vimModule ? this.vimModule.vim() : [],
       look: lookTheme(c),
-      numbers: c.line_numbers ? lineNumbers() : [],
+      // Line numbers would push zen mode's column off center.
+      numbers: c.line_numbers && !this.zen ? lineNumbers() : [],
       wrap: c.line_wrapping && !this.sheet ? EditorView.lineWrapping : [],
       spell: spellCheck(c.spell_check && !large && !this.sheet),
       smart: this.smart && !large ? smartMarkdown() : [],
+      zen: this.zen ? zenParagraph : [],
       images: this.sheet ? noFileDrops : imageInput((source) => this.host.importImage(source), (m) => this.host.notify(m)),
     };
   }
@@ -178,6 +183,7 @@ class NodioEditor implements EditorHandle {
       this.spellC.reconfigure(d.spell),
       this.smartC.reconfigure(d.smart),
       this.imagesC.reconfigure(d.images),
+      this.zenC.reconfigure(d.zen),
     ];
   }
 
@@ -194,6 +200,7 @@ class NodioEditor implements EditorHandle {
       this.lookC.of(d.look),
       this.spellC.of(d.spell),
       this.smartC.of(d.smart),
+      this.zenC.of(d.zen),
       keymap.of([
         { key: "Mod-f", run: (v) => (openFind(v, false), true) },
         { key: "Mod-Alt-f", run: (v) => (openFind(v, true), true) },
@@ -613,6 +620,12 @@ class NodioEditor implements EditorHandle {
     this.config = config;
     this.view.dispatch({ effects: this.reconfigureEffects(this.large) });
     this.ensureVim();
+  }
+
+  setZen(on: boolean): void {
+    if (on === this.zen) return;
+    this.zen = on;
+    this.view.dispatch({ effects: this.reconfigureEffects(this.large) });
   }
 
   cursorToEndOfLine(line: number): void {

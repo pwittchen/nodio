@@ -611,6 +611,8 @@ export const api = {
   printHtml: (html: string) => invoke<void>("print_html", { html }),
   exportCsv: (text: string, table: number, dest: string) => invoke<void>("export_csv", { text, table, dest }),
 
+  /** Shows / hides the native traffic lights (zen mode). */
+  setTrafficLights: (visible: boolean) => invoke<void>("set_traffic_lights", { visible }),
   revealInFinder: (path: string) => invoke<void>("reveal_in_finder", { path }),
   /** Open a relative path (e.g. a non-note file) in its default macOS app. */
   openWithDefaultApp: (path: string) => invoke<void>("open_with_default_app", { path }),

@@ -338,7 +338,20 @@
   margin-left: auto;
 }
 
+/* Zen mode: only the paragraph being edited stands out (as in kayet). */
+.nodio-editor .cm-zen .cm-line {
+  opacity: 0.3;
+  transition: opacity var(--fade);
+}
+
+.nodio-editor .cm-zen .cm-line.cm-zen-active {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .nodio-editor .cm-zen .cm-line {
+    transition: none;
+  }
   .nodio-editor .cm-tooltip.cm-tooltip-autocomplete {
     animation: none;
   }

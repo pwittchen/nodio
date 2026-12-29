@@ -26,7 +26,7 @@ behaviour and design — read it before changing features.
   git writes — commit, pull (fast-forward / rebase, aborted on conflicts) + push of the workspace, after the user confirms the message; `git reset --hard` after a confirmation), `config.rs` (`~/.nodio/`, `NODIO_HOME` overrides it), `mcp.rs`
   (MCP server + `nodio mcp` stdio bridge; agent syntax guide in `mcp/syntax.md`), `cli.rs`
   (`nodio <command>`: the app binary doubles as a CLI over the MCP tools' code), `control.rs`
-  (app control socket for `nodio open`, Install Command Line Tool), `export.rs`, `menu.rs`, `themes.rs`, `update.rs`,
+  (app control socket for `nodio open`, Install Command Line Tool), `export.rs`, `chrome.rs` (traffic lights in zen mode), `menu.rs`, `themes.rs`, `update.rs`,
   `transcribe/` (SPEC §4.9: `capture.rs` microphone + system audio via cpal, `model.rs` pinned download /
   removal, `mod.rs` recording worker, transcript note, floating `recorder` window).
 - `ui/` — `lib/api.ts` (typed commands/events — keep in sync with `commands.rs`),

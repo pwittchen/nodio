@@ -54,6 +54,23 @@ function setup() {
 }
 
 describe("createEditor", () => {
+  it("marks only the edited paragraph in zen mode, in every note", () => {
+    const { parent, ed } = setup();
+    const active = () => [...parent.querySelectorAll(".cm-zen .cm-zen-active")].map((l) => l.textContent);
+    ed.load("a.md", "# Title\n\none\ntwo\n\nthree");
+    expect(active()).toEqual([]);
+    ed.setZen(true);
+    expect(active()).toEqual(["# Title"]);
+    ed.revealLine(3);
+    expect(active()).toEqual(["one", "two"]);
+    ed.load("b.md", "other");
+    expect(active()).toEqual(["other"]);
+    ed.setZen(false);
+    ed.load("a.md", "# Title\n\none\ntwo\n\nthree");
+    expect(parent.querySelector(".cm-zen")).toBeNull();
+    ed.destroy();
+  });
+
   it("loads, edits and reports changes", () => {
     const { ed, host } = setup();
     ed.load("a.md", "# Title\n- one");
